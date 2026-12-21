@@ -26,6 +26,70 @@ const EA=require('./ecommerce-analytics');
 const FX=require('./currency');
 const fxSettings=()=>getMeta('settings',{});
 const fxConvert=(amount,from,to,fallbackRate=0)=>FX.convert(amount,from,to,fxSettings(),fallbackRate);
+// 方案 A 多币种：本位币口径帮助函数（未启用时全部回落旧逻辑）
+const fxMulti=()=>FX.isMulti(fxSettings());
+const fxBase=()=>FX.reportBase(fxSettings());
+const fxDocRate=(o,cur)=>FX.docRate(fxSettings(),o,cur);
+// 资金流水折本位币分（方案 A 用流水自身汇率；旧账套沿用 CNY 口径）
+function finBaseCents(f){
+  const s=fxSettings(),cents=Math.round((+f.amount||0)*100);
+  if(!FX.isMulti(s))return FX.convertCents(cents,FX.finance(s,f),'CNY',s,f.exchangeRate||0);
+  return FX.toBaseCents(cents,FX.docRate(s,f,FX.finance(s,f))||0);
+}
+const finBase=f=>finBaseCents(f)/100;
+// 单据金额（原币）折本位币分：按单据自身汇率
+const docBaseCents=(o,amount)=>FX.toBaseCents(Math.round((+amount||0)*100),fxMulti()?(fxDocRate(o)||0):1);
+// 收付款汇兑损益（本位币分，正数=收益）：原币金额 ×（收付汇率 − 单据入账汇率）；收入流水收益为正，支出流水损失为负
+function fxDiffCents(f){
+  if(!fxMulti()||!f||f.currency===fxBase()||!(f.fxRate>0)||!(f.fxBookRate>0))return 0;
+  const cents=Math.round((+f.amount||0)*100),diff=FX.toBaseCents(cents,f.fxRate)-FX.toBaseCents(cents,f.fxBookRate);
+  return f.type==='income'?diff:-diff;
+}
+// 收付款币种与汇率：方案 A 下收付款币种必须与单据一致（应收应付按原币核销），汇率逐笔可填，缺省取最新汇率
+function payFx(b,order,partyCur){
+  const s=fxSettings();if(!FX.isMulti(s))return {};
+  const base=FX.base(s),cur=order?.currency||String(b.currency||partyCur||base).toUpperCase();
+  if(!FX.currencies[cur])fail('不支持的币种：'+cur);
+  if(order&&b.currency&&String(b.currency).toUpperCase()!==cur)fail(`收付款币种须与单据币种（${cur}）一致`);
+  let rate=1;
+  if(cur!==base){
+    if(b.fxRate!=null&&b.fxRate!==''){try{rate=FX.cleanRate(b.fxRate,`收付款汇率（1 ${cur} = ? ${base}）`);}catch(e){fail(e.message);}}
+    else{rate=FX.latestRate(s,cur);if(!(rate>0))fail(`请填写收付款汇率（1 ${cur} = ? ${base}）`);}
+  }
+  return {currency:cur,fxRate:rate,baseCurrency:base,...(order?{fxBookRate:FX.docRate(s,order)||rate}:{})};
+}
+// 采购行单位成本（本位币）：单据原币净单价 × 单据汇率
+function poLineBaseUnitCost(o, line) {
+  const raw = orderLineEffectiveBasePrice(o, line);
+  if (!fxMulti()) return raw;
+  const r = fxDocRate(o);
+  if (!(r > 0)) fail(`采购单 ${o?.no || ''} 缺少汇率，不能折算本位币入库成本`);
+  return FX.unitToBase(raw, r);
+}
+// 业务单据逐单币种与汇率（方案 A：支持采购/销售逐单选 KES/USD/CNY 等并填 fxRate，未启用时返回 {}）
+function docOrderFx(b, old, src) {
+  const s = fxSettings(); if (!FX.isMulti(s)) return {};
+  const base = FX.base(s);
+  if (src) {
+    const cur = src.currency || base, rate = cur === base ? 1 : (Number(src.fxRate) > 0 ? Number(src.fxRate) : FX.latestRate(s, cur));
+    if (!(rate > 0)) fail(`关联原单缺少 ${cur} → ${base} 汇率`);
+    return { currency: cur, fxRate: rate, baseCurrency: base };
+  }
+  const cur = String(b.currency || old?.currency || base).toUpperCase();
+  if (!FX.currencies[cur]) fail('不支持的币种：' + cur);
+  let rate = 1;
+  if (cur !== base) {
+    if (b.fxRate != null && b.fxRate !== '') {
+      try { rate = FX.cleanRate(b.fxRate, `单据汇率（1 ${cur} = ? ${base}）`); } catch (e) { fail(e.message); }
+    } else if (old && old.currency === cur && Number(old.fxRate) > 0) {
+      rate = Number(old.fxRate);
+    } else {
+      rate = FX.latestRate(s, cur);
+      if (!(rate > 0)) fail(`请填写单据汇率（1 ${cur} = ? ${base}）`);
+    }
+  }
+  return { currency: cur, fxRate: rate, baseCurrency: base };
+}
 const argv = process.argv.slice(2);
 const arg = (name, def) => { const i = argv.indexOf('--' + name); return i >= 0 && argv[i + 1] ? argv[i + 1] : def; };
 
@@ -175,7 +239,12 @@ const put = (col, obj, opts = null) => {
   // Stamp new sources only. Do not backfill old records on edits, reads or restores.
   if(pmReady&&!pmRestoring&&!old&&['sales','salesReturns','quotations','purchases','purchaseReturns','partyPayments','finance','stockDocs'].includes(col)){
     const settings=fxSettings();
-    if(settings.currency){
+    if(FX.isMulti(settings)){
+      const base=FX.base(settings);
+      obj.currency??=['partyPayments','finance'].includes(col)?FX.finance(settings,obj):FX.kind(settings,col==='quotations'?'quotation':col==='stockDocs'?obj.dir:col,obj);
+      obj.baseCurrency??=base;
+      if(obj.fxRate==null)obj.fxRate=obj.currency===base?1:(FX.latestRate(settings,obj.currency)||1);
+    }else if(settings.currency){
       obj.currency??=['partyPayments','finance'].includes(col)?FX.finance(settings,obj):FX.kind(settings,col==='quotations'?'quotation':col==='stockDocs'?obj.dir:col,obj);
       obj.exchangeRate=settings.currency.cnyToPhp;
     }
@@ -781,7 +850,7 @@ function pickAccount(b, keep) {
 }
 const acctBalance = id => {
   const a = get('accounts', id); if (!a) return 0;
-  return round2((a.opening || 0) + sum(list('finance').filter(f => f.account === id && !f.nonCash && f.category !== '固定资产折旧'), f => fxConvert(f.type === 'income' ? f.amount : -f.amount,FX.finance(fxSettings(),f),'CNY',f.exchangeRate||0))
+  return round2((a.opening || 0) + sum(list('finance').filter(f => f.account === id && !f.nonCash && f.category !== '固定资产折旧'), f => (f.type === 'income' ? 1 : -1) * finBase(f))
     + sum(list('acctTransfers').filter(t => t.to === id), t => t.amount) - sum(list('acctTransfers').filter(t => t.from === id), t => t.amount));
 };
 function saveAccount(ctx, id) {
@@ -1270,15 +1339,25 @@ function saveEntity(ctx, col, id, noTx = false) {
   if (col === 'products') {
     if('category' in v)v.category=categoryName(v.category,true);
     if (!seesCost(ctx.perms)) delete v.cost;
-    else if (!id && ctx.body && ctx.body.costCurrency && ctx.body.costCurrency !== 'CNY') {
+    else if (!id && ctx.body && ctx.body.costCurrency) {
       const cur = String(ctx.body.costCurrency).trim().toUpperCase();
-      const fx = getMeta('settings', {}).currency || {};
-      const activeFx = String(fx.sales || '').toUpperCase();
-      const rate = Number(fx.rate ?? fx.cnyToPhp);
-      if (!activeFx) fail(`请先在系统设置中开启多币种并配置汇率后再选 ${cur} 录入期初成本价`);
-      if (cur !== activeFx) fail(`不支持的期初成本币种（当前仅支持 CNY 或 ${activeFx}）`);
-      if (!(rate > 0)) fail(`请先在系统设置中配置人民币与 ${cur} 汇率后再选 ${cur} 录入期初成本价`);
-      if (Number(v.cost) > 0) v.cost = round4(Number(v.cost) / rate);
+      if (fxMulti()) {
+        const base = fxBase();
+        if (cur && cur !== base) {
+          if (!FX.currencies[cur]) fail(`不支持的期初成本币种：${cur}`);
+          const r = ctx.body.costFxRate != null && ctx.body.costFxRate !== '' ? FX.cleanRate(ctx.body.costFxRate, '期初成本汇率') : FX.latestRate(fxSettings(), cur);
+          if (!(r > 0)) fail(`请先在系统设置中配置 ${cur} → ${base} 汇率后再选 ${cur} 录入期初成本价`);
+          if (Number(v.cost) > 0) v.cost = round4(FX.unitToBase(v.cost, r));
+        }
+      } else if (cur !== 'CNY') {
+        const fx = getMeta('settings', {}).currency || {};
+        const activeFx = String(fx.sales || '').toUpperCase();
+        const rate = Number(fx.rate ?? fx.cnyToPhp);
+        if (!activeFx) fail(`请先在系统设置中开启多币种并配置汇率后再选 ${cur} 录入期初成本价`);
+        if (cur !== activeFx) fail(`不支持的期初成本币种（当前仅支持 CNY 或 ${activeFx}）`);
+        if (!(rate > 0)) fail(`请先在系统设置中配置人民币与 ${cur} 汇率后再选 ${cur} 录入期初成本价`);
+        if (Number(v.cost) > 0) v.cost = round4(Number(v.cost) / rate);
+      }
     }
     if (!seesSalePrice(ctx.perms)) delete v.price;
   }
@@ -1687,11 +1766,16 @@ function createOrderFulfillment(ctx, kind, o, b) {
     if (!line || line.productId !== x.productId) fail('履约来源行不匹配');
     const unit = String(x.unit||'').trim() || line && line.unit || p.unit;
     const l = unitQty(p, { qty:x.qty, unit });
+    if (kind === 'purchase') {
+      return { productId:p.id, sourceLine:sourceIndex, unit, qty:l.uqty || l.qty, ...(l.rate ? { rate:l.rate, uqty:l.uqty } : {}), note:'',
+        ...(x.batchNo ? { batchNo:str(x.batchNo, 40), prodDate:isDate(x.prodDate) ? x.prodDate : '', expDate:isDate(x.expDate) ? x.expDate : '' } : {}),
+        ...(Array.isArray(x.serials) && x.serials.length ? { serials:x.serials } : {}) };
+    }
     const hasAdj = line && (line.lineDiscount || o.discount || line.tax);
-    const baseOrderPrice = hasAdj ? orderLineEffectiveBasePrice(o, line) : (line ? (+line.price || 0) : kind === 'sales' ? (p.price || 0) : (p.cost || 0));
+    const baseOrderPrice = hasAdj ? orderLineEffectiveBasePrice(o, line) : (line ? (+line.price || 0) : (p.price || 0));
     const unitPrice = round6((!hasAdj && line && unit === line.unit && line.uprice != null ? +line.uprice : baseOrderPrice * (l.rate || 1)));
     return { productId:p.id, sourceLine:sourceIndex, unit, qty:l.uqty || l.qty, ...(l.rate ? { rate:l.rate, uqty:l.uqty } : {}),
-      ...(kind === 'sales' ? { sale:unitPrice } : { price:unitPrice }), note:'',
+      sale:unitPrice, note:'',
       ...(x.batchNo ? { batchNo:str(x.batchNo, 40), prodDate:isDate(x.prodDate) ? x.prodDate : '', expDate:isDate(x.expDate) ? x.expDate : '' } : {}),
       ...(Array.isArray(x.serials) && x.serials.length ? { serials:x.serials } : {}) };
   });
@@ -1856,10 +1940,10 @@ function saveOrder(ctx, kind, id, noTx = false) {
           cost = tq > 0 ? tv / tq : p.cost;
         } else cost = p.cost;
       } else {
-        if (sl) cost = orderLineEffectiveBasePrice(src, sl);
+        if (sl) cost = poLineBaseUnitCost(src, sl);
         else if (matchingLines.length > 1) {
           const tq = matchingLines.reduce((s, x) => s + (+x.qty || 0), 0);
-          const tv = matchingLines.reduce((s, x) => s + (+x.qty || 0) * orderLineEffectiveBasePrice(src, x), 0);
+          const tv = matchingLines.reduce((s, x) => s + (+x.qty || 0) * poLineBaseUnitCost(src, x), 0);
           cost = tq > 0 ? round6(tv / tq) : null;
         } else cost = null;
       }
@@ -1941,7 +2025,8 @@ function saveOrder(ctx, kind, id, noTx = false) {
     if (storeId && !get('warehouses', storeId)) fail('所选门店 / 仓库不存在', 404);
     assertStoreAllowed(ctx, storeId, C.title);
     if (oldAny) assertStoreAllowed(ctx, oldAny.storeId || oldAny.wh, C.title);
-    const data = { ...(!id && fxSettings().currency ? {currency:FX.kind(fxSettings(),kind)} : {}), ...taxData, ...reasonData, [C.partyKey]: party, date: b.date, remark: str(b.remark, 500), handler: str(b.handler, 32) || ctx.user.name, items, ...(storeId ? { storeId } : {}), ...(kind === 'purchase' ? { batchId, supplierBatch, ...(isDate(b.expectedDate) ? { expectedDate: b.expectedDate } : oldPurchase?.expectedDate ? { expectedDate: oldPurchase.expectedDate } : {}) } : {}), ...(kind === 'sales' ? { address: str(b.address, 200), customerOrderNo: str(b.customerOrderNo, 64), ...(deposit > 0 || oldSale?.deposit != null ? { deposit } : {}), ...(shippingFee || oldSale?.shippingFee != null ? { shippingFee } : {}), ...(receiver ? { receiver } : {}) } : {}), ...(C.src ? { srcId: src ? src.id : '', srcNo: src ? src.no : '' } : { discount }), ...(!id && checkoutId ? { checkoutId } : {}), ...(!id && refundRequestId ? { refundRequestId } : {}), ...(paymentLinks ? { paymentLinks } : {}), ...(poFlowRes ? { approval: poFlowRes.approval, cc: poFlowRes.cc } : {}) };
+    const fxOrderData = fxMulti() ? docOrderFx(b, oldAny, src) : (!id && fxSettings().currency ? { currency: FX.kind(fxSettings(), kind) } : {});
+    const data = { ...fxOrderData, ...taxData, ...reasonData, [C.partyKey]: party, date: b.date, remark: str(b.remark, 500), handler: str(b.handler, 32) || ctx.user.name, items, ...(storeId ? { storeId } : {}), ...(kind === 'purchase' ? { batchId, supplierBatch, ...(isDate(b.expectedDate) ? { expectedDate: b.expectedDate } : oldPurchase?.expectedDate ? { expectedDate: oldPurchase.expectedDate } : {}) } : {}), ...(kind === 'sales' ? { address: str(b.address, 200), customerOrderNo: str(b.customerOrderNo, 64), ...(deposit > 0 || oldSale?.deposit != null ? { deposit } : {}), ...(shippingFee || oldSale?.shippingFee != null ? { shippingFee } : {}), ...(receiver ? { receiver } : {}) } : {}), ...(C.src ? { srcId: src ? src.id : '', srcNo: src ? src.no : '' } : { discount }), ...(!id && checkoutId ? { checkoutId } : {}), ...(!id && refundRequestId ? { refundRequestId } : {}), ...(paymentLinks ? { paymentLinks } : {}), ...(poFlowRes ? { approval: poFlowRes.approval, cc: poFlowRes.cc } : {}) };
     Object.assign(data, uxOrderTerms(ctx, kind, data, id));
     if (id) {
       const o = get(C.col, id) || fail('单据不存在', 404);
@@ -1955,8 +2040,10 @@ function saveOrder(ctx, kind, id, noTx = false) {
         const q0 = qtyByProduct(o.items), q1 = qtyByProduct(items);
         const samePQ = Object.keys(q0).length === Object.keys(q1).length && Object.entries(q0).every(([pid, q]) => Math.abs(q1[pid] - q) < 1e-9);
         if (!samePQ) fail('这张订单已经生成出入库单，不能直接改商品或数量；请先作废对应的出入库单');
-        if (kind === 'purchase' && (items.some((it, k) => Math.abs(it.price - o.items[k].price) > 1e-9 || Math.abs((it.lineDiscount || 0) - (o.items[k].lineDiscount || 0)) > 1e-9) || Math.abs(discount - (o.discount || 0)) > 1e-9)) fail('这张采购单已经入库，不能直接改单价、行调整或整单优惠；请先作废入库单');
+        if (kind === 'purchase' && (items.some((it, k) => Math.abs(it.price - o.items[k].price) > 1e-9 || Math.abs((it.lineDiscount || 0) - (o.items[k].lineDiscount || 0)) > 1e-9) || Math.abs(discount - (o.discount || 0)) > 1e-9 || (fxMulti() && (data.currency !== (o.currency || fxBase()) || Math.abs((data.fxRate || 1) - (o.fxRate || 1)) > 1e-9)))) fail('这张采购单已经入库，不能直接改单价、币种、汇率、行调整或整单优惠；请先作废入库单');
+        if (kind === 'sales' && fxMulti() && data.currency !== (o.currency || fxBase())) fail('这张销售单已发货，不能直接修改币种；请先作废出库单');
       }
+      if (fxMulti() && (o[C.paidKey] || 0) > 0 && data.currency !== (o.currency || fxBase())) fail(`单据已有${C.payWord}记录，不能修改币种`);
       // 采购单审核后（入库前）或被驳回后也能改，改完回到待审核重新走审核/会签
       if(kind==='sales'&&needOrderApprove('sales')&&o.status!=='待审核'){
         const terms=x=>JSON.stringify([x.customerId,x.discount||0,x.shippingFee||0,x.deposit||0,x.items.map(l=>[l.productId,l.qty,l.price,l.lineDiscount||0,l.tax])]);
@@ -2018,7 +2105,8 @@ function saveOrder(ctx, kind, id, noTx = false) {
     put(C.col, o);
     if (initPaid > 0) {
       const acct = pickAccount({ account: b.depositAccount || b.account });
-      put('finance', { id: uid(), date: b.date || today(), type: 'income', category: '销售定金', currency: FX.kind(fxSettings(), 'sales', o), amount: initPaid, account: acct.id, method: acct.kind, ref: o.no, ...(o.storeId ? { storeId: o.storeId } : {}), note: `销售订单已收定金 ${o.no}`, operator: ctx.user.name });
+      const depFx = fxMulti() ? { currency: o.currency, fxRate: o.fxRate, baseCurrency: o.baseCurrency, fxBookRate: o.fxRate } : { currency: FX.kind(fxSettings(), 'sales', o) };
+      put('finance', { id: uid(), date: b.date || today(), type: 'income', category: '销售定金', ...depFx, amount: initPaid, account: acct.id, method: acct.kind, ref: o.no, ...(o.storeId ? { storeId: o.storeId } : {}), note: `销售订单已收定金 ${o.no}`, operator: ctx.user.name });
     }
     audit(ctx, '新建' + C.title, `${o.no} ${orderTotal(o)}`);
     return maskOrder(ctx, kind, o);
@@ -2049,11 +2137,13 @@ function redoPosted(ctx, kind, o, items) {
     const lack = lackOf(o.items, wh);
     if (lack.length) fail('这批货已经出库了一部分，无法冲回后重新入库：' + lack.map(x => x.p ? `${x.p.name}（原入库 ${x.q}，${whName(wh)}现有 ${whQty(x.p, wh)}）` : '商品已删除').join('、'));
     const old = {};
+    const rOld = fxMulti() ? (fxDocRate(o) || 1) : 1;
+    const rNew = fxMulti() ? (Number(ctx.body?.fxRate) > 0 ? Number(ctx.body.fxRate) : rOld) : 1;
     o.items.forEach(i => { const p = get('products', i.productId); if (!p) return;
       if (i.batches && i.batches[0]) old[p.id] = i.batches[0];
-      moveStock(ctx, p, -i.qty, '改单冲回', o.no, '', { reversePrice: i.price, wh, alloc: p.batch && i.batches ? i.batches : undefined }); });
+      moveStock(ctx, p, -i.qty, '改单冲回', o.no, '', { reversePrice: FX.unitToBase(i.price, rOld), wh, alloc: p.batch && i.batches ? i.batches : undefined }); });
     items.forEach(i => { const p = get('products', i.productId), b = old[p.id] || {};
-      const m = moveStock(ctx, p, i.qty, word, o.no, '', { price: i.price, wh, batch: { no: b.no || o.no, prodDate: b.prodDate, expDate: b.expDate } });
+      const m = moveStock(ctx, p, i.qty, word, o.no, '', { price: FX.unitToBase(i.price, rNew), wh, batch: { no: b.no || o.no, prodDate: b.prodDate, expDate: b.expDate } });
       if (m.alloc) i.batches = m.alloc; });
   }
   return `（已${kind === 'sales' ? '发货' : '入库'}，库存已按新明细重算）`;
@@ -2374,6 +2464,7 @@ function orderAction(ctx, kind, id, action, noTx = false) {
       // 冲抵：对方原单还有没结清的款，退货款直接抵掉，不走现金
       if (o.status !== C.statuses[1]) fail('退货审核过账后才能冲抵');
       const S0 = ORD[C.src], src = o.srcId && get(S0.col, o.srcId) || fail('这张退货单没有关联原单，不能冲抵');
+      if (fxMulti() && (o.currency || fxBase()) !== (src.currency || fxBase())) fail('退货单与原单币种不一致，不能直接冲抵');
       const max = round2(Math.min(orderTotal(o) - (o.refunded || 0), orderTotal(src) - (src[S0.paidKey] || 0))), amount = round2(Number(b.amount));
       if (!(amount > 0) || amount > max + 0.001) fail(`冲抵金额需在 0 ~ ${max} 之间`);
       o.refunded = round2((o.refunded || 0) + amount); o.offset = round2((o.offset || 0) + amount);
@@ -2410,10 +2501,14 @@ function orderAction(ctx, kind, id, action, noTx = false) {
       if (amount > 0) {
         const acct = pickAccount(b);
         const finId = uid();
+        const pfx = payFx(b, o);
         const noteText = [str(b.note), discount > 0 ? `优惠/抹零 ${FX.format(discount,FX.kind(fxSettings(),kind,o))}` : ''].filter(Boolean).join(' · ');
-        put('finance', { id: finId, date: isDate(b.date) ? b.date : today(), type: C.fin[0], category: C.fin[1],
-          amount, currency:FX.kind(fxSettings(),kind,o), account: acct.id, method: acct.kind, ref: o.no, ...(o.storeId || o.wh ? { storeId: o.storeId || o.wh } : {}), note: noteText, operator: ctx.user.name,
-          ...(payKey ? { payKey } : {}), ...(pMeta ? { paymentMeta: pMeta } : {}) });
+        const finRec = { id: finId, date: isDate(b.date) ? b.date : today(), type: C.fin[0], category: C.fin[1],
+          amount, currency:FX.kind(fxSettings(),kind,o), ...pfx, account: acct.id, method: acct.kind, ref: o.no, ...(o.storeId || o.wh ? { storeId: o.storeId || o.wh } : {}), note: noteText, operator: ctx.user.name,
+          ...(payKey ? { payKey } : {}), ...(pMeta ? { paymentMeta: pMeta } : {}) };
+        const diffCents = fxDiffCents(finRec);
+        if (diffCents) finRec.fxDiffCents = diffCents;
+        put('finance', finRec);
         o._lastFinanceId = finId;
       }
       if(payKey)o.payReceipts=[...(o.payReceipts||[]),{key:payKey,hash:receiptHash,financeId:o._lastFinanceId||''}];
@@ -2449,7 +2544,9 @@ function editPay(ctx, kind, id, fid, remove) {
     if (!(amount > 0) || amount > max + 0.001) fail(`${C.payWord}金额需在 0 ~ ${max} 之间`);
     if (b.date != null && !isDate(b.date)) fail('日期格式不正确');
     const acct = pickAccount(b, f.account);
-    Object.assign(f, { amount, ...(f.category === '销售定金' ? { currency: FX.kind(fxSettings(), kind, o) } : {}), date: b.date || f.date, account: acct.id, method: acct.kind, note: str(b.note) });
+    const pfx = fxMulti() && b.fxRate != null && b.fxRate !== '' ? payFx(b, o) : {};
+    Object.assign(f, { amount, ...(f.category === '销售定金' ? { currency: FX.kind(fxSettings(), kind, o) } : {}), ...pfx, date: b.date || f.date, account: acct.id, method: acct.kind, note: str(b.note) });
+    if (fxMulti()) { const dc = fxDiffCents(f); if (dc) f.fxDiffCents = dc; else delete f.fxDiffCents; }
     put('finance', f);
     o[C.paidKey] = round2(rest + amount);
     if (f.category === '销售定金') o.deposit = round2(sum(list('finance').filter(x => x.ref === o.no && x.category === '销售定金'), x => x.amount));
@@ -2479,13 +2576,15 @@ function partyPaymentCreate(ctx) {
   const storeId = order ? (order.storeId || order.wh || defaultStoreFor(ctx)) : (str(b.storeId, 64) || defaultStoreFor(ctx));
   if (storeId) assertStoreAllowed(ctx, storeId, '往来收付款');
   const acct = pickAccount(b);
+  const pfx = payFx(b, order, party.currency);
   return tx(() => {
     const f = { id: uid(), date, type: type === 'supplier' ? 'expense' : 'income',
       category: order ? C.fin[1] : (type === 'supplier' ? '供应商预付款' : '客户预收款'),
-      amount, account: acct.id, method: acct.kind, ref: order ? order.no : '', note: str(b.note, 200),
+      amount, ...pfx, account: acct.id, method: acct.kind, ref: order ? order.no : '', note: str(b.note, 200),
       partyType: type, partyId: party.id, partyName: party.name, ...(storeId ? { storeId } : {}), operator: ctx.user.name };
+    const dc = fxDiffCents(f); if (dc) f.fxDiffCents = dc;
     put('finance', f);
-    const pp = { id: uid(), partyType: type, partyId: party.id, partyName: party.name, amount, date,
+    const pp = { id: uid(), partyType: type, partyId: party.id, partyName: party.name, amount, ...pfx, date,
       account: acct.id, method: acct.kind, note: f.note, financeId: f.id, ...(storeId ? { storeId } : {}),
       ...(order ? { appliedOrderId: order.id, appliedOrderNo: order.no } : {}), creator: ctx.user.name, createdAt: new Date().toISOString() };
     if (order) { order[C.paidKey] = round2((order[C.paidKey] || 0) + amount); put(C.col, order, { keepVersion: true }); }
@@ -2513,6 +2612,10 @@ function partyPaymentBatch(ctx) {
       if (o[C.partyKey] !== party.id) fail(`订单 ${o.no} 不是这个${C.partyLabel}的`);
       if (o.status === '已作废') fail(`订单 ${o.no} 已作废，不能登记收付款`);
     }
+    const batchCurSet = new Set(orders.map(o => FX.kind(fxSettings(), kind, o)));
+    if (batchCurSet.size > 1) fail(`合并${C.payWord}仅限同一币种单据，请按币种分开登记`);
+    const batchOrderCur = [...batchCurSet][0];
+    const pfx = fxMulti() ? payFx({ ...b, currency: batchOrderCur }, null) : {};
     orders.sort((x, y) => (x.date + (x.createdAt || '')).localeCompare(y.date + (y.createdAt || '')));
     const dues = orders.map(o => round2(orderTotal(o) - (o[C.paidKey] || 0)));
     const totalDue = round2(dues.reduce((s, x) => s + x, 0));
@@ -2536,14 +2639,24 @@ function partyPaymentBatch(ctx) {
     });
     const ref = allocs.map(a => a.no).slice(0, 3).join('、') + (allocs.length > 3 ? `等 ${allocs.length} 张` : '');
     const batchStoreId = orders[0]?.storeId || orders[0]?.wh || defaultStoreFor(ctx);
+    let batchFxDiff = 0;
+    if (fxMulti() && batchOrderCur !== fxBase() && pfx.fxRate > 0) {
+      for (const a of allocs) {
+        const ao = orders.find(x => x.id === a.orderId);
+        const br = ao ? (fxDocRate(ao) || pfx.fxRate) : pfx.fxRate;
+        const c = Math.round(a.amount * 100);
+        const d = FX.toBaseCents(c, pfx.fxRate) - FX.toBaseCents(c, br);
+        batchFxDiff += (type === 'supplier' ? -d : d);
+      }
+    }
     const f = {
       id: uid(), date, type: type === 'supplier' ? 'expense' : 'income', category: C.fin[1],
-      amount, account: acct.id, method: acct.kind, ref, note: str(b.note, 200),
+      amount, ...pfx, ...(batchFxDiff ? { fxDiffCents: batchFxDiff } : {}), account: acct.id, method: acct.kind, ref, note: str(b.note, 200),
       partyType: type, partyId: party.id, partyName: party.name, ...(batchStoreId ? { storeId: batchStoreId } : {}), operator: ctx.user.name,
     };
     put('finance', f);
     const pp = {
-      id: uid(), partyType: type, partyId: party.id, partyName: party.name, amount, date,
+      id: uid(), partyType: type, partyId: party.id, partyName: party.name, amount, ...pfx, date,
       account: acct.id, method: acct.kind, note: f.note, financeId: f.id, appliedOrders: allocs, ...(batchStoreId ? { storeId: batchStoreId } : {}),
       creator: ctx.user.name, createdAt: new Date().toISOString(),
     };
@@ -2571,6 +2684,7 @@ function partyPaymentApply(ctx, id) {
     assertStoreAllowed(ctx, order.storeId || order.wh, C.title);
     if (order[C.partyKey] !== pp.partyId) fail(`订单不是这个${C.partyLabel}的`);
     if (order.status === '已作废') fail('已作废订单不能核销');
+    if (fxMulti() && (pp.currency || fxBase()) !== (order.currency || fxBase())) fail(`预收预付币种（${pp.currency || fxBase()}）与订单币种（${order.currency || fxBase()}）不一致，不能直接核销`);
     const due = round2(orderTotal(order) - (order[C.paidKey] || 0));
     if (due <= 0.001) fail('该订单已结清，无需核销');
     const maxTake = round2(Math.min(rem, due));
@@ -3320,7 +3434,8 @@ function prepareStockDoc(ctx, dir, b, excludeDocId = null) {
     if(srcOrder&&(!source||source.productId!==expectedPid))fail('履约来源行不匹配；同商品多行请从来源订单带入明细');
     if(get('warehouses',wh)?.archived||get('warehouses',wh)?.systemTransit)fail('不能向停用或系统在途仓开单');
     const poLine=srcKind==='purchase'?source:null;
-    const poUnitPrice = poLine ? round6(orderLineEffectiveBasePrice(srcOrder, poLine) * (l.rate || 1)) : null;
+    const poRate = poLine && fxMulti() ? (fxDocRate(srcOrder) || fail(`采购单 ${srcOrder.no} 缺少汇率，不能入库`)) : 1;
+    const poUnitPrice = poLine ? round6(poLineBaseUnitCost(srcOrder, poLine) * (l.rate || 1)) : null;
     const price = dir === 'in' && canInPrice
       ? (i.price !== undefined && i.price !== '' ? Number(i.price) : (poUnitPrice != null ? poUnitPrice : (p.cost || 0) * (l.rate || 1)))
       : (dir === 'in' && poUnitPrice != null ? poUnitPrice : (p.cost || 0) * (l.rate || 1));
@@ -3331,7 +3446,7 @@ function prepareStockDoc(ctx, dir, b, excludeDocId = null) {
     const lineBinExplicit = !!str(i.bin, 80);
     const lineBin = str(i.bin, 80) || productBinInWh(p, wh);
     const it = { ...(source ? {sourceLine,sourceLineId:source.lineId} : {}), ...(i.bundleProductId ? { bundleProductId: str(i.bundleProductId, 64), bundleName: str(i.bundleName, 100), bundleQty: round4(Number(i.bundleQty) || 0), bundleBomQty: round4(Number(i.bundleBomQty) || 0) } : {}), ...(lineTax ? {tax:lineTax} : {}), productId: p.id, ...l, ...(lineBin ? { bin: lineBin, ...(lineBinExplicit ? { binExplicit: true } : {}) } : {}), price: dir === 'in' ? basePrice(round6(price), l) : 0, ...(dir === 'in' && l.rate ? { uprice: round6(price) } : {}), ...(dir === 'in' && Number(i.freight) > 0 ? { freight: round2(Number(i.freight)), freightUnit: round4(Number(i.freightUnit || (Number(i.freight) / l.qty))), baseCost: round4(Number(i.baseCost ?? price)) } : {}), note: str(i.note, 100) };
-    if (lineTax && dir==='in') { it.price=lineTax.inventoryCents/100/l.qty; if(l.rate)it.uprice=it.price*l.rate; }
+    if (lineTax && dir==='in') { it.price=FX.unitToBase(lineTax.inventoryCents/100/l.qty, poRate); if(l.rate)it.uprice=it.price*l.rate; }
     // 出库单价（销售价）：有查看销售价权限或关联销售订单发货时允许记录；库存成本照旧按设置的成本口径
     if (dir === 'out' && canOutSale && i.sale !== undefined && i.sale !== '' && i.sale !== null) {
       const sp = Number(i.sale);
@@ -3424,7 +3539,7 @@ function saveStockDoc(ctx, noTx = false) {
     const custId = str(b.customerId, 64) || (autoSale ? autoSale.customerId : (srcOrder && srcKind === 'sales' ? srcOrder.customerId : ''));
     const o = { id: uid(), no: nextNo(D), dir, type: b.type, ...(useBom ? { bom: true } : {}), wh, ...(docStoreId ? { storeId: docStoreId } : {}), date, time: hhmm(), party: party || (autoSale ? (get('customers', autoSale.customerId) || {}).name || '' : ''), handler: str(b.handler, 32), remark: str(b.remark, 500),
       ...(custId ? { customerId: custId } : {}),
-      ...(useSrcOrder ? { srcOrderId: useSrcOrder.id, srcOrderNo: useSrcOrder.no, srcOrderKind: useSrcKind } : {}),
+      ...(useSrcOrder ? { srcOrderId: useSrcOrder.id, srcOrderNo: useSrcOrder.no, srcOrderKind: useSrcKind, ...(fxMulti() && useSrcOrder.currency ? { currency: useSrcOrder.currency, fxRate: useSrcOrder.fxRate || 1, baseCurrency: useSrcOrder.baseCurrency || fxBase() } : {}) } : {}),
       ...(str(b.project, 60) ? { project: str(b.project, 60) } : {}),
       ...(dir === 'out' && (str(b.address, 200) || useSrcOrder?.address) ? { address: str(b.address, 200) || useSrcOrder.address } : {}),
       ...(dir === 'out' && useSrcOrder?.receiver ? { receiver: useSrcOrder.receiver } : {}), ...(dir === 'in' && b.syncBin === false ? { syncBin: false } : {}), items, status: pending ? '待审核' : '正常', creator: ctx.user.name, creatorId: ctx.user.id, createdAt: new Date().toISOString(), printCount: 0 };
@@ -6079,7 +6194,9 @@ function visibleData(ctx) {
 }
 
 const AUTO_CATS = [...Object.values(ORD).map(C => C.fin[1]), '农产品收购'];  // 单据自动生成的科目，手工不能记
-function cleanFinance(b, keep, previousCurrency = 'CNY') {
+function cleanFinance(b, keep, previousCurrency) {
+  const s = fxSettings();
+  if (previousCurrency === undefined) previousCurrency = FX.reportBase(s);
   const type = b.type === 'income' ? 'income' : b.type === 'expense' ? 'expense' : fail('收支类型不正确');
   const category = str(b.category, 20) || fail('请填写科目');
   if (AUTO_CATS.includes(category)) fail(`「${category}」由单据自动生成，请到对应单据里登记`);
@@ -6087,11 +6204,25 @@ function cleanFinance(b, keep, previousCurrency = 'CNY') {
   if (!Number.isFinite(amount) || !(amount > 0) || !Number.isSafeInteger(Math.round(amount * 100))) fail('金额必须大于 0 且不能超出安全范围');
   if (!isDate(b.date)) fail('日期格式不正确');
   const cur = b.currency === undefined ? previousCurrency : str(b.currency, 8).toUpperCase();
-  const activeSalesCur = getMeta('settings', {}).currency?.sales || '';
+  const a = pickAccount(b, keep);
+  if (FX.isMulti(s)) {
+    const base = FX.base(s);
+    if (!FX.currencies[cur]) fail('不支持的币种：' + cur);
+    let fxRate = 1;
+    if (cur !== base) {
+      if (b.fxRate != null && b.fxRate !== '') {
+        try { fxRate = FX.cleanRate(b.fxRate, `汇率（1 ${cur} = ? ${base}）`); } catch (e) { fail(e.message); }
+      } else {
+        fxRate = FX.latestRate(s, cur);
+        if (!(fxRate > 0)) fail(`请填写 ${cur} → ${base} 汇率`);
+      }
+    }
+    return { date: b.date, type, category, amount, currency: cur, fxRate, baseCurrency: base, account: a.id, method: a.kind, note: str(b.note) };
+  }
+  const activeSalesCur = s.currency?.sales || '';
   const allowedCurs = [...new Set(['CNY', ...(activeSalesCur && activeSalesCur !== 'CNY' ? [activeSalesCur] : []), ...(previousCurrency && previousCurrency !== 'CNY' ? [previousCurrency] : [])])];
   if (!allowedCurs.includes(cur)) fail(`暂仅支持 ${allowedCurs.join(' / ')} 币种`);
-  if (cur !== 'CNY' && !((getMeta('settings', {}).currency?.rate ?? getMeta('settings', {}).currency?.cnyToPhp) > 0 && activeSalesCur === cur)) fail(`请先在系统设置中开启多币种并配置人民币与 ${cur} 汇率`);
-  const a = pickAccount(b, keep);
+  if (cur !== 'CNY' && !((s.currency?.rate ?? s.currency?.cnyToPhp) > 0 && activeSalesCur === cur)) fail(`请先在系统设置中开启多币种并配置人民币与 ${cur} 汇率`);
   return { date: b.date, type, category, amount, currency: cur, account: a.id, method: a.kind, note: str(b.note) };
 }
 function addFinance(ctx) {
@@ -7346,7 +7477,9 @@ function restore(ctx) {
       if (inc.purchaseFlow && typeof inc.purchaseFlow === 'object') next.purchaseFlow = cleanPurchaseFlow(inc.purchaseFlow);
       if (inc.bomCols && typeof inc.bomCols === 'object') next.bomCols = inc.bomCols;
       if (typeof inc.tiandituKey === 'string') next.tiandituKey = str(inc.tiandituKey, 128);
-      if(inc.currency){try{next.currency=FX.clean(inc.currency);}catch(e){fail(e.message);}}else delete next.currency;
+      if(inc.baseCurrency){
+        try{const mc=FX.cleanMulti({baseCurrency:inc.baseCurrency,fxRates:inc.fxRates},cur,ctx.user.name);next.baseCurrency=mc.baseCurrency;next.fxRates=mc.fxRates;delete next.currency;delete next.legacySalesPHP;}catch(e){fail(e.message);}
+      }else if(inc.currency){try{next.currency=FX.clean(inc.currency);}catch(e){fail(e.message);}delete next.baseCurrency;delete next.fxRates;}else{delete next.currency;delete next.baseCurrency;delete next.fxRates;}
       next.legacySalesPHP=!!next.currency&&inc.legacySalesPHP===true;
       next.agriApproval={farm:inc.agriApproval?.farm!==false,grain:inc.agriApproval?.grain!==false};
       next.purchaseRequestFlow=cleanPurchaseSteps(inc.purchaseRequestFlow||[]);
@@ -8435,7 +8568,8 @@ function pmSalesSync(o, dateOverride) {
     const freight = Number(
       (BigInt(shipShares[line]) * BigInt(pmQty(row.qty)) + BigInt(den) / 2n) / BigInt(den),
     );
-    const revenue = pmSum([source.tax?.netCents != null ? gap.money.portion(source.tax.netCents,row.qty,source.qty) : productionCents([[row.qty, orderLineEffectiveBasePrice(o, source)]]), freight]);
+    const revenueRaw = pmSum([source.tax?.netCents != null ? gap.money.portion(source.tax.netCents,row.qty,source.qty) : productionCents([[row.qty, orderLineEffectiveBasePrice(o, source)]]), freight]);
+    const revenue = fxMulti() ? FX.toBaseCents(revenueRaw, fxDocRate(o) || 1) : revenueRaw;
     const revs = pmSplit(revenue, weights),
       costs = pmSplit(row.cost, weights);
     shares.forEach((a, i) => {
@@ -8575,7 +8709,12 @@ function pmReport(ctx) {
   const entries = pmRows('cost_entries', p.id),
     period = entries.filter((e) => (!from || e.date >= from) && (!to || e.date <= to)),
     totals = {};
-  for (const e of period) totals[e.bucket] = pmSum([totals[e.bucket] || 0, e.bucket==='revenue' ? FX.convertCents(e.amountCents,FX.sales(fxSettings()),'CNY',fxSettings()) : e.amountCents]);
+  const pmEntryCents = e => {
+    if (e.bucket !== 'revenue') return e.amountCents;
+    if (fxMulti()) return e.amountCents;
+    return FX.convertCents(e.amountCents, FX.sales(fxSettings()), 'CNY', fxSettings());
+  };
+  for (const e of period) totals[e.bucket] = pmSum([totals[e.bucket] || 0, pmEntryCents(e)]);
   const direct = pmSum(
       ['directLabor', 'direct_external', 'direct_overhead', 'direct_expense', 'direct_material'].map(
         (k) => totals[k] || 0,
@@ -8619,8 +8758,8 @@ function pmReport(ctx) {
     from,
     to,
     totals,
-    currency:'CNY',exchangeRate:fxSettings().currency?.cnyToPhp??null,
-    entries: period.map(e=>e.bucket==='revenue'?{...e,originalCurrency:FX.sales(fxSettings()),originalAmountCents:e.amountCents,amountCents:FX.convertCents(e.amountCents,FX.sales(fxSettings()),'CNY',fxSettings())}:e),
+    currency:fxBase(),exchangeRate:fxSettings().currency?.cnyToPhp??null,
+    entries: period.map(e=>e.bucket==='revenue'&&!fxMulti()?{...e,originalCurrency:FX.sales(fxSettings()),originalAmountCents:e.amountCents,amountCents:FX.convertCents(e.amountCents,FX.sales(fxSettings()),'CNY',fxSettings())}:e),
     actualIncurredCents: incurred,
     revenueCents: revenue,
     cogsCents: cogs,
@@ -8773,7 +8912,7 @@ function pmPurchaseSync(o) {
         : pmSum(
             (o.items || []).map((i) =>
               productionCents([
-                [Math.max(0, i.qty - (i.fulfilledQty || 0)), orderLineEffectiveBasePrice(o, i)],
+                [Math.max(0, i.qty - (i.fulfilledQty || 0)), poLineBaseUnitCost(o, i)],
               ]),
             ),
           );
@@ -8781,7 +8920,7 @@ function pmPurchaseSync(o) {
     const line = o.items[a.sourceLine];
     if (!line) fail('已分配采购明细不允许删除');
     const portion = Math.max(0, line.qty - (line.fulfilledQty || 0)) / line.qty;
-    const total = productionCents([[a.qtyUnits / 10000, portion, orderLineEffectiveBasePrice(o, line)]]);
+    const total = productionCents([[a.qtyUnits / 10000, portion, poLineBaseUnitCost(o, line)]]);
     sums[a.projectId] = pmSum([sums[a.projectId] || 0, o.status === '已作废' ? 0 : total]);
   }
   for (const [pid, committed] of Object.entries(sums))
@@ -8816,7 +8955,8 @@ function pmReturnSync(d) {
     const den = pmQty(source?.qty || line.qty),
       used = pmSum(shares.map((a) => a.qtyUnits));
     const weights = shares.map((a) => a.qtyUnits).concat(Math.max(0, den - used));
-    const revs = pmSplit(pmSum([lineRevenues[k], freight[k]]), weights),
+    const revBase = pmSum([lineRevenues[k], freight[k]]);
+    const revs = pmSplit(fxMulti() ? FX.toBaseCents(revBase, fxDocRate(ret) || 1) : revBase, weights),
       costs = pmSplit(productionCents([[line.qty, d.items[k]?.price ?? line.cost ?? 0]]), weights);
     shares.forEach((a, i) => {
       totals[a.projectId].revenue -= revs[i];
@@ -10678,9 +10818,31 @@ route('PUT', '/api/settings/expiry', ctx => {
 }, { perm: 'inv.checkpost' });
 route('PUT', '/api/settings', ctx => {
   const s = getMeta('settings', {}), b = ctx.body, changes = [];
+  if ('baseCurrency' in b || 'fxRates' in b) {
+    if (b.baseCurrency === null || b.baseCurrency === false) {
+      delete s.baseCurrency;
+      delete s.fxRates;
+      changes.push('已关闭方案 A 多币种本位币设置');
+    } else {
+      let mc;
+      try { mc = FX.cleanMulti({ baseCurrency: b.baseCurrency, fxRates: b.fxRates }, s, ctx.user.name); } catch (e) { fail(e.message); }
+      if (s.baseCurrency && s.baseCurrency !== mc.baseCurrency) {
+        const hasBiz = ['sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockDocs', 'finance', 'partyPayments'].some(c => list(c).some(x => x.status !== '已作废'));
+        if (hasBiz && b.confirmBaseChange !== true) fail(`账套已有业务单据，切换本位币（${s.baseCurrency} → ${mc.baseCurrency}）需显式确认 confirmBaseChange`, 409);
+      }
+      s.baseCurrency = mc.baseCurrency;
+      s.fxRates = mc.fxRates;
+      delete s.currency;
+      delete s.legacySalesPHP;
+      const rateDesc = Object.entries(mc.fxRates).map(([c, v]) => `1 ${c} = ${v.rate} ${mc.baseCurrency}`).join('，');
+      changes.push(`账套本位币 ${mc.baseCurrency}${rateDesc ? '（' + rateDesc + '）' : ''}`);
+    }
+  }
   if ('currency' in b) {
     let currency;
     try { currency = FX.clean(b.currency); } catch (e) { fail(e.message); }
+    delete s.baseCurrency;
+    delete s.fxRates;
     if (s.currency?.sales && (s.currency.rate ?? s.currency.cnyToPhp) > 0) {
       s.historicalRates = { ...(s.historicalRates || {}), [s.currency.sales]: Number(s.currency.rate ?? s.currency.cnyToPhp) };
     }
@@ -12718,10 +12880,11 @@ route('GET', '/api/orders/purchase/:id/export-with-images', ctx => {
   const officialTotal = orderTotal(o);
   const footParts = [`合计数量：${totalQty}`];
   if (canC) {
-    if (o.discount > 0) footParts.push(`明细小计：¥${itemSub.toFixed(2)}`, `整单优惠：-¥${Number(o.discount).toFixed(2)}`);
-    if (o.taxSummary?.taxCents) footParts.push(`税额：¥${(o.taxSummary.taxCents / 100).toFixed(2)}`);
-    if (o.landedCost > 0) footParts.push(`运杂费：¥${Number(o.landedCost).toFixed(2)}`);
-    footParts.push(`合计金额：¥${officialTotal.toFixed(2)}`);
+    const sym = (FX.currencies[FX.kind(fxSettings(), 'purchase', o)] || FX.currencies.CNY)[1];
+    if (o.discount > 0) footParts.push(`明细小计：${sym}${itemSub.toFixed(2)}`, `整单优惠：-${sym}${Number(o.discount).toFixed(2)}`);
+    if (o.taxSummary?.taxCents) footParts.push(`税额：${sym}${(o.taxSummary.taxCents / 100).toFixed(2)}`);
+    if (o.landedCost > 0) footParts.push(`运杂费：${sym}${Number(o.landedCost).toFixed(2)}`);
+    footParts.push(`合计金额：${sym}${officialTotal.toFixed(2)}`);
   }
   if (o.remark) footParts.push(`备注：${o.remark}`);
   const html = buildImageExportDoc({
@@ -16198,17 +16361,34 @@ route('POST', '/api/purchase-batches/:id/allocate-freight', ctx => tx(() => {
     if (hasReceipt) fail(`采购单 ${o.no} 已入库或存在待审入库单，不能再重新分摊批次运费`, 409);
   }
   const totalCents = gap.money.cents(freight);
-  const orderMeasure = (o, m) => (o.items || []).reduce((s, i) => s + landedItemMeasure(i, m), 0);
+  const freightCur = fxMulti() ? String(b.freightCurrency || fxBase()).toUpperCase() : 'CNY';
+  if (fxMulti() && !FX.currencies[freightCur]) fail('不支持的批次运费币种：' + freightCur);
+  let freightRate = 1;
+  if (fxMulti() && freightCur !== fxBase()) {
+    if (b.freightFxRate != null && b.freightFxRate !== '') {
+      try { freightRate = FX.cleanRate(b.freightFxRate, `批次运费汇率（1 ${freightCur} = ? ${fxBase()}）`); } catch (e) { fail(e.message); }
+    } else {
+      freightRate = FX.latestRate(fxSettings(), freightCur);
+      if (!(freightRate > 0)) fail(`请填写批次运费汇率（1 ${freightCur} = ? ${fxBase()}）`);
+    }
+  }
+  const totalBaseCents = fxMulti() ? FX.toBaseCents(totalCents, freightRate) : totalCents;
+  const orderMeasure = (o, m) => {
+    const raw = (o.items || []).reduce((s, i) => s + landedItemMeasure(i, m), 0);
+    return fxMulti() && m === 'amount' ? FX.toBaseCents(raw, fxDocRate(o) || 1) : raw;
+  };
   let orderWeights = linked.map(o => orderMeasure(o, method));
   if (!orderWeights.some(Boolean) && ['volume_weight', 'volume', 'weight'].includes(method)) {
     orderWeights = linked.map(o => orderMeasure(o, 'amount'));
     if (!orderWeights.some(Boolean)) orderWeights = linked.map(o => orderMeasure(o, 'qty'));
   }
-  if (totalCents > 0 && !orderWeights.some(Boolean)) fail('关联采购单明细金额与数量均为零，无法分摊运费');
-  const orderSplits = totalCents > 0 ? gap.money.split(totalCents, orderWeights) : linked.map(() => 0);
+  if (totalBaseCents > 0 && !orderWeights.some(Boolean)) fail('关联采购单明细金额与数量均为零，无法分摊运费');
+  const orderSplits = totalBaseCents > 0 ? gap.money.split(totalBaseCents, orderWeights) : linked.map(() => 0);
   const allocations = [];
   linked.forEach((o, idx) => {
-    const share = orderSplits[idx] / 100;
+    const poRate = fxMulti() ? (fxDocRate(o) || 1) : 1;
+    const shareOrderCents = fxMulti() ? FX.fromBaseCents(orderSplits[idx], poRate) : orderSplits[idx];
+    const share = shareOrderCents / 100;
     const freshItems = (o.items || []).map(i => { const c = { ...i }; delete c.tax; return c; });
     const priced = uxLandedCost({
       ...ctx,
@@ -16225,15 +16405,18 @@ route('POST', '/api/purchase-batches/:id/allocate-freight', ctx => tx(() => {
     o.items = freshItems;
     o.landedCost = priced.landedCost;
     o.landedMethod = priced.landedMethod;
+    if (fxMulti()) o.landedBaseCents = orderSplits[idx];
     o.taxMode = priced.taxMode;
     o.taxSummary = priced.taxSummary;
     put('purchases', o);
-    allocations.push({ orderId: o.id, no: o.no, landedCost: share, landedMethod: method });
+    allocations.push({ orderId: o.id, no: o.no, currency: o.currency || fxBase(), landedCost: share, ...(fxMulti() ? { landedCostBase: orderSplits[idx] / 100 } : {}), landedMethod: method });
   });
   batch.freight = round2(freight);
+  if (fxMulti()) { batch.freightCurrency = freightCur; batch.freightFxRate = freightRate; batch.freightBase = totalBaseCents / 100; }
   batch.freightMethod = method;
   put('purchaseBatches', batch);
-  audit(ctx, '采购批次运费分摊', `${batch.code} 运费 ¥${round2(freight)}（${method}，${linked.length} 单）`);
+  const batchSym = (FX.currencies[freightCur] || FX.currencies.CNY)[1];
+  audit(ctx, '采购批次运费分摊', `${batch.code} 运费 ${batchSym}${round2(freight)}（${method}，${linked.length} 单）`);
   return { ok: true, batch, allocations };
 }), { perm: 'purchase' });
 
@@ -16775,21 +16958,26 @@ function notifyText(conf = notifyConf()) {
     const effective=o=>!['已作废','待审核','已驳回'].includes(o.status);
     const sales = list('sales').filter(o => effective(o) && o.date === tod);
     const returns=list('salesReturns').filter(o=>effective(o)&&o.date===tod);
-    const amt = round2(sum(sales,orderTotal)-sum(returns,orderTotal));
-    const cash = round2(list('finance').filter(f => f.date === tod && f.category === '销售收款').reduce((x, f) => x + f.amount, 0));
-    const repairReceiv = fxConvert(round2(list('repairOrders').filter(r => r.status !== '已作废').reduce((x, r) => x + Math.max(0, (r.totalAmount || 0) - (r.paid || 0)), 0)), 'CNY', FX.sales(s));
-    const receiv = round2(list('sales').filter(effective).reduce((x, o) => x + Math.max(0, orderTotal(o) - (o.received || 0)), 0) + repairReceiv);
+    const ordAmtBase = o => fxMulti() ? docBaseCents(o, orderTotal(o)) / 100 : orderTotal(o);
+    const amt = round2(sum(sales, ordAmtBase) - sum(returns, ordAmtBase));
+    const cash = round2(list('finance').filter(f => f.date === tod && f.category === '销售收款').reduce((x, f) => x + (fxMulti() ? finBase(f) : f.amount), 0));
+    const repairReceiv = fxMulti() ? round2(list('repairOrders').filter(r => r.status !== '已作废').reduce((x, r) => x + Math.max(0, (r.totalAmount || 0) - (r.paid || 0)), 0)) : fxConvert(round2(list('repairOrders').filter(r => r.status !== '已作废').reduce((x, r) => x + Math.max(0, (r.totalAmount || 0) - (r.paid || 0)), 0)), 'CNY', FX.sales(s));
+    const receiv = round2(list('sales').filter(effective).reduce((x, o) => { const u = Math.max(0, orderTotal(o) - (o.received || 0)); return x + (fxMulti() ? docBaseCents(o, u) / 100 : u); }, 0) + repairReceiv);
     const lowN = list('products').filter(p => p.safety > 0 && p.stock < p.safety).length;
     const value=o=>sum(o.items||[],i=>(+i.qty||0)*(+i.cost||0));
-    const cost = fxConvert(round2(sum(sales,value)-sum(returns,value)),'CNY',FX.sales(s));
+    const cost = fxMulti() ? round2(sum(sales, value) - sum(returns, value)) : fxConvert(round2(sum(sales,value)-sum(returns,value)),'CNY',FX.sales(s));
     const gp = round2(amt - cost), gpRate = amt > 0 ? (gp / amt * 100) : 0;
     const tops = new Map();
-    for (const o of sales) for (const i of (o.items || [])) {
-      if (!i || !i.productId) continue;
-      const cur = tops.get(i.productId) || { name: (get('products', i.productId) || {}).name || '已删除商品', qty: 0, amt: 0 };
-      cur.qty = round2(cur.qty + (+i.qty || 0));
-      cur.amt = round2(cur.amt + (+i.qty || 0) * (+i.price || 0) - (+i.lineDiscount || 0));
-      tops.set(i.productId, cur);
+    for (const o of sales) {
+      const r = fxMulti() ? (fxDocRate(o) || 1) : 1;
+      for (const i of (o.items || [])) {
+        if (!i || !i.productId) continue;
+        const cur = tops.get(i.productId) || { name: (get('products', i.productId) || {}).name || '已删除商品', qty: 0, amt: 0 };
+        cur.qty = round2(cur.qty + (+i.qty || 0));
+        const lineAmt = (+i.qty || 0) * (+i.price || 0) - (+i.lineDiscount || 0);
+        cur.amt = round2(cur.amt + (fxMulti() ? FX.toBase(lineAmt, r) : lineAmt));
+        tops.set(i.productId, cur);
+      }
     }
     const top5 = [...tops.values()].sort((a, b) => b.amt - a.amt).slice(0, 5);
     count += 1;
@@ -17109,12 +17297,14 @@ function uxOrderTerms(ctx,kind,data,id) {
   }
   if(kind==='sales'&&party?.creditLimit>0) {
     const open=list('sales').filter(o=>o.customerId===party.id&&o.status!=='已作废'&&o.id!==id);
-    let exposure=(party.openingBalance||0)+sum(open,o=>Math.max(0,orderTotal(o)-(o.received||0)));
-    exposure-=sum(list('salesReturns').filter(o=>o.customerId===party.id&&o.status==='已入库'),o=>Math.max(0,orderTotal(o)-(o.refunded||0)));
-    exposure-=sum(list('partyPayments').filter(p=>p.partyType==='customer'&&p.partyId===party.id),p=>Math.max(0,p.amount-sum(p.appliedOrders||(p.appliedOrderId?[{amount:p.amount}]:[]),a=>a.amount)));
-    const next=Math.max(0,orderTotal(data)-(old ? old.received||0 : data.deposit||0));
-    if(exposure+next>party.creditLimit+0.001&&(!old||next>Math.max(0,orderTotal(old)-(old.received||0))+0.001)) {
-      if(ctx.user.role!=='admin'||!str(b.creditOverrideReason,200))fail(`客户信用额度 ${party.creditLimit} 元，本单后未结 ${round2(exposure+next)} 元，需管理员填写超额理由`,409);
+    const toB = (doc, amt) => fxMulti() ? docBaseCents(doc, amt) / 100 : amt;
+    let exposure=(party.openingBalance||0)+sum(open,o=>toB(o, Math.max(0,orderTotal(o)-(o.received||0))));
+    exposure-=sum(list('salesReturns').filter(o=>o.customerId===party.id&&o.status==='已入库'),o=>toB(o, Math.max(0,orderTotal(o)-(o.refunded||0))));
+    exposure-=sum(list('partyPayments').filter(p=>p.partyType==='customer'&&p.partyId===party.id),p=>toB(p, Math.max(0,p.amount-sum(p.appliedOrders||(p.appliedOrderId?[{amount:p.amount}]:[]),a=>a.amount))));
+    const next=toB(data, Math.max(0,orderTotal(data)-(old ? old.received||0 : data.deposit||0)));
+    if(exposure+next>party.creditLimit+0.001&&(!old||next>toB(old, Math.max(0,orderTotal(old)-(old.received||0)))+0.001)) {
+      const unitLbl = fxMulti() ? fxBase() : '元';
+      if(ctx.user.role!=='admin'||!str(b.creditOverrideReason,200))fail(`客户信用额度 ${party.creditLimit} ${unitLbl}，本单后未结 ${round2(exposure+next)} ${unitLbl}，需管理员填写超额理由`,409);
       out.creditOverrideReason=str(b.creditOverrideReason,200);audit(ctx,'超额赊销授权',party.name+' '+out.creditOverrideReason);
     }
   }
@@ -17150,7 +17340,7 @@ route('POST','/api/order-drafts',ctx=>tx(()=>{
 }));
 route('DELETE','/api/order-drafts/:id',ctx=>tx(()=>{const o=uxDraft(ctx,ctx.params.id);uxVersion(o,ctx.body);del('orderDrafts',o.id);return {ok:true};}));
 function uxCopyPayload(o,kind) {
-  return {landedCost:o.landedCost||0,landedMethod:o.landedMethod||'amount',partyId:o[ORD[kind].partyKey],date:today(),remark:o.remark||'',handler:o.handler||'',address:o.address||'',discount:o.discount||0,shippingFee:o.shippingFee??(o.shippingTax?.grossCents||0)/100,shippingTaxRate:o.shippingTax?.rateBps==null?'':o.shippingTax.rateBps/100,
+  return {...(o.currency?{currency:o.currency}:{}),...(o.fxRate?{fxRate:o.fxRate}:{}),landedCost:o.landedCost||0,landedMethod:o.landedMethod||'amount',partyId:o[ORD[kind].partyKey],date:today(),remark:o.remark||'',handler:o.handler||'',address:o.address||'',discount:o.discount||0,shippingFee:o.shippingFee??(o.shippingTax?.grossCents||0)/100,shippingTaxRate:o.shippingTax?.rateBps==null?'':o.shippingTax.rateBps/100,
     taxMode:o.pricingVersion?'inclusive':'legacy',paymentDays:o.paymentDays||0,expectedDate:'',items:o.items.map(i=>({productId:i.productId,unit:i.unit,qty:i.uqty??i.qty,price:i.uprice??i.price*(i.rate||1),lineDiscount:i.lineDiscount||0,...(i.freight?{freight:i.freight}:{}),note:i.note||'',taxRate:i.tax?.rateBps==null?'':i.tax.rateBps/100,taxCategory:i.tax?.category||'normal',deductible:!!i.tax?.deductible}))};
 }
 route('GET','/api/orders/:kind/:id/copy',ctx=>{
@@ -17177,7 +17367,8 @@ function uxSaveQuote(ctx,id) {
     const priced=gap.priceOrder(ctx,'sales',items,old||null,null),discount=round2(Number(b.discount||0));
     if(!Number.isFinite(discount)||discount<0||discount>itemsTotal({items}))fail('报价优惠不正确');
     const shippingFee=ecMoney(b.shippingFee??old?.shippingFee??0,'运费')/100;
-    const q={...old,shippingFee,id:old?.id||uid(),no:old?.no||nextNo({col:'quotations',prefix:'QT'}),customerId:customer.id,date:b.date,validUntil:b.validUntil,items,...priced,discount,remark:str(b.remark,1000),status:'草稿',revision:(old?.revision||0)+1,version:(old?.version||0)+1,creatorId:old?.creatorId||ctx.user.id,creator:old?.creator||ctx.user.name,
+    const qfx = fxMulti() ? docOrderFx(b, old, null) : {};
+    const q={...old,...qfx,shippingFee,id:old?.id||uid(),no:old?.no||nextNo({col:'quotations',prefix:'QT'}),customerId:customer.id,date:b.date,validUntil:b.validUntil,items,...priced,discount,remark:str(b.remark,1000),status:'草稿',revision:(old?.revision||0)+1,version:(old?.version||0)+1,creatorId:old?.creatorId||ctx.user.id,creator:old?.creator||ctx.user.name,
       revisions:[...(old?.revisions||[]),...(old?[{revision:old.revision,items:old.items,discount:old.discount,validUntil:old.validUntil,at:new Date().toISOString()}]:[])]};
     put('quotations',q);audit(ctx,'保存报价单',q.no);return q;
   });
@@ -17223,12 +17414,12 @@ route('POST','/api/mixed-payments/:kind/:id',ctx=>{
     const total=parsed.reduce((n,p)=>n+p.amount,0),discount=gap.money.cents(b.discount||0),due=gap.money.cents(orderTotal(order)-(order[ORD[kind].paidKey]||0));
     if(discount<0||total+discount>due)fail('支付与优惠超过未结金额');
     let result;
-    parsed.forEach((p,k)=>{result=orderAction({...ctx,body:{date:b.date,account:p.account.id,amount:p.amount/100,discount:k===0?discount/100:0,payKey:b.idempotencyKey+':'+k,note:[str(b.note,200),p.tendered>p.amount?'现金实收 '+p.tendered/100+'，找零 '+(p.tendered-p.amount)/100:''].filter(Boolean).join('；')}},kind,id,'pay',true);});
+    parsed.forEach((p,k)=>{result=orderAction({...ctx,body:{date:b.date,account:p.account.id,amount:p.amount/100,discount:k===0?discount/100:0,...(b.fxRate!=null&&b.fxRate!==''?{fxRate:b.fxRate}:{}),payKey:b.idempotencyKey+':'+k,note:[str(b.note,200),p.tendered>p.amount?'现金实收 '+p.tendered/100+'，找零 '+(p.tendered-p.amount)/100:''].filter(Boolean).join('；')}},kind,id,'pay',true);});
     return {...result,tenderedCents:parsed.reduce((n,p)=>n+p.tendered,0),changeCents:parsed.reduce((n,p)=>n+p.tendered-p.amount,0),paidCents:total};
   });
 });
 route('POST','/api/bank-statements',ctx=>gap.request(ctx,'bank-statement-import',()=>{
-  const b=ctx.body,account=pickAccount({account:b.account});if(b.currency&&b.currency!=='CNY')fail('资金账户账单请按 CNY 金额导入');if(!Array.isArray(b.rows)||!b.rows.length||b.rows.length>10000)fail('账单需 1～10000 行');
+  const b=ctx.body,account=pickAccount({account:b.account}),stmtBase=fxBase();if(b.currency&&b.currency!==stmtBase)fail(`资金账户账单请按 ${stmtBase} 金额导入`);if(!Array.isArray(b.rows)||!b.rows.length||b.rows.length>10000)fail('账单需 1～10000 行');
   const imported=new Set(list('bankStatements').filter(s=>s.account===account.id).flatMap(s=>s.rows.map(x=>x.externalId)));
   const seen=new Set(),rows=b.rows.map((r,i)=>{
     if(!isDate(r.date)||r.date>today()||!['income','expense'].includes(r.type))fail(`第 ${i+1} 行日期或方向不正确`);
@@ -17238,9 +17429,9 @@ route('POST','/api/bank-statements',ctx=>gap.request(ctx,'bank-statement-import'
     if(imported.has(externalId))fail('渠道流水已导入：'+externalId,409);
     return {id:uid(),externalId,date:r.date,type:r.type,amountCents:cents,note:str(r.note,500),matches:[],status:'未匹配'};
   });
-  const record={id:uid(),currency:'CNY',account:account.id,name:str(b.name,100),rows,creatorId:ctx.user.id,createdAt:new Date().toISOString(),version:1};put('bankStatements',record);audit(ctx,'导入资金账单',account.name+' '+rows.length+' 行');return record;
+  const record={id:uid(),currency:stmtBase,account:account.id,name:str(b.name,100),rows,creatorId:ctx.user.id,createdAt:new Date().toISOString(),version:1};put('bankStatements',record);audit(ctx,'导入资金账单',account.name+' '+rows.length+' 行');return record;
 }),{perm:'finance'});
-function uxStatementFlowCents(f) { return FX.convertCents(gap.money.cents(f.amount), FX.finance(fxSettings(), f), 'CNY', fxSettings(), f.exchangeRate || 0); }
+function uxStatementFlowCents(f) { return finBaseCents(f); }
 function uxStatementView(s){return {...s,rows:s.rows.map(r=>{if(!r.matches?.length)return r;const flows=r.matches.map(id=>get('finance',id)),valid=flows.every(f=>f&&!f.nonCash&&f.account===s.account&&f.type===r.type)&&flows.reduce((n,f)=>n+uxStatementFlowCents(f),0)===r.amountCents;return {...r,status:valid?'已勾对':'待复核（原流水已变化）'};})};}
 route('GET','/api/bank-statements/:id',ctx=>{
   const s=uxStatementView(get('bankStatements',ctx.params.id)||fail('账单不存在',404));
@@ -17417,7 +17608,22 @@ function uxLandedCost(ctx,kind,items,old,src){
  const amount=autoLineFreight?lineFreightSum:(rawLanded??Number(old?.landedCost??0));
  const method=autoLineFreight?'line':(b.landedMethod||old?.landedMethod||'amount');
  if(!Number.isFinite(amount)||amount<0||!LANDED_METHODS.includes(method))fail('运杂费或分摊方式不正确');
- const cost=gap.money.cents(amount);if(cost&&(!seesCost(ctx.perms)))fail('登记入库运杂费需要成本权限',403);
+ const inputCents=gap.money.cents(amount);if(inputCents&&(!seesCost(ctx.perms)))fail('登记入库运杂费需要成本权限',403);
+ let cost=inputCents,extra={};
+ if(fxMulti()&&inputCents>0&&b.landedCurrency&&!autoLineFreight){
+  const poFx=docOrderFx(b,old,src),lcur=String(b.landedCurrency).toUpperCase(),base=fxBase();
+  if(!FX.currencies[lcur])fail('不支持的运杂费币种：'+lcur);
+  if(lcur!==poFx.currency){
+   let lrate=1;
+   if(lcur!==base){
+    if(b.landedFxRate!=null&&b.landedFxRate!==''){try{lrate=FX.cleanRate(b.landedFxRate,`运杂费汇率（1 ${lcur} = ? ${base}）`);}catch(e){fail(e.message);}}
+    else{lrate=FX.latestRate(fxSettings(),lcur);if(!(lrate>0))fail(`请填写运杂费汇率（1 ${lcur} = ? ${base}）`);}
+   }
+   const landedBaseCents=FX.toBaseCents(inputCents,lrate);
+   cost=FX.fromBaseCents(landedBaseCents,poFx.fxRate||1);
+   extra={landedCurrency:lcur,landedFxRate:lrate,landedOrigAmount:round2(amount),landedBaseCents};
+  }
+ }
  const data=gap.priceOrder(cost?{...ctx,body:{...b,taxMode:b.taxMode&&b.taxMode!=='legacy'?b.taxMode:'inclusive'}}:ctx,kind,items,old,src);
  if(cost){
   let splits;
@@ -17431,7 +17637,7 @@ function uxLandedCost(ctx,kind,items,old,src){
   items.forEach((i,k)=>{i.tax.landedCents=splits[k];i.tax.grossCents+=splits[k];if(i.tax.netCents!=null)i.tax.netCents+=splits[k];i.tax.inventoryCents+=splits[k];});
   data.taxSummary.grossCents+=splitSum;if(data.taxSummary.netCents!=null)data.taxSummary.netCents+=splitSum;
  }
- return {...data,landedCost:cost/100,landedMethod:method};
+ return {...data,landedCost:cost/100,landedMethod:method,...extra};
 }
 
 function indexHtml() {

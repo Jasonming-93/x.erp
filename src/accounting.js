@@ -48,7 +48,7 @@ exports.createAccounting = function(d) {
   route('POST','/api/accounting/books',ctx=>request(ctx,'gl-book',()=>{
     const b=ctx.body,code=str(b.code,30),name=str(b.name,80);if(!/^[A-Za-z0-9_-]{1,30}$/.test(code)||!name||list('glBooks').some(x=>x.code===code))fail('账簿编码重复或名称不正确');
     if(b.currency&&!fx.currencies[b.currency])fail('账簿币种不支持');
-    const book={id:uid(),code,name,currency:b.currency||'CNY',startDate:date(b.startDate||today()),independentReview:b.independentReview!==false,legacyPolicy:b.legacyPolicy==='grossAsNet'?'grossAsNet':'review',enabled:true,version:1,rules:Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,v[0]])),categoryMap:{},accountMap:{}};
+    const book={id:uid(),code,name,currency:b.currency||fx.reportBase(settings()),startDate:date(b.startDate||today()),independentReview:b.independentReview!==false,legacyPolicy:b.legacyPolicy==='grossAsNet'?'grossAsNet':'review',enabled:true,version:1,rules:Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,v[0]])),categoryMap:{},accountMap:{}};
     put('glBooks',book);backfillSources();for(const [role,[code,name]] of Object.entries(defaults))put('glSubjects',{id:uid(),bookId:book.id,code,name,role,enabled:true,parentCode:'',requiredAux:[],version:1});audit(ctx,'建立核算账簿',name);return book;
   }),{perm:perm('edit')});
   route('PUT','/api/accounting/books/:id',ctx=>request(ctx,'gl-book-edit:'+ctx.params.id,()=>{
@@ -135,25 +135,27 @@ exports.createAccounting = function(d) {
     if(col==='stockLogs')return {col,id:o.id,date:o.date,active:!o.voided&&o.qty!==0,qty:o.qty,cost:o.cost||0,wh:o.wh,projectId:o.projectId||'',kind:o.kind};
     if(col==='productionOrders')return {col,id:o.id,no:o.no,date:o.completedDate||o.issueDate||o.date,active:['生产中','已完成'].includes(o.status),projectId:o.projectId||'',wh:o.issueWh,extraCents:(o.costs?.externalCents||0)+(o.costs?.laborCents||0)+(o.costs?.overheadCents||0),expenseAllocatedCents:o.costs?.expenseAllocatedCents||0};
     if(col==='stockDocs')return {depositAppliedCents:depositApplication(o),col,id:o.id,no:o.no,date:o.date,active:o.status==='正常',dir:o.dir,type:o.type,srcOrderKind:o.srcOrderKind||'',srcOrderId:o.srcOrderId||'',projectId:o.projectId||'',wh:o.wh,productionOrderId:o.productionOrderId||'',items:o.items.map((i,k)=>({productId:i.productId,qty:i.qty,price:i.price,sale:i.sale??(o.srcOrderKind==='salesReturn'?legacyReturnSale(o,i,k):undefined),sourceLine:i.sourceLine,tax:i.tax||null})),sourceParty:(()=>{const col={sales:'sales',purchase:'purchases',salesReturn:'salesReturns',purchaseReturn:'purchaseReturns'}[o.srcOrderKind];const source=col?get(col,o.srcOrderId):null;return source?{customerId:source.customerId,supplierId:source.supplierId}:{};})(),legacyFreight:legacyFreight(o),order:o.srcOrderKind==='sales'?get('sales',o.srcOrderId):null};
-    if(col==='finance')return {currency:fx.finance(settings(),o),col,id:o.id,date:o.date,active:o.amount>0,nonCash:!!o.nonCash,amount:o.amount,type:o.type,category:o.category,account:o.account,method:o.method,ref:o.partyType?'':o.ref,partyType:o.partyType||'',partyId:o.partyId||'',exp:o.exp||'',advanceId:o.exp?get('expenses',o.exp)?.advanceId||'':'',sourceParty:(()=>{for(const [col,category,key]of [['sales','销售定金','customerId'],['sales','销售收款','customerId'],['salesReturns','销售退款','customerId'],['purchases','采购付款','supplierId'],['purchaseReturns','采购退款','supplierId']])if(o.category===category&&o.ref){const source=list(col).find(x=>x.no===o.ref);if(source)return {[key]:source[key]};}return {};})()};
+    if(col==='finance')return {currency:fx.finance(settings(),o),...(o.fxRate?{fxRate:o.fxRate}:{}),...(o.fxBookRate?{fxBookRate:o.fxBookRate}:{}),...(o.fxDiffCents?{fxDiffCents:o.fxDiffCents}:{}),col,id:o.id,date:o.date,active:o.amount>0,nonCash:!!o.nonCash,amount:o.amount,type:o.type,category:o.category,account:o.account,method:o.method,ref:o.partyType?'':o.ref,partyType:o.partyType||'',partyId:o.partyId||'',exp:o.exp||'',advanceId:o.exp?get('expenses',o.exp)?.advanceId||'':'',sourceParty:(()=>{for(const [col,category,key]of [['sales','销售定金','customerId'],['sales','销售收款','customerId'],['salesReturns','销售退款','customerId'],['purchases','采购付款','supplierId'],['purchaseReturns','采购退款','supplierId']])if(o.category===category&&o.ref){const source=list(col).find(x=>x.no===o.ref);if(source)return {[key]:source[key]};}return {};})()};
     if(col==='expenses')return {col,id:o.id,no:o.no,date:o.date,active:['已批准','部分付款','已付款'].includes(o.status),amount:o.amount,lines:o.lines};
-    if(col==='partyPayments')return {currency:o.currency||(o.partyType==='customer'?fx.sales(settings()):'CNY'),col,id:o.id,date:o.date,active:true,partyType:o.partyType,partyId:o.partyId,amount:(o.appliedOrders|| (o.appliedOrderId?[{amount:o.amount}]:[])).reduce((a,x)=>a+x.amount,0)};
+    if(col==='partyPayments')return {currency:o.currency||(o.partyType==='customer'?fx.sales(settings()):fx.reportBase(settings())),...(o.fxRate?{fxRate:o.fxRate}:{}),col,id:o.id,date:o.date,active:true,partyType:o.partyType,partyId:o.partyId,amount:(o.appliedOrders|| (o.appliedOrderId?[{amount:o.amount}]:[])).reduce((a,x)=>a+x.amount,0)};
     if(col==='acctTransfers')return {col,id:o.id,date:o.date,active:true,from:o.from,to:o.to,amount:o.amount};
   }
   function capture(col,o,latest){
     if(!kinds.includes(col)||d.restoring()||!list('glBooks').length)return;
     // Ordinary stock logs already have stockDocs events. Only standalone adjustments originate here.
     if(col==='stockLogs'&&!['手工入库','手工出库','盘点调整','盘盈','盘亏'].includes(o.kind))return;
-    const s=snapshot(col,o);if(s.order){const x=s.order;s.order={id:x.id,no:x.no,currency:x.currency,customerId:x.customerId,shippingFee:x.shippingFee,shippingTax:x.shippingTax,items:x.items.map(i=>({qty:i.qty,price:i.price,lineDiscount:i.lineDiscount,tax:i.tax})),discount:x.discount};}
+    const s=snapshot(col,o);if(s.order){const x=s.order;s.order={id:x.id,no:x.no,currency:x.currency,...(x.fxRate?{fxRate:x.fxRate}:{}),customerId:x.customerId,shippingFee:x.shippingFee,shippingTax:x.shippingTax,items:x.items.map(i=>({qty:i.qty,price:i.price,lineDiscount:i.lineDiscount,tax:i.tax})),discount:x.discount};}
     const sourceKey=col+':'+o.id,prior=latest?latest.get(sourceKey):list('glEvents').filter(e=>e.sourceKey===sourceKey).sort((a,b)=>b.revision-a.revision)[0];
     const digest=hash(s);
     if(prior?.hash===digest||!prior&&!s.active)return;
     // Lock currency and rate at the business event, outside the revision hash.
-    const parent=col==='stockDocs'&&o.srcOrderKind==='salesReturn'?get('salesReturns',o.srcOrderId):s.order;
+    const st=settings(),baseCur=fx.reportBase(st);
+    const parentCol=col==='stockDocs'?{sales:'sales',salesReturn:'salesReturns',purchase:'purchases',purchaseReturn:'purchaseReturns'}[o.srcOrderKind]:'';
+    const parent=parentCol?get(parentCol,o.srcOrderId):s.order;
     const salesDoc=col==='stockDocs'&&['sales','salesReturn'].includes(o.srcOrderKind);
-    s.eventCurrency=parent?.currency||s.currency||(salesDoc?fx.sales(settings()):'CNY');
-    s.eventRate=o.exchangeRate??parent?.exchangeRate??settings().currency?.cnyToPhp??null;
-    if(salesDoc&&!parent?.currency&&settings().currency&&!settings().legacySalesPHP)s.reviewCurrency=true;
+    s.eventCurrency=parent?.currency||s.currency||(salesDoc?fx.sales(st):baseCur);
+    s.eventRate=fx.isMulti(st)?(o.fxRate??parent?.fxRate??fx.latestRate(st,s.eventCurrency)??1):(o.exchangeRate??parent?.exchangeRate??st.currency?.cnyToPhp??null);
+    if(salesDoc&&!parent?.currency&&st.currency&&!st.legacySalesPHP)s.reviewCurrency=true;
     if(col==='stockDocs'&&o.srcOrderKind==='outsource'&&o.dir==='in')s.feeCents=m.cents(get('outsourceOrders',o.srcOrderId)?.totalFee||0);
     put('glEvents',{id:uid(),sourceKey,revision:(prior?.revision||0)+1,hash:digest,date:s.date,snapshot:s,at:new Date().toISOString()});
   }
@@ -169,9 +171,10 @@ exports.createAccounting = function(d) {
     if(s.reviewCurrency&&!settings().legacySalesPHP)fail('历史销售未标币种，请先在系统设置核对');
     if(!s.eventCurrency&&settings().currency&&s.col==='stockDocs'&&['sales','salesReturn'].includes(s.srcOrderKind)&&!s.order?.currency)
       fail('历史出入库事件缺少币种快照，请人工复核后处理');
-    const converted=(cents,from,to)=>fx.convertCents(cents,from,to,settings(),s.eventRate||s.exchangeRate||0);
+    const st=settings(),baseCur=fx.reportBase(st),multi=fx.isMulti(st);
+    const converted=(cents,from,to,rateHint=0)=>fx.convertCents(cents,from,to,st,rateHint||s.eventRate||s.fxRate||s.exchangeRate||0);
     const out=[],aux={...s.sourceParty,...(s.projectId?{projectId:s.projectId}:{}),...(s.wh?{warehouseId:s.wh}:{}),...(s.order?.customerId?{customerId:s.order.customerId}:{}),...(s.partyType==='customer'?{customerId:s.partyId}:s.partyType==='supplier'?{supplierId:s.partyId}:{})};
-    const row=(role,debit,credit,a=aux,code,currency='CNY')=>{debit=converted(debit,currency,book.currency);credit=converted(credit,currency,book.currency);if(!debit&&!credit)return;out.push({subjectCode:code||book.rules[role]||fail('未配置核算科目：'+role),debitCents:debit,creditCents:credit,aux:a,summary:s.no||s.category||s.col});};
+    const row=(role,debit,credit,a=aux,code,currency=baseCur)=>{debit=converted(debit,currency,book.currency);credit=converted(credit,currency,book.currency);if(!debit&&!credit)return;out.push({subjectCode:code||book.rules[role]||fail('未配置核算科目：'+role),debitCents:debit,creditCents:credit,aux:a,summary:s.no||s.category||s.col});};
     const bank=(id)=>book.accountMap[id]||book.rules[get('accounts',id)?.kind==='现金'?'cash':'bank'];
     if(s.col==='productionOrders'){
       const capitalized=s.expenseAllocatedCents||0;if(capitalized>s.extraCents)fail('生产费用资本化金额超过额外成本');
@@ -186,15 +189,20 @@ exports.createAccounting = function(d) {
         if(sale||purchase){
           if(!tax&&book.legacyPolicy!=='grossAsNet'||tax?.netCents==null&&tax&&book.legacyPolicy!=='grossAsNet')fail('来源税务口径未明确，需核对税价或明确历史核算策略');
           const line=s.order?.items[i.sourceLine],gross=tax?.grossCents??(sale?m.amount(i.qty,i.sale??line?.price??0):cost),net=tax?.netCents??gross,taxAmt=gross-net;
-          if(sale){const currency=s.order?.currency||s.eventCurrency||'CNY',cg=converted(gross,currency,book.currency),cn=converted(net,currency,book.currency),cc=converted(cost,'CNY',book.currency);const emit=(r,dr,cr)=>row(r,reverse?cr:dr,reverse?dr:cr,aux,undefined,book.currency);emit('receivable',cg,0);emit('revenue',0,cn);emit('outputTax',0,cg-cn);emit('cogs',cc,0);emit('inventory',0,cc);if(!reverse&&tax?.freightGrossCents){const fg=converted(tax.freightGrossCents,currency,book.currency),fn=converted(tax.freightNetCents??(book.legacyPolicy==='grossAsNet'?tax.freightGrossCents:fail('运费税务口径未明确')),currency,book.currency);emit('receivable',fg,0);emit('revenue',0,fn);emit('outputTax',0,fg-fn);}}
-          else{const deductible=converted(tax?.deductibleCents||0,'CNY',book.currency),cg=converted(gross,'CNY',book.currency),inventory=cg-deductible;const emit=(r,dr,cr)=>row(r,reverse?cr:dr,reverse?dr:cr,aux,undefined,book.currency);emit('inventory',inventory,0);emit('inputTax',deductible,0);emit('payable',0,cg);}
+          if(sale){const currency=s.order?.currency||s.eventCurrency||baseCur,cg=converted(gross,currency,book.currency),cn=converted(net,currency,book.currency),cc=converted(cost,baseCur,book.currency);const emit=(r,dr,cr)=>row(r,reverse?cr:dr,reverse?dr:cr,aux,undefined,book.currency);emit('receivable',cg,0);emit('revenue',0,cn);emit('outputTax',0,cg-cn);emit('cogs',cc,0);emit('inventory',0,cc);if(!reverse&&tax?.freightGrossCents){const fg=converted(tax.freightGrossCents,currency,book.currency),fn=converted(tax.freightNetCents??(book.legacyPolicy==='grossAsNet'?tax.freightGrossCents:fail('运费税务口径未明确')),currency,book.currency);emit('receivable',fg,0);emit('revenue',0,fn);emit('outputTax',0,fg-fn);}}
+          else{
+            const poCur=multi?(s.eventCurrency||baseCur):'CNY';
+            const deductible=tax?.deductibleCents?converted(tax.deductibleCents,poCur,book.currency):0;
+            const cg=tax?converted(gross,poCur,book.currency):converted(cost,baseCur,book.currency);
+            const inventory=cg-deductible;const emit=(r,dr,cr)=>row(r,reverse?cr:dr,reverse?dr:cr,aux,undefined,book.currency);emit('inventory',inventory,0);emit('inputTax',deductible,0);emit('payable',0,cg);
+          }
          }else if(s.srcOrderKind==='repair'){
           row('cogs',cost,0);row('inventory',0,cost);
         }else if(s.srcOrderKind==='outsource'||['外协发料','外协入库'].includes(s.type)){
           if(s.dir==='out'){row('wip',cost,0);row('inventory',0,cost);}
           else{
             if(s.feeCents==null)fail('历史外协缺少加工费快照，请人工核对');
-            const total=converted(cost,'CNY',book.currency),fee=converted(s.feeCents,'CNY',book.currency);
+            const total=converted(cost,baseCur,book.currency),fee=converted(s.feeCents,baseCur,book.currency);
             row('inventory',total,0,aux,null,book.currency);row('wip',0,total-fee,aux,null,book.currency);row('payable',0,fee,aux,null,book.currency);
           }
         }else if(s.srcOrderKind==='grain'&&s.dir==='in'){
@@ -204,15 +212,16 @@ exports.createAccounting = function(d) {
       }
       if(s.srcOrderKind==='sales'&&s.order?.shippingFee&&!s.items.every(i=>i.tax)){
         const gross=s.legacyFreight?.gross??0,net=s.legacyFreight?.net??(book.legacyPolicy==='grossAsNet'?gross:fail('运费税务口径未明确'));
-        const currency=s.order?.currency||s.eventCurrency||'CNY',cg=converted(gross,currency,book.currency),cn=converted(net,currency,book.currency);row('receivable',cg,0,aux,undefined,book.currency);row('revenue',0,cn,aux,undefined,book.currency);row('outputTax',0,cg-cn,aux,undefined,book.currency);
+        const currency=s.order?.currency||s.eventCurrency||baseCur,cg=converted(gross,currency,book.currency),cn=converted(net,currency,book.currency);row('receivable',cg,0,aux,undefined,book.currency);row('revenue',0,cn,aux,undefined,book.currency);row('outputTax',0,cg-cn,aux,undefined,book.currency);
       }
       if (s.depositAppliedCents) {
-        const currency = s.order?.currency||s.eventCurrency||'CNY';
+        const currency = s.order?.currency||s.eventCurrency||baseCur;
         row('preReceipt', s.depositAppliedCents, 0, aux, undefined, currency);
         row('receivable', 0, s.depositAppliedCents, aux, undefined, currency);
       }
     }else if(s.col==='finance'){
-      const amount=converted(m.cents(s.amount),s.currency||fx.finance(settings(),s),book.currency),incoming=s.type==='income';
+      const fCur=s.currency||fx.finance(st,s);
+      const amount=converted(m.cents(s.amount),fCur,book.currency,s.fxRate||0),incoming=s.type==='income';
       const bookRow=(role,dr,cr,a=aux,code)=>row(role,dr,cr,a,code,book.currency);
       if(s.nonCash){
         if(s.category==='固定资产折旧'){bookRow('expense',amount,0);bookRow('accumDep',0,amount);}
@@ -223,11 +232,22 @@ exports.createAccounting = function(d) {
       bookRow('bank',incoming?amount:0,incoming?0:amount,{accountId:s.account},bank(s.account));
       // Party-payment cash and its allocation are separate facts, even when collected against an order.
       let role=['农产品收购','外协加工费'].includes(s.category)?'payable':s.category==='销售定金'?'preReceipt':s.partyType==='customer'?'preReceipt':s.partyType==='supplier'?'prepay':s.category==='销售收款'?'receivable':s.category==='销售退款'?'receivable':s.category==='采购付款'?'payable':s.category==='采购退款'?'payable':s.exp?'otherPayable':s.category==='备用金发放'?'advance':incoming?'revenue':'expense';
-      bookRow(role,incoming?0:amount,incoming?amount:0,aux,book.categoryMap[s.category]);
+      if(multi&&s.fxBookRate>0&&['receivable','payable'].includes(role)&&fCur!==baseCur){
+        const bookAmt=converted(m.cents(s.amount),fCur,book.currency,s.fxBookRate);
+        bookRow(role,incoming?0:bookAmt,incoming?bookAmt:0,aux,book.categoryMap[s.category]);
+        const diff=amount-bookAmt;
+        if(diff!==0){
+          // incoming: cash > bookAmt => gain (credit expense / reduce expense); outgoing: cash > bookAmt => loss (debit expense)
+          const gain=incoming?diff>0:diff<0,abs=Math.abs(diff);
+          bookRow('expense',gain?0:abs,gain?abs:0,aux);
+        }
+      }else{
+        bookRow(role,incoming?0:amount,incoming?amount:0,aux,book.categoryMap[s.category]);
+      }
     }else if(s.col==='expenses'){
       const amount=m.cents(s.amount);row('expense',amount,0);row('otherPayable',0,amount);
     }else if(s.col==='partyPayments'){
-      const amount=m.cents(s.amount),currency=s.currency||(s.partyType==='customer'?fx.sales(settings()):'CNY');row(s.partyType==='supplier'?'payable':'preReceipt',amount,0,aux,undefined,currency);row(s.partyType==='supplier'?'prepay':'receivable',0,amount,aux,undefined,currency);
+      const amount=m.cents(s.amount),currency=s.currency||(s.partyType==='customer'?fx.sales(st):baseCur);row(s.partyType==='supplier'?'payable':'preReceipt',amount,0,aux,undefined,currency);row(s.partyType==='supplier'?'prepay':'receivable',0,amount,aux,undefined,currency);
     }else if(s.col==='acctTransfers'){
       const amount=m.cents(s.amount);row('bank',amount,0,{accountId:s.to},bank(s.to));row('bank',0,amount,{accountId:s.from},bank(s.from));
     }
@@ -240,7 +260,8 @@ exports.createAccounting = function(d) {
   route('GET','/api/accounting/books/:id/exceptions',ctx=>list('glMappings').filter(x=>x.bookId===bookOf(ctx.params.id).id&&x.status==='error'),{perm:perm('view')});
   route('POST','/api/accounting/books/:id/generate',ctx=>request(ctx,'gl-generate:'+ctx.params.id,()=>{
     const book=bookOf(ctx.params.id);
-    if(!['CNY','PHP'].includes(book.currency))fail('此账簿币种仅支持手工凭证，自动核算请选择 CNY 或 PHP 账簿');
+    const allowedBookCurs=fx.isMulti(settings())?[fx.base(settings()),...Object.keys(settings().fxRates||{})]:['CNY','PHP'];
+    if(!allowedBookCurs.includes(book.currency))fail(`此账簿币种仅支持手工凭证，自动核算请选择 ${allowedBookCurs.join(' / ')} 账簿`);
     backfillSources();
     const events=list('glEvents').filter(e=>e.date>=book.startDate).sort((a,b)=>a.at.localeCompare(b.at)||a.revision-b.revision),result={created:0,skipped:0,errors:[]};
     const latest=new Map(),bySource=new Map();

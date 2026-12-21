@@ -128,7 +128,8 @@ exports.createGapFeatures = function (d) {
         const take=key=>money.portion(sl.tax[key]||0,usedQty+i.qty,sl.qty)-money.portion(sl.tax[key]||0,usedQty,sl.qty);
         i.tax={...sl.tax,discountCents:0,grossCents:take('grossCents'),netCents:sl.tax.netCents==null?null:take('netCents'),deductibleCents:take('deductibleCents'),inventoryCents:take('inventoryCents')};
         i.tax.taxCents=i.tax.netCents==null?null:i.tax.grossCents-i.tax.netCents;i.tax.deductibleCents=i.tax.deductible?(i.tax.taxCents||0):0;i.tax.inventoryCents=i.tax.grossCents-i.tax.deductibleCents;
-        i.price=i.tax.grossCents/100/i.qty;i.lineDiscount=0;i.cost=kind==='purchaseReturn'?i.tax.inventoryCents/100/i.qty:i.cost;
+        i.price=i.tax.grossCents/100/i.qty;i.lineDiscount=0;
+        if(kind==='purchaseReturn'){const fx=require('./currency'),s=d.getMeta('settings',{});i.cost=fx.isMulti(s)?fx.unitToBase(i.tax.inventoryCents/100/i.qty,fx.docRate(s,src)||1):i.tax.inventoryCents/100/i.qty;}
         if(i.rate)i.uprice=i.price*i.rate;return i.tax.grossCents;
       }
       r=raw.taxRate===undefined?prev?.tax?.rateBps??null:money.rate(raw.taxRate);mode=raw.taxMode||b.taxMode||'inclusive';category=raw.taxCategory||prev?.tax?.category||'normal';deductible=raw.deductible??prev?.tax?.deductible??false;

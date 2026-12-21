@@ -294,8 +294,19 @@ function createOpenApi(deps) {
   }
   function normalizedOrder(raw) {
     const externalOrderId = text(raw.externalOrderId, 'externalOrderId');
-    const currency=require('./currency').sales(getMeta('settings',{}));
-    if (raw.currency !== currency) reject('UNSUPPORTED_CURRENCY', '销售订单币种须为 '+currency+'，接口不自动换算金额');
+    const FX = require('./currency'), st = getMeta('settings', {});
+    let currency, fxRate;
+    if (FX.isMulti(st)) {
+      currency = String(raw.currency || '').toUpperCase();
+      if (!FX.currencies[currency]) reject('UNSUPPORTED_CURRENCY', '不支持的销售订单币种：' + (raw.currency || ''));
+      if (currency !== FX.base(st)) {
+        fxRate = raw.fxRate != null && raw.fxRate !== '' ? Number(raw.fxRate) : FX.latestRate(st, currency);
+        if (!(fxRate > 0)) reject('UNSUPPORTED_CURRENCY', `未配置 ${currency} → ${FX.base(st)} 汇率，请先在系统设置维护汇率`);
+      } else fxRate = 1;
+    } else {
+      currency = FX.sales(st);
+      if (raw.currency !== currency) reject('UNSUPPORTED_CURRENCY', '销售订单币种须为 '+currency+'，接口不自动换算金额');
+    }
     if ((raw.paymentStatus && raw.paymentStatus !== 'paid') || (raw.fulfillmentStatus && raw.fulfillmentStatus !== 'unshipped') || (raw.afterSaleStatus && raw.afterSaleStatus !== 'none')) reject('UNSUPPORTED_ORDER_STATE', '仅自动接收已付、未发货且无售后的订单', 409);
     const paidAt = text(raw.paidAt, 'paidAt', 40);
     if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(Z|[+-]\d\d:\d\d)$/.test(paidAt) || !Number.isFinite(Date.parse(paidAt))) reject('INVALID_PAID_AT', 'paidAt 需要带时区 ISO 8601');
@@ -321,7 +332,7 @@ function createOpenApi(deps) {
     const receiver = deps.ecReceiver(raw.receiver);
     text(receiver.name, 'receiver.name', 100); text(receiver.phone, 'receiver.phone', 40); text(receiver.address, 'receiver.address', 200);
     if (raw.orderType && raw.orderType !== 'physical') reject('UNSUPPORTED_ORDER_TYPE', '仅支持普通实物订单');
-    return { externalOrderId, currency, paidAt, items, discountCents, shippingFeeCents, paidAmountCents, receiver };
+    return { externalOrderId, currency, ...(fxRate != null ? { fxRate } : {}), paidAt, items, discountCents, shippingFeeCents, paidAmountCents, receiver };
   }
   function lineGrossCents(qty, price) { return Number((BigInt(Math.round(qty * 10000)) * BigInt(price) + 5000n) / 10000n); }
   function resolveLines(ctx, shop, n) {
@@ -374,7 +385,7 @@ function createOpenApi(deps) {
     const lines = resolveLines(ctx, shop, n), totals = new Map();
     for (const l of lines) totals.set(l.productId, deps.round4((totals.get(l.productId) || 0) + l.baseQty));
     for (const [id, qty] of totals) if (inventoryView(ctx, get('products', id), shop.warehouse_id).available + 1e-8 < qty) reject('INSUFFICIENT_STOCK', '可售库存不足', 409);
-    const sale = deps.saveOrder({ ...ctx, body: { partyId: shop.customer_id, date: deps.today(), checkoutId, receiver: n.receiver,
+    const sale = deps.saveOrder({ ...ctx, body: { partyId: shop.customer_id, date: deps.today(), checkoutId, currency: n.currency, ...(n.fxRate != null ? { fxRate: n.fxRate } : {}), receiver: n.receiver,
       address: [n.receiver.province, n.receiver.city, n.receiver.district, n.receiver.address].filter(Boolean).join(''), shippingFee: n.shippingFeeCents / 100, discount: n.discountCents / 100,
       remark: shop.platform + ' ' + shop.name + ' / ' + n.externalOrderId,
       items: lines.map(l => ({ productId: l.productId, qty: l.qty, unit: l.unit, price: l.unitPriceCents / 100, lineDiscount: l.lineDiscountCents / 100 })) } }, 'sales', null, true);
