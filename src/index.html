@@ -863,7 +863,7 @@ const LEVELS = ['VIP', 'A级', 'B级', 'C级'];
 const DEPTS = ['销售部', '采购部', '仓储部', '财务部', '行政部', '技术部'];
 const deptBase = () => Array.isArray(db.settings.departments) ? db.settings.departments : DEPTS;
 const depts = () => [...new Set([...deptBase(), ...db.employees.map(e => e.dept).filter(Boolean), ...(PEOPLE || []).map(p => p.dept).filter(Boolean)])];
-const METHODS = ['银行转账', '现金', '支付宝', '微信', 'GCash', '承兑汇票', 'M-Pesa', 'Airtel Money', 'PesaLink', 'Cheque', 'Card'];
+const METHODS = ['银行转账', '现金', '支付宝', '微信', '承兑汇票', 'M-Pesa', 'Airtel Money', 'PesaLink', 'Cheque', 'Card'];
 const FIN_CATS = {income: ['销售收款', '采购退款', '其他收入', '投资收益', '退款'], expense: ['采购付款', '销售退款', '工资', '房租', '水电', '办公费', '差旅', '营销推广', '快递费', '其他支出']};
 const AUTO_CATS = ['销售收款', '采购付款', '销售退款', '采购退款', '农产品收购'];  // 单据自动生成的科目，手工记账不能选
 const STATUS_COLOR = {'待发货':'orange','部分发货':'blue','已发货':'blue','已完成':'green','已作废':'gray','待审核':'orange','部分入库':'blue','已审核':'blue','已入库':'green','待入库':'orange','待出库':'orange','已出库':'green','在职':'green','试用期':'blue','离职':'gray','待开具':'orange','已开具':'green','待收票':'orange','已收票':'green','正常':'green'};
@@ -17569,28 +17569,20 @@ function pageSettings() {
         </div>
         <div style="margin-top:8px;text-align:right"><button class="btn primary" data-act="saveCompanyProfile">保存签章与开户资料</button></div></div></div>` : ''}
     </div></div></div>
-    ${isAdmin() ? `<div class="card" style="margin-top:16px"><div class="card-head"><h3>方案 A：账套本位币与多币种汇率（逐单选币种）</h3></div><div class="card-body">
-      <p>启用后，库存成本、成本层、毛利与财务汇总统一折算为<b>本位币</b>（默认 KES）；采购单、销售单和收付款均可逐单选择 KES / USD / CNY 等币种并填写当单汇率，原币金额与应收应付按原币核销。</p>
+    ${isAdmin() ? `<div class="card" style="margin-top:16px"><div class="card-head"><h3>账套本位币与多币种汇率（默认 KES / KSh）</h3></div><div class="card-body">
+      <p>默认本位币为<b>肯尼亚先令 KES（KSh）</b>。库存成本、成本层、毛利与财务汇总统一折算为本位币；采购单、销售单和收付款均可逐单选择 KES / USD / CNY 等币种并自动带出下方最新汇率（开单可修改），原币金额与应收应付按原币核销。</p>
+      <p class="sub-t">旧版未配置本位币的 CNY/外币账套仍可正常打开且不自动改写历史金额。</p>
       <div class="form-grid">
         <label class="field"><span>账套本位币</span><select id="maBase">${Object.entries(CURRENCIES).map(([c,v])=>`<option value="${c}" ${c===(st.baseCurrency||'KES')?'selected':''}>${c} · ${v[0]} (${v[1]})</option>`).join('')}</select></label>
         <label class="field"><span>USD 最新汇率（1 USD = ? ${esc(st.baseCurrency||'KES')}）</span><input id="maRateUSD" type="number" min="0.000001" max="1000000" step="0.000001" value="${st.fxRates?.USD?.rate ?? ((st.baseCurrency||'KES')==='KES'?129:'')}" placeholder="如 129"><small class="sub-t">${st.fxRates?.USD?.updatedAt ? '更新于 ' + esc(String(st.fxRates.USD.updatedAt).slice(0,19).replace('T',' ')) : '参考默认值 129'}</small></label>
         <label class="field"><span>CNY 最新汇率（1 CNY = ? ${esc(st.baseCurrency||'KES')}）</span><input id="maRateCNY" type="number" min="0.000001" max="1000000" step="0.000001" value="${st.fxRates?.CNY?.rate ?? ((st.baseCurrency||'KES')==='KES'?18:'')}" placeholder="如 18"><small class="sub-t">${st.fxRates?.CNY?.updatedAt ? '更新于 ' + esc(String(st.fxRates.CNY.updatedAt).slice(0,19).replace('T',' ')) : '参考默认值 18'}</small></label>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
-        <button class="btn primary" data-act="saveMultiCurrency" id="maSave">启用 / 保存本位币与汇率</button>
-        ${st.baseCurrency ? '<button class="btn danger-text" data-act="resetMultiCurrency" id="maReset">关闭方案 A 本位币模式</button>' : ''}
+        <button class="btn primary" data-act="saveMultiCurrency" id="maSave">保存本位币与汇率</button>
+        ${st.baseCurrency ? '<button class="btn danger-text" data-act="resetMultiCurrency" id="maReset">切换回旧 CNY 模式</button>' : ''}
       </div>
-      <p class="sub-t">${st.baseCurrency ? `当前已启用方案 A 本位币：<b>${esc(st.baseCurrency)}</b>（${Object.entries(st.fxRates||{}).map(([c,v])=>`1 ${esc(c)} = ${v.rate} ${esc(st.baseCurrency)}`).join('，')||'无外币汇率'}）` : '当前未启用方案 A（旧 CNY 账套保持原口径，不自动改写历史数据）。'}</p>
+      <p class="sub-t">${st.baseCurrency ? `当前本位币：<b>${esc(st.baseCurrency)}（${esc(CURRENCIES[st.baseCurrency]?.[1]||st.baseCurrency)}）</b>（${Object.entries(st.fxRates||{}).map(([c,v])=>`1 ${esc(c)} = ${v.rate} ${esc(st.baseCurrency)}`).join('，')||'无外币汇率'}）` : '当前为旧 CNY 兼容模式（不自动改写历史数据）。'}</p>
     </div></div>` : ''}
-    ${isAdmin() ? `<div class="card" style="margin-top:16px"><div class="card-head"><h3>多币种与汇率（采购 CNY / 销售外币）</h3></div><div class="card-body">
-      <p>采购、入库和库存成本：CNY；销售、销售退货、商品售价和标签可切换为 PHP / USD / EUR 等外币，也可随时一键恢复默认人民币（CNY）。</p>
-      <p class="sub-t">已有销售金额数字不变；汇率变化只重算成本、利润和跨币种汇总，不改原始单据金额或库存成本。记账凭证使用生成时的汇率，已记账凭证不追改。</p>
-      <div class="form-grid"><label class="field"><span>采购 / 入库币种</span><select id="fxPurchase" disabled>${Object.entries(CURRENCIES).map(([c,v])=>`<option value="${c}" ${c==='CNY'?'selected':''}>${c} · ${v[0]}</option>`).join('')}</select></label>
-      <label class="field"><span>销售币种</span><select id="fxSales">${Object.entries(CURRENCIES).filter(([c])=>c!=='CNY').map(([c,v])=>`<option value="${c}" ${c===(st.currency?.sales||'PHP')?'selected':''}>${c} · ${v[0]} (${v[1]})</option>`).join('')}</select></label>
-      <label class="field"><span>汇率：1 CNY = 多少目标外币（必填）</span><input id="fxRate" type="number" min="0.000001" max="1000000" step="0.000001" value="${st.currency?.rate??st.currency?.cnyToPhp??''}" placeholder="如 PHP 填 8，USD 填 0.14"></label></div>
-      ${!st.legacySalesPHP?'<label class="chk"><input type="checkbox" id="fxLegacy">已核对全部未标币种的销售、退货、报价和收款均为所选外币。若有人民币或混合币种，请勿勾选。</label>':''}
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><button class="btn primary" data-act="saveCurrency" id="fxSave">保存币种与汇率</button>${st.currency?'<button class="btn danger-text" data-act="resetCurrency" id="fxReset">关闭外币 / 恢复人民币 (CNY)</button>':''}</div><p class="sub-t">${st.currency?'当前：1 CNY = '+(st.currency.rate??st.currency.cnyToPhp)+' '+st.currency.sales:'当前为默认人民币（CNY）；如需外币销售请选择目标外币并填写汇率。'}</p>
-    </div></div>`:''}
     ${isAdmin() ? `<div class="card" style="margin-top:16px"><div class="card-head"><h3>启用的功能模块</h3></div><div class="card-body">
       <p class="sub-t" style="margin-bottom:10px">未启用的模块对所有账号（包括管理员）隐藏，相关接口也会拒绝访问；数据不会删除，重新启用即可恢复。</p>
       <div style="display:flex;flex-wrap:wrap;gap:6px 22px">${Object.entries(META.modules).map(([k, l]) => `<label class="chk"><input type="checkbox" name="mod" value="${k}" ${(st.modules || []).includes(k) ? 'checked' : ''}>${esc(l)}</label>`).join('')}</div>

@@ -349,7 +349,7 @@ const COLS = ['documentFiles','priceRules','kits','contractConfirmations','order
 const DATED = ['sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockLogs', 'stockDocs', 'checkDocs', 'finance', 'transferDocs', 'shipments', 'shipBills', 'acctTransfers', 'expenses', 'advances', 'partyPayments', 'deliveries', 'invoices', 'grainDocs', 'grainTransports', 'grainReturns', 'grainConfirmations', 'dryingSettlements', 'grainSettlements', 'contracts', 'attendance', 'payrolls', 'fixedAssets', 'engJobs', 'farmLogs', 'repairOrders', 'productionOrders', 'outsourceOrders'];
 const CATS = ['电子产品', '办公用品', '家居用品', '食品饮料'];
 const LEVELS = ['VIP', 'A级', 'B级', 'C级'];
-const METHODS = ['银行转账', '现金', '支付宝', '微信', 'GCash', '承兑汇票', 'M-Pesa', 'Airtel Money', 'PesaLink', 'Cheque', 'Card'];
+const METHODS = ['银行转账', '现金', '支付宝', '微信', '承兑汇票', 'M-Pesa', 'Airtel Money', 'PesaLink', 'Cheque', 'Card'];
 const FIN_CATS = { income: ['其他收入', '投资收益', '退款'], expense: ['工资', '房租', '水电', '办公费', '差旅', '营销推广', '快递费', '其他支出'] };
 const ORD = {
   sales: { col: 'sales', prefix: 'SO', title: '销售单', party: 'customers', partyKey: 'customerId', partyLabel: '客户', paidKey: 'received', payWord: '收款', statuses: ['待发货', '已发货', '已完成', '已作废'], perm: 'sales', fin: ['income', '销售收款'] },
@@ -823,12 +823,7 @@ function ensureAccounts() {
   const accts = list('accounts');
   const add = kind => { const a = { id: 'a' + uid(), name: ACCT_NAME[kind] || kind, kind, no: '', opening: 0, remark: '', createdAt: today() }; put('accounts', a); accts.push(a); return a; };
   if (!accts.length) {
-    ['银行转账', '现金', '微信', '支付宝'].forEach(add);
-  }
-  const activeCur = String(getMeta('settings', {}).currency?.sales || '').toUpperCase();
-  if (activeCur === 'PHP' && !getMeta('gcashAcctSeeded')) {
-    if (!accts.some(a => a.kind === 'GCash' || String(a.name || '').trim().toLowerCase() === 'gcash')) add('GCash');
-    setMeta('gcashAcctSeeded', true);
+    ['银行转账', '现金', 'M-Pesa', 'Airtel Money', 'PesaLink'].forEach(add);
   }
   for (const f of list('finance')) {
     if (f.account && accts.some(a => a.id === f.account)) continue;
@@ -11047,10 +11042,10 @@ function cloudTunnelStart() {
 /* ================= 初始化 ================= */
 if (!getMeta('initialized', false)) {
   if (process.env.XERP_NO_DEMO === '1') {
-    tx(() => { writeAll({}); setMeta('settings', { company: process.env.XERP_COMPANY || '我的公司' }); setMeta('counters', {}); setMeta('initialized', true); });
+    tx(() => { const mc = FX.cleanMulti({ baseCurrency: 'KES', fxRates: { USD: 129, CNY: 18 } }, {}, 'system'); writeAll({}); setMeta('settings', { company: process.env.XERP_COMPANY || '我的公司', baseCurrency: mc.baseCurrency, fxRates: mc.fxRates }); setMeta('counters', {}); setMeta('initialized', true); });
     log('首次启动：已创建空账套');
   } else {
-    tx(() => { writeAll(seed()); setMeta('settings', { company: '示例科技有限公司' }); setMeta('counters', {}); setMeta('initialized', true); });
+    tx(() => { const mc = FX.cleanMulti({ baseCurrency: 'KES', fxRates: { USD: 129, CNY: 18 } }, {}, 'system'); writeAll(seed()); setMeta('settings', { company: '示例科技有限公司', baseCurrency: mc.baseCurrency, fxRates: mc.fxRates }); setMeta('counters', {}); setMeta('initialized', true); });
     log('首次启动：已写入演示数据');
   }
 }
@@ -11293,13 +11288,6 @@ route('PUT', '/api/settings', ctx => {
       s.currency = currency;
       s.historicalRates = { ...(s.historicalRates || {}), [targetCur]: currency.rate };
       changes.push(`采购/入库 CNY，销售 ${targetCur}；1 CNY = ${s.currency.rate} ${targetCur}`);
-      if (targetCur === 'PHP' && !getMeta('gcashAcctSeeded')) {
-        const accts = list('accounts');
-        if (!accts.some(a => a.kind === 'GCash' || String(a.name || '').trim().toLowerCase() === 'gcash')) {
-          put('accounts', { id: 'a' + uid(), name: 'GCash', kind: 'GCash', no: '', opening: 0, remark: '', createdAt: today() });
-        }
-        setMeta('gcashAcctSeeded', true);
-      }
     }
   }
   if ('company' in b) { s.company = str(b.company, 100) || fail('公司名称不能为空'); changes.push('公司名称：' + s.company); }

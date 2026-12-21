@@ -256,6 +256,7 @@ test('Acceptance 4: Legacy CNY ledger backward compatibility (no baseCurrency op
     modules: ['inventory', 'products', 'sales', 'purchase', 'parties', 'finance'],
     docApprove: { in: false, out: false },
     orderApprove: { purchase: false, sales: false },
+    baseCurrency: false,
   });
 
   const init = await h.ok('GET', '/api/data');

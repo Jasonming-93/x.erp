@@ -35,9 +35,10 @@ test('frontend METHODS includes Kenya payment methods alongside existing methods
   const m = html.match(/const METHODS = (\[[^\]]+\]);/);
   assert.ok(m, 'METHODS array should exist in index.html');
   const methods = vm.runInNewContext(m[1]);
-  for (const expected of ['银行转账', '现金', 'GCash', 'M-Pesa', 'Airtel Money', 'PesaLink', 'Cheque', 'Card']) {
+  for (const expected of ['银行转账', '现金', 'M-Pesa', 'Airtel Money', 'PesaLink', 'Cheque', 'Card']) {
     assert.ok(methods.includes(expected), `METHODS should include ${expected}`);
   }
+  assert.ok(!methods.includes('GCash'), 'METHODS should not include GCash');
 });
 
 test('real server: KES sales + CNY purchase + Kenya payment methods (M-Pesa, Airtel Money, PesaLink, Cheque, Card)', async (t) => {
