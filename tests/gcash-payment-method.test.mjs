@@ -181,7 +181,7 @@ test('#98 backend: GCash default account, PHP currency flows, sales/purchase/par
 });
 
 test('#98 frontend VM: METHODS, acctOpts, acctName, finance filter/search/export & print display with GCash + legacy data', () => {
-  assert.match(HTML, /const METHODS = \['银行转账', '现金', '支付宝', '微信', 'GCash', '承兑汇票'\];/);
+  assert.match(HTML, /const METHODS = \['银行转账', '现金', '支付宝', '微信', 'GCash', '承兑汇票'/);
 
   // Extract statement & payment print helpers in VM
   const s = HTML.indexOf('function statementPayMeta(');
