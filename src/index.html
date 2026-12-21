@@ -706,28 +706,36 @@ nav{padding:2px 8px}
 #ordStatusPills{margin:0 0 8px!important;gap:4px!important}
 #rptDimCard .card-body{padding:8px 12px 12px}
 
-/* 响应式：窄屏不溢出 */
-@media (max-width:1180px){
+/* === P2 响应式统一断点：1024 / 768 / 480 + 手机底部 Tab + 触控≥40px + 列表卡片化 === */
+.mobile-tabbar{display:none}
+@media (max-width:1024px){
   .g5{grid-template-columns:repeat(3,1fr)}
   .g4{grid-template-columns:repeat(2,1fr)}
   .g-2-1{grid-template-columns:1fr}
 }
-@media (max-width:900px){
+@media (max-width:768px){
   .sidebar{transform:translateX(-100%)}
   .app.open .sidebar{transform:translateX(0)}
-  .main{margin-left:0!important}
-  .mod-nav{top:48px}
+  .main{margin-left:0!important;padding-bottom:66px}
   .g5,.g4,.g3{grid-template-columns:repeat(2,1fr)}
+  .btn,.select,.search,.tab,.icon-btn,.nav-item{min-height:40px}
+  .toolbar{flex-direction:column;align-items:stretch}
+  .tb-left,.tb-right{width:100%;margin-left:0}
+  .mobile-tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:35;background:var(--panel);border-top:1px solid var(--border);padding:4px 2px calc(4px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 16px rgba(15,23,42,.08)}
+  .mtab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;font-size:11px;color:var(--muted);border-radius:8px;padding:4px 2px}
+  .mtab svg.i{width:20px;height:20px}
+  .mtab.on{color:var(--primary);font-weight:600;background:var(--primary-soft)}
 }
-@media (max-width:640px){
+@media (max-width:480px){
   .content{padding:10px}
   .topbar{padding:6px 10px}
   .gsearch{display:none}
   .g5,.g4,.g3,.g2,.form-grid{grid-template-columns:1fr}
-  .kpi .v{font-size:17px}
-  .mod-nav{padding:0 8px}
-  .mod-pill{padding:7px 9px;font-size:12px}
+  .kpi .v{font-size:16.5px}
   .tbl.list-tbl th:last-child,.tbl.list-tbl td:last-child{position:static;box-shadow:none}
+  .ux-mobile-list tr{border:1px solid var(--border);border-radius:10px;margin:8px 10px;padding:10px;background:var(--panel);box-shadow:0 1px 3px rgba(15,23,42,.04)}
+  .ux-mobile-list .tbtn,.ux-mobile-list .btn{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+  .list-sum-bar{flex-direction:column;align-items:flex-start!important}
 }
 </style>
 </head>
@@ -770,6 +778,7 @@ nav{padding:2px 8px}
       </div>
     </header>
     <main class="content" id="view"></main>
+    <nav class="mobile-tabbar" id="mobileTabBar" aria-label="移动端导航"></nav>
   </div>
 </div>
 <div class="modal-mask" id="mask"><div class="modal" id="modal"></div></div>
@@ -19364,6 +19373,11 @@ function render() {
   });
   $('#nav').innerHTML = vis.map(n => n.group ? `<div class="nav-group">${n.group}</div>`
     : `<div class="nav-item ${n.id === p ? 'on' : ''}" data-act="go" data-id="${n.id}" title="${n.label}">${ic(n.icon)}<span class="nav-label">${n.label}</span>${n.badge && n.badge() ? `<span class="nav-badge">${n.badge()}</span>` : ''}</div>`).join('');
+  const mtb = document.getElementById('mobileTabBar');
+  if (mtb) {
+    const MTABS = [['dashboard','工作台','dashboard'],['sales','销售','sales'],['inventory','库存','warehouse'],['projects','项目','file'],['settings','我的','settings']];
+    mtb.innerHTML = MTABS.map(([id, label, icon]) => `<button type="button" class="mtab ${p === id ? 'on' : ''}" data-act="go" data-id="${id}">${ic(icon)}<span>${label}</span></button>`).join('');
+  }
   $('#crumb').innerHTML = `${page.label}<small>${esc(db.settings.company)}</small>`;
   $('#userName').textContent = ME.name; $('#avatar').textContent = ME.name.slice(0, 1);
   $('#userRole').textContent = isAdmin() ? '系统管理员' : (ME.roleName || '操作员');
