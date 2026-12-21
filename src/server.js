@@ -3718,7 +3718,7 @@ function importStockDocs(ctx) {
         created.push(existing); continue;
       }
       if (g.dir === 'sales' || g.dir === 'purchase') {
-        const ord = saveOrder({ ...ctx, body: { partyId: g.partyId, date: g.date, storeId: g.wh, address: g.address, handler: g.handler, remark: g.remark, ...(g.dir === 'purchase' && g.landedCost > 0 ? { landedCost: g.landedCost, landedMethod: 'line' } : {}), items: g.items } }, g.dir, null, true);
+        const ord = saveOrder({ ...ctx, body: { partyId: g.partyId, date: g.date, storeId: g.wh, address: g.address, ...(g.handler ? { handler: g.handler } : {}), remark: g.remark, ...(g.dir === 'purchase' && g.landedCost > 0 ? { landedCost: g.landedCost, landedMethod: 'line' } : {}), items: g.items } }, g.dir, null, true);
         if (g.dir === 'purchase' && g.landedCost > 0) {
           const savedPo = get('purchases', ord.id);
           if (savedPo && savedPo.items) {
