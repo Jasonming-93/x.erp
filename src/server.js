@@ -2740,7 +2740,11 @@ function saveProject(ctx, id) {
   return tx(() => {
     if (list('projects').some(p => p.name === name && p.id !== id)) fail('项目名称已存在');
     const old = id ? get('projects', id) || fail('项目不存在', 404) : null;
+    const rawBudget = b.budgetAmount !== undefined ? b.budgetAmount : (old?.budgetAmount ?? 0);
+    const budgetAmount = rawBudget === '' || rawBudget == null ? 0 : round2(Number(rawBudget));
+    if (!Number.isFinite(budgetAmount) || budgetAmount < 0 || budgetAmount > 1e12) fail('项目预算须为大于等于 0 的有效金额');
     const p = { ...(old || { id: uid(), createdAt: new Date().toISOString() }), name, status, startDate, endDate,
+      budgetAmount,
       manager: str(b.manager, 32), remark: str(b.remark, 500), creator: old ? old.creator : ctx.user.name };
     if (old && old.name !== name) {
       for (const col of ['stockDocs', 'sales', 'purchases', 'salesReturns', 'purchaseReturns']) {
@@ -6205,6 +6209,15 @@ function cleanFinance(b, keep, previousCurrency) {
   if (!isDate(b.date)) fail('日期格式不正确');
   const cur = b.currency === undefined ? previousCurrency : str(b.currency, 8).toUpperCase();
   const a = pickAccount(b, keep);
+  let projectId = str(b.projectId, 64), project = str(b.project, 80);
+  if (projectId) {
+    const prj = get('projects', projectId) || fail('关联项目不存在', 404);
+    project = prj.name;
+  } else if (project) {
+    const prj = list('projects').find(x => x.name === project);
+    if (prj) projectId = prj.id;
+  }
+  const projFields = project || projectId ? { projectId, project } : { projectId: '', project: '' };
   if (FX.isMulti(s)) {
     const base = FX.base(s);
     if (!FX.currencies[cur]) fail('不支持的币种：' + cur);
@@ -6217,13 +6230,13 @@ function cleanFinance(b, keep, previousCurrency) {
         if (!(fxRate > 0)) fail(`请填写 ${cur} → ${base} 汇率`);
       }
     }
-    return { date: b.date, type, category, amount, currency: cur, fxRate, baseCurrency: base, account: a.id, method: a.kind, note: str(b.note) };
+    return { date: b.date, type, category, amount, currency: cur, fxRate, baseCurrency: base, account: a.id, method: a.kind, ...projFields, note: str(b.note) };
   }
   const activeSalesCur = s.currency?.sales || '';
   const allowedCurs = [...new Set(['CNY', ...(activeSalesCur && activeSalesCur !== 'CNY' ? [activeSalesCur] : []), ...(previousCurrency && previousCurrency !== 'CNY' ? [previousCurrency] : [])])];
   if (!allowedCurs.includes(cur)) fail(`暂仅支持 ${allowedCurs.join(' / ')} 币种`);
   if (cur !== 'CNY' && !((s.currency?.rate ?? s.currency?.cnyToPhp) > 0 && activeSalesCur === cur)) fail(`请先在系统设置中开启多币种并配置人民币与 ${cur} 汇率`);
-  return { date: b.date, type, category, amount, currency: cur, account: a.id, method: a.kind, note: str(b.note) };
+  return { date: b.date, type, category, amount, currency: cur, account: a.id, method: a.kind, ...projFields, note: str(b.note) };
 }
 function addFinance(ctx) {
   return tx(() => {
@@ -7001,7 +7014,15 @@ function cleanExpense(b) {
   const allowCustomCc = flow.allowCustomCc !== false;
   const userCc = (Array.isArray(b.cc) ? b.cc : String(b.cc || '').split(/[,，\s]+/)).map(x => String(x).trim()).filter(Boolean);
   const cc = [...new Set(allowCustomCc ? [...defCc, ...userCc] : defCc)].slice(0, 20);
-  return { date, applicant, dept, project: str(b.project, 80), reason: str(b.reason, 300) || fail('请填写报销事由'),
+  let projectId = str(b.projectId, 64), project = str(b.project, 80);
+  if (projectId) {
+    const prj = get('projects', projectId) || fail('关联项目不存在', 404);
+    project = prj.name;
+  } else if (project) {
+    const prj = list('projects').find(x => x.name === project);
+    if (prj) projectId = prj.id;
+  }
+  return { date, applicant, dept, project, projectId, reason: str(b.reason, 300) || fail('请填写报销事由'),
     lines, amount, advanceId: advanceId || '', advanceOffset, cc };
 }
 function buildExpenseApproval(v, user) {
@@ -7723,12 +7744,16 @@ function pmSaveProject(ctx, id) {
     const startDate = pmDate(b.startDate),
       endDate = pmDate(b.endDate);
     if (startDate && endDate && endDate < startDate) fail('结束日期早于开始日期');
+    const rawBudget = b.budgetAmount !== undefined ? b.budgetAmount : (old?.budgetAmount ?? 0);
+    const budgetAmount = rawBudget === '' || rawBudget == null ? 0 : round2(Number(rawBudget));
+    if (!Number.isFinite(budgetAmount) || budgetAmount < 0 || budgetAmount > 1e12) fail('项目预算须为大于等于 0 的有效金额');
     const p = {
       ...old,
       id: id || uid(),
       pmVersion: 1,
       no: old?.no || nextNo({ col: 'projects', prefix: 'PRJ' }),
       name,
+      budgetAmount,
       managerId,
       manager: manager.name,
       customerId,
@@ -9669,6 +9694,410 @@ function pmSummary(ctx) {
     const sub = { ...ctx, params: { ...ctx.params, id: p.id } };
     return { ...pmMaskProject(ctx, p), report: pmReport(sub) };
   });
+}
+/* ---------- 阶段2：老板看板 / 项目盈亏汇总 / 往来对账四数 / 多维毛利 ---------- */
+const NON_OP_FIN_CATS = new Set(['采购付款', '供应商预付款', '销售退款', '备用金发放', '农产品收购', '账户转账']);
+const finIsOpExpense = f => f && f.type === 'expense' && !f.nonCash && !f.nonExpense && f.category !== '固定资产折旧' && !NON_OP_FIN_CATS.has(f.category);
+const effectiveOrder = o => o && !['已作废', '待审核', '已驳回'].includes(o.status);
+const ordToBase = (o, amt) => fxMulti() ? docBaseCents(o, amt) / 100 : round2(Number(amt) || 0);
+const ordLineCostBase = i => round2((Number(i?.qty) || 0) * (Number(i?.cost) || 0));
+const ordCostBaseVal = o => round2(sum(o?.items || [], ordLineCostBase));
+const finToBase = f => fxMulti() ? finBase(f) : round2(Number(f?.amount) || 0);
+function dashPeriodRange(period, qFrom, qTo) {
+  const tod = today();
+  if (qFrom && qTo && isDate(qFrom) && isDate(qTo) && qFrom <= qTo) return [qFrom, qTo, 'custom'];
+  const ym = tod.slice(0, 7);
+  if (period === 'today') return [tod, tod, 'today'];
+  if (period === 'week') {
+    const d = new Date(tod + 'T00:00:00');
+    const diff = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - diff);
+    return [d.toISOString().slice(0, 10), tod, 'week'];
+  }
+  if (period === 'lastMonth') {
+    const [y, m] = ym.split('-').map(Number);
+    const pm = m === 1 ? [y - 1, 12] : [y, m - 1];
+    const pms = `${pm[0]}-${pad(pm[1])}`;
+    const lastDay = new Date(pm[0], pm[1], 0).getDate();
+    return [`${pms}-01`, `${pms}-${pad(lastDay)}`, 'lastMonth'];
+  }
+  if (period === 'year') return [`${tod.slice(0, 4)}-01-01`, tod, 'year'];
+  return [`${ym}-01`, tod, 'month'];
+}
+function lastMonthsKeys(n = 6) {
+  const [y, m] = today().slice(0, 7).split('-').map(Number);
+  const out = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(y, m - 1 - i, 1);
+    out.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
+  }
+  return out;
+}
+function dashboardOverview(ctx) {
+  const q = ctx.query || new URLSearchParams();
+  const [from, to, period] = dashPeriodRange(q.get('period') || 'month', q.get('from'), q.get('to'));
+  const inRange = d => d && d >= from && d <= to;
+  const P = ctx.perms || new Set();
+  const isAdm = ctx.user?.role === 'admin';
+  const seeCost = seesCost(P);
+  const seeFin = isAdm || P.has('finance') || P.has('reports.all');
+  const seeSales = isAdm || P.has('sales') || P.has('reports.all');
+  const seePur = isAdm || P.has('purchase') || P.has('reports.all');
+  const seeInv = isAdm || P.has('inv.view') || P.has('prod.view');
+  const baseCur = fxBase();
+  const allS = list('sales').filter(effectiveOrder);
+  const allSR = list('salesReturns').filter(effectiveOrder);
+  const allP = list('purchases').filter(effectiveOrder);
+  const allPR = list('purchaseReturns').filter(effectiveOrder);
+  const allF = list('finance').filter(f => !f.nonCash && f.category !== '固定资产折旧');
+  const pS = allS.filter(o => inRange(o.date));
+  const pSR = allSR.filter(o => inRange(o.date));
+  const pP = allP.filter(o => inRange(o.date));
+  const pF = allF.filter(f => inRange(f.date));
+  const salesAmount = seeSales ? round2(sum(pS, o => ordToBase(o, orderTotal(o)))) : 0;
+  const salesReturnAmount = seeSales ? round2(sum(pSR, o => ordToBase(o, orderTotal(o)))) : 0;
+  const purchaseAmount = seePur ? round2(sum(pP, o => ordToBase(o, orderTotal(o)))) : 0;
+  const receiptAmount = seeFin ? round2(sum(pF.filter(f => f.type === 'income'), finToBase)) : 0;
+  const paymentAmount = seeFin ? round2(sum(pF.filter(f => f.type === 'expense'), finToBase)) : 0;
+  const accounts = seeFin ? list('accounts').filter(a => !a.off).map(a => ({ id: a.id, name: a.name, kind: a.kind, balance: round2(acctBalance(a.id)) })) : [];
+  const totalBalance = seeFin ? round2(sum(accounts, a => a.balance)) : 0;
+  const receivableTotal = (seeFin || seeSales) ? round2(
+    sum(allS, o => ordToBase(o, Math.max(0, orderTotal(o) - (Number(o.received) || 0))))
+    - sum(allSR, o => ordToBase(o, Math.max(0, orderTotal(o) - (Number(o.paid) || 0))))
+    + sum(list('repairOrders').filter(r => r.status !== '已作废'), r => Math.max(0, (Number(r.totalAmount) || 0) - (Number(r.paid) || 0)))
+  ) : 0;
+  const payableTotal = (seeFin || seePur) ? round2(
+    sum(allP, o => ordToBase(o, Math.max(0, orderTotal(o) - (Number(o.paid) || 0))))
+    - sum(allPR, o => ordToBase(o, Math.max(0, orderTotal(o) - (Number(o.received) || 0))))
+  ) : 0;
+  const salesTotalAmount = (seeFin || seeSales) ? round2(sum(allS, o => ordToBase(o, orderTotal(o)))) : 0;
+  const salesCollectedAmount = (seeFin || seeSales) ? round2(sum(allS, o => ordToBase(o, Number(o.received) || 0))) : 0;
+  const collectionRatePct = salesTotalAmount > 0 ? round2(Math.min(100, (salesCollectedAmount / salesTotalAmount) * 100)) : 0;
+  // 利润双口径：应收口径（发货/订单金额 - 成本 - 运营费用）vs 实收口径（已收款额 - 按收款比例结转成本 - 实际支出费用）
+  const periodNetSales = round2(salesAmount - salesReturnAmount);
+  const periodCogs = round2(sum(pS, ordCostBaseVal) - sum(pSR, ordCostBaseVal));
+  const periodOpEx = round2(sum(pF.filter(finIsOpExpense), finToBase));
+  const accrualGp = round2(periodNetSales - periodCogs);
+  const accrualNet = round2(accrualGp - periodOpEx);
+  const periodCollected = round2(sum(pS, o => ordToBase(o, Number(o.received) || 0)));
+  const periodCashCogs = round2(sum(pS, o => {
+    const t = orderTotal(o);
+    const ratio = t > 0 ? Math.min(1, (Number(o.received) || 0) / t) : 0;
+    return ordCostBaseVal(o) * ratio;
+  }));
+  const cashGp = round2(periodCollected - periodCashCogs);
+  const cashNet = round2(cashGp - periodOpEx);
+  const months = lastMonthsKeys(6).map(mk => {
+    const ms = allS.filter(o => String(o.date || '').slice(0, 7) === mk);
+    const msr = allSR.filter(o => String(o.date || '').slice(0, 7) === mk);
+    const mp = allP.filter(o => String(o.date || '').slice(0, 7) === mk);
+    const mf = allF.filter(f => String(f.date || '').slice(0, 7) === mk);
+    const s = round2(sum(ms, o => ordToBase(o, orderTotal(o))));
+    const ret = round2(sum(msr, o => ordToBase(o, orderTotal(o))));
+    const c = round2(sum(ms, ordCostBaseVal) - sum(msr, ordCostBaseVal));
+    const op = round2(sum(mf.filter(finIsOpExpense), finToBase));
+    const col = round2(sum(ms, o => ordToBase(o, Number(o.received) || 0)));
+    const cc = round2(sum(ms, o => { const t = orderTotal(o); return t > 0 ? ordCostBaseVal(o) * Math.min(1, (Number(o.received) || 0) / t) : 0; }));
+    return {
+      month: mk,
+      sales: seeSales ? s : 0,
+      purchase: seePur ? round2(sum(mp, o => ordToBase(o, orderTotal(o)))) : 0,
+      collected: (seeSales || seeFin) ? col : 0,
+      accrualGp: (seeSales && seeCost) ? round2(s - ret - c) : 0,
+      accrualNet: (seeSales && seeCost) ? round2(s - ret - c - op) : 0,
+      cashGp: (seeSales && seeCost) ? round2(col - cc) : 0,
+      cashNet: (seeSales && seeCost) ? round2(col - cc - op) : 0,
+    };
+  });
+  const prods = list('products').filter(p => !p.archived);
+  const lowProds = prods.filter(p => (Number(p.safety) || 0) > 0 && (Number(p.stock) || 0) <= (Number(p.safety) || 0));
+  const outProds = prods.filter(p => (Number(p.stock) || 0) <= 0);
+  return {
+    baseCurrency: baseCur,
+    period, from, to,
+    brief: {
+      salesAmount, salesCount: seeSales ? pS.length : 0,
+      salesReturnAmount,
+      purchaseAmount, purchaseCount: seePur ? pP.length : 0,
+      receiptAmount, paymentAmount,
+    },
+    accounts, totalBalance,
+    arAp: { receivableTotal, payableTotal, salesTotalAmount, salesCollectedAmount, collectionRatePct },
+    profit: seeSales && seeCost ? {
+      accrual: { netSales: periodNetSales, cogs: periodCogs, opEx: periodOpEx, gp: accrualGp, net: accrualNet },
+      cash: { collectedSales: periodCollected, cashCogs: periodCashCogs, opEx: periodOpEx, gp: cashGp, net: cashNet },
+    } : null,
+    months,
+    inventory: seeInv ? {
+      skuCount: prods.length,
+      totalStockQty: round4(sum(prods, p => Number(p.stock) || 0)),
+      totalStockValue: seeCost ? round2(sum(prods, p => (Number(p.stock) || 0) * (Number(p.cost) || 0))) : null,
+      lowStockCount: lowProds.length,
+      outOfStockCount: outProds.length,
+    } : null,
+  };
+}
+function projectsPnlOverview(ctx) {
+  const baseCur = fxBase();
+  const projs = list('projects').filter(p => !p.pmVersion || pmCanSee(ctx, p));
+  const allS = list('sales').filter(effectiveOrder);
+  const allSR = list('salesReturns').filter(effectiveOrder);
+  const allP = list('purchases').filter(effectiveOrder);
+  const allPR = list('purchaseReturns').filter(effectiveOrder);
+  const allExp = list('expenses').filter(e => ['已批准', '部分付款', '已付款'].includes(e.status));
+  const allFin = list('finance').filter(f => !f.nonCash && f.category !== '固定资产折旧');
+  const matchPrj = (p, row) => !!(row && ((row.projectId && row.projectId === p.id) || (!row.projectId && row.project && row.project === p.name)));
+  const rows = projs.map(p => {
+    const ss = allS.filter(o => matchPrj(p, o));
+    const srs = allSR.filter(o => matchPrj(p, o));
+    const ps = allP.filter(o => matchPrj(p, o));
+    const prs = allPR.filter(o => matchPrj(p, o));
+    const exps = allExp.filter(e => matchPrj(p, e));
+    const expNos = new Set(exps.map(e => e.no).filter(Boolean));
+    const orderNos = new Set([...ss, ...srs, ...ps, ...prs].map(o => o.no).filter(Boolean));
+    const finDirect = allFin.filter(f => matchPrj(p, f) && !orderNos.has(f.ref) && !expNos.has(f.ref));
+    const finLinked = allFin.filter(f => matchPrj(p, f) || orderNos.has(f.ref) || expNos.has(f.ref));
+    const grossRev = round2(sum(ss, o => ordToBase(o, orderTotal(o))));
+    const retRev = round2(sum(srs, o => ordToBase(o, orderTotal(o))));
+    const revenue = round2(grossRev - retRev);
+    const receivable = revenue;
+    const received = round2(sum(ss, o => ordToBase(o, Number(o.received) || 0)) - sum(srs, o => ordToBase(o, Number(o.paid) || 0)));
+    const unpaid = round2(Math.max(0, receivable - received));
+    const collectionRatePct = receivable > 0 ? round2(Math.min(100, (received / receivable) * 100)) : 0;
+    const cogsSales = round2(sum(ss, ordCostBaseVal) - sum(srs, ordCostBaseVal));
+    const poCost = round2(sum(ps, o => ordToBase(o, orderTotal(o))) - sum(prs, o => ordToBase(o, orderTotal(o))));
+    const cost = round2(cogsSales > 0 ? cogsSales : poCost);
+    const expApproved = round2(sum(exps, e => Number(e.amount) || 0));
+    const finOpEx = round2(sum(finDirect.filter(finIsOpExpense), finToBase));
+    const expense = round2(expApproved + finOpEx);
+    const profit = round2(revenue - cost - expense);
+    const marginPct = revenue > 0 ? round2((profit / revenue) * 100) : 0;
+    const budgetAmount = round2(Number(p.budgetAmount) || 0);
+    const spend = round2(cost + expense);
+    const budgetUsedPct = budgetAmount > 0 ? round2((spend / budgetAmount) * 100) : 0;
+    const cashIn = round2(sum(finLinked.filter(f => f.type === 'income'), finToBase));
+    const cashOut = round2(sum(finLinked.filter(f => f.type === 'expense'), finToBase));
+    return {
+      id: p.id, no: p.no || '', name: p.name, status: p.status || '', manager: p.manager || '',
+      budgetAmount, revenue, receivable, received, unpaid, collectionRatePct,
+      cost, expense, profit, marginPct,
+      cashIn, cashOut, netCash: round2(cashIn - cashOut),
+      budgetUsedPct, overBudget: budgetAmount > 0 && spend > budgetAmount,
+    };
+  });
+  const total = {
+    budgetAmount: round2(sum(rows, r => r.budgetAmount)),
+    revenue: round2(sum(rows, r => r.revenue)),
+    receivable: round2(sum(rows, r => r.receivable)),
+    received: round2(sum(rows, r => r.received)),
+    unpaid: round2(sum(rows, r => r.unpaid)),
+    cost: round2(sum(rows, r => r.cost)),
+    expense: round2(sum(rows, r => r.expense)),
+    profit: round2(sum(rows, r => r.profit)),
+    cashIn: round2(sum(rows, r => r.cashIn)),
+    cashOut: round2(sum(rows, r => r.cashOut)),
+    netCash: round2(sum(rows, r => r.netCash)),
+  };
+  return { baseCurrency: baseCur, rows, total };
+}
+function reconciliationSummary(ctx) {
+  const q = ctx.query || new URLSearchParams();
+  const isCust = (q.get('partyType') || 'customer') !== 'supplier';
+  const kind = isCust ? 'sales' : 'purchase';
+  const rk = kind + 'Return';
+  const partyCol = isCust ? 'customers' : 'suppliers';
+  const partyKey = isCust ? 'customerId' : 'supplierId';
+  const paidKey = isCust ? 'received' : 'paid';
+  const retPaidKey = isCust ? 'paid' : 'received';
+  const from = q.get('from') && isDate(q.get('from')) ? q.get('from') : '';
+  const to = q.get('to') && isDate(q.get('to')) ? q.get('to') : '';
+  const onlyPartyId = str(q.get('partyId'), 64);
+  const inRange = d => (!from || d >= from) && (!to || d <= to);
+  const baseCur = fxBase();
+  const todMs = Date.parse(today() + 'T00:00:00');
+  const ageDays = d => d ? Math.max(0, Math.round((todMs - Date.parse(d + 'T00:00:00')) / 86400000)) : 0;
+  const partyMap = new Map();
+  const ensureParty = (pid, name, opening = 0) => {
+    const key = pid || name || '未指定';
+    if (!partyMap.has(key)) {
+      partyMap.set(key, {
+        partyId: pid || '', partyName: name || '未指定', opening: round2(opening),
+        amount: 0, returned: 0, received: 0, writtenOff: 0, balance: 0, overdue: 0,
+        byCurrency: {}, aging: { d0_30: 0, d31_60: 0, d61_90: 0, d90p: 0 }, docCount: 0,
+      });
+    }
+    return partyMap.get(key);
+  };
+  const addCur = (bucket, cur, field, val) => {
+    if (!bucket[cur]) bucket[cur] = { currency: cur, amount: 0, received: 0, writtenOff: 0, balance: 0, overdue: 0 };
+    bucket[cur][field] = round2(bucket[cur][field] + val);
+  };
+  const details = [];
+  for (const p of list(partyCol)) {
+    if (onlyPartyId && p.id !== onlyPartyId) continue;
+    const op = Number(p.openingBalance) || 0;
+    if (op > 0) {
+      const row = ensureParty(p.id, p.name, op);
+      row.amount = round2(row.amount + op);
+    }
+  }
+  const orders = list(isCust ? 'sales' : 'purchases').filter(o => effectiveOrder(o) && inRange(o.date) && (!onlyPartyId || o[partyKey] === onlyPartyId));
+  const returns = list(isCust ? 'salesReturns' : 'purchaseReturns').filter(o => effectiveOrder(o) && inRange(o.date) && (!onlyPartyId || o[partyKey] === onlyPartyId));
+  const pps = list('partyPayments').filter(pp => pp.partyType === (isCust ? 'customer' : 'supplier') && inRange(pp.date) && (!onlyPartyId || pp.partyId === onlyPartyId));
+  for (const o of orders) {
+    const p = get(partyCol, o[partyKey]);
+    const row = ensureParty(o[partyKey], p?.name || o.partyName || '未指定', Number(p?.openingBalance) || 0);
+    const cur = o.currency || baseCur;
+    const totOrig = round2(orderTotal(o));
+    const paidOrig = round2(Number(o[paidKey]) || 0);
+    const unpaidOrig = round2(Math.max(0, totOrig - paidOrig));
+    const totB = ordToBase(o, totOrig);
+    const paidB = ordToBase(o, paidOrig);
+    const unpaidB = ordToBase(o, unpaidOrig);
+    const days = ageDays(o.date);
+    const payDays = Number(o.paymentDays ?? p?.paymentDays ?? 0) || 0;
+    const isOverdue = unpaidOrig > 0.001 && (o.dueDate ? o.dueDate < today() : (payDays > 0 ? days > payDays : days > 30));
+    row.amount = round2(row.amount + totB);
+    row.received = round2(row.received + paidB);
+    row.docCount += 1;
+    addCur(row.byCurrency, cur, 'amount', totOrig);
+    addCur(row.byCurrency, cur, 'received', paidOrig);
+    addCur(row.byCurrency, cur, 'balance', unpaidOrig);
+    if (unpaidB > 0.001) {
+      if (days <= 30) row.aging.d0_30 = round2(row.aging.d0_30 + unpaidB);
+      else if (days <= 60) row.aging.d31_60 = round2(row.aging.d31_60 + unpaidB);
+      else if (days <= 90) row.aging.d61_90 = round2(row.aging.d61_90 + unpaidB);
+      else row.aging.d90p = round2(row.aging.d90p + unpaidB);
+      if (isOverdue) {
+        row.overdue = round2(row.overdue + unpaidB);
+        addCur(row.byCurrency, cur, 'overdue', unpaidOrig);
+      }
+    }
+    details.push({
+      id: o.id, kind, no: o.no, date: o.date, partyId: o[partyKey] || '', partyName: row.partyName,
+      currency: cur, amount: totOrig, amountBase: totB, received: paidOrig, receivedBase: paidB,
+      writtenOff: 0, balance: unpaidOrig, balanceBase: unpaidB, ageDays: days, overdue: isOverdue, status: o.status,
+    });
+  }
+  for (const r of returns) {
+    const p = get(partyCol, r[partyKey]);
+    const row = ensureParty(r[partyKey], p?.name || r.partyName || '未指定', Number(p?.openingBalance) || 0);
+    const cur = r.currency || baseCur;
+    const totOrig = round2(orderTotal(r));
+    const settledOrig = round2(Number(r[retPaidKey]) || 0);
+    const totB = ordToBase(r, totOrig);
+    const settledB = ordToBase(r, settledOrig);
+    row.returned = round2(row.returned + totB);
+    row.writtenOff = round2(row.writtenOff + settledB);
+    addCur(row.byCurrency, cur, 'writtenOff', settledOrig);
+    details.push({
+      id: r.id, kind: rk, no: r.no, date: r.date, partyId: r[partyKey] || '', partyName: row.partyName,
+      currency: cur, amount: -totOrig, amountBase: -totB, received: 0, receivedBase: 0,
+      writtenOff: settledOrig, writtenOffBase: settledB, balance: -(totOrig - settledOrig), balanceBase: -(totB - settledB),
+      ageDays: ageDays(r.date), overdue: false, status: r.status,
+    });
+  }
+  for (const pp of pps) {
+    const p = get(partyCol, pp.partyId);
+    const row = ensureParty(pp.partyId, p?.name || pp.partyName || '未指定', Number(p?.openingBalance) || 0);
+    const applied = round2(Number(pp.appliedAmount ?? (pp.appliedOrderId ? pp.amount : 0)) || 0);
+    if (applied > 0) {
+      const appB = fxMulti() ? ordToBase(pp, applied) : applied;
+      row.writtenOff = round2(row.writtenOff + appB);
+    }
+  }
+  const summary = [];
+  for (const row of partyMap.values()) {
+    const netTarget = round2(row.amount - row.returned);
+    row.balance = round2(Math.max(0, netTarget - row.received - row.writtenOff));
+    row.byCurrency = Object.values(row.byCurrency);
+    summary.push(row);
+  }
+  summary.sort((a, b) => b.balance - a.balance || b.amount - a.amount);
+  const total = {
+    receivable: round2(sum(summary, r => r.amount - r.returned)),
+    received: round2(sum(summary, r => r.received)),
+    writtenOff: round2(sum(summary, r => r.writtenOff)),
+    balance: round2(sum(summary, r => r.balance)),
+    overdue: round2(sum(summary, r => r.overdue)),
+  };
+  return {
+    partyType: isCust ? 'customer' : 'supplier',
+    baseCurrency: baseCur,
+    from, to,
+    total,
+    summary: summary.map(r => ({ ...r, receivable: round2(r.amount - r.returned) })),
+    details: details.sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
+  };
+}
+function profitDimensionsReport(ctx) {
+  const q = ctx.query || new URLSearchParams();
+  const dim = ['project', 'customer', 'salesperson', 'product'].includes(q.get('dimension')) ? q.get('dimension') : 'project';
+  const from = q.get('from') && isDate(q.get('from')) ? q.get('from') : '';
+  const to = q.get('to') && isDate(q.get('to')) ? q.get('to') : '';
+  const inRange = d => (!from || d >= from) && (!to || d <= to);
+  const seeCost = seesCost(ctx.perms || new Set());
+  const baseCur = fxBase();
+  const buckets = new Map();
+  const add = (key, label, rev, cogs, qty, isReturn = false) => {
+    if (!buckets.has(key)) buckets.set(key, { key, label, orderIds: new Set(), qty: 0, revenue: 0, cogs: 0 });
+    const b = buckets.get(key);
+    const sign = isReturn ? -1 : 1;
+    b.revenue = round2(b.revenue + sign * rev);
+    b.cogs = round2(b.cogs + sign * cogs);
+    b.qty = round4(b.qty + sign * qty);
+    return b;
+  };
+  const processOrder = (o, isReturn) => {
+    const cust = get('customers', o.customerId);
+    const revTotal = ordToBase(o, orderTotal(o));
+    const costTotal = ordCostBaseVal(o);
+    const totQty = sum(o.items || [], i => Number(i.qty) || 0);
+    if (dim === 'product') {
+      for (const i of (o.items || [])) {
+        const p = get('products', i.productId);
+        const lineRevOrig = (Number(i.qty) || 0) * (Number(i.price) || 0) - (Number(i.lineDiscount) || 0);
+        const lineRev = ordToBase(o, lineRevOrig);
+        const lineCost = ordLineCostBase(i);
+        const b = add(i.productId || 'unknown', p ? p.name : (i.name || '已删除商品'), lineRev, lineCost, Number(i.qty) || 0, isReturn);
+        b.orderIds.add(o.id);
+      }
+      return;
+    }
+    const key = dim === 'project' ? (o.projectId || o.project || '_none')
+      : dim === 'customer' ? (o.customerId || '_none')
+      : (o.salesperson || o.handler || o.creator || '_none');
+    const label = dim === 'project' ? (o.project || (o.projectId && get('projects', o.projectId)?.name) || '未关联项目')
+      : dim === 'customer' ? (cust?.name || o.partyName || '未指定客户')
+      : (o.salesperson || o.handler || o.creator || '未指定业务员');
+    const b = add(key, label, revTotal, costTotal, totQty, isReturn);
+    b.orderIds.add(o.id);
+  };
+  for (const o of list('sales').filter(x => effectiveOrder(x) && inRange(x.date))) processOrder(o, false);
+  for (const o of list('salesReturns').filter(x => effectiveOrder(x) && inRange(x.date))) processOrder(o, true);
+  const rows = [...buckets.values()].map(b => {
+    const gp = round2(b.revenue - b.cogs);
+    return {
+      key: b.key, label: b.label, orderCount: b.orderIds.size, qty: b.qty,
+      revenue: b.revenue,
+      cogs: seeCost ? b.cogs : null,
+      gp: seeCost ? gp : null,
+      marginPct: seeCost && b.revenue > 0 ? round2((gp / b.revenue) * 100) : null,
+    };
+  }).sort((a, b) => b.revenue - a.revenue);
+  const totalRev = round2(sum(rows, r => r.revenue));
+  const totalCogs = round2(sum(rows, r => r.cogs || 0));
+  const totalGp = round2(totalRev - totalCogs);
+  return {
+    dimension: dim, baseCurrency: baseCur, from, to,
+    rows,
+    total: {
+      revenue: totalRev,
+      cogs: seeCost ? totalCogs : null,
+      gp: seeCost ? totalGp : null,
+      marginPct: seeCost && totalRev > 0 ? round2((totalGp / totalRev) * 100) : null,
+    },
+  };
 }
 function pmConversion(ctx) {
   pmPerm(ctx, 'upload');
@@ -12061,6 +12490,10 @@ route('POST','/api/projects/:id/purchase-suggestions',pmPurchaseSuggestion,{perm
 route('POST','/api/projects/:id/business-allocations',pmBusinessAllocation,{perm:'project.edit'});
 route('POST','/api/projects/:id/allocations/batch',pmBatchAllocation,{perm:'project.costedit'});
 route('GET','/api/project-reports',pmSummary,{perm:'project.view'});
+route('GET','/api/dashboard/overview',ctx=>dashboardOverview(ctx));
+route('GET','/api/projects/pnl',ctx=>projectsPnlOverview(ctx),{perm:ctx=>ctx.perms.has('project.view')?'project.view':ctx.perms.has('reports')||ctx.perms.has('reports.all')?'reports':'inv.view'});
+route('GET','/api/reconciliation/summary',ctx=>reconciliationSummary(ctx),{perm:ctx=>ctx.perms.has('finance')?'finance':ctx.perms.has('sales')?'sales':'purchase'});
+route('GET','/api/reports/profit-dimensions',ctx=>profitDimensionsReport(ctx),{perm:ctx=>ctx.perms.has('reports.all')?'reports.all':ctx.perms.has('reports')?'reports':'sales'});
 route('POST','/api/projects/:id/document-versions/:versionId/conversions',pmConversion,{perm:'project.upload'});
 route('GET','/api/projects/:id/conversions',pmConversionData,{perm:'project.document'});
 for(const job of pmRows('conversion_jobs').filter(j=>j.status==='转换中')){job.status='排队中';pmPut('conversion_jobs',job);}setInterval(pmConvertTick,1000).unref();
