@@ -349,7 +349,7 @@ const COLS = ['documentFiles','priceRules','kits','contractConfirmations','order
 const DATED = ['sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockLogs', 'stockDocs', 'checkDocs', 'finance', 'transferDocs', 'shipments', 'shipBills', 'acctTransfers', 'expenses', 'advances', 'partyPayments', 'deliveries', 'invoices', 'grainDocs', 'grainTransports', 'grainReturns', 'grainConfirmations', 'dryingSettlements', 'grainSettlements', 'contracts', 'attendance', 'payrolls', 'fixedAssets', 'engJobs', 'farmLogs', 'repairOrders', 'productionOrders', 'outsourceOrders'];
 const CATS = ['电子产品', '办公用品', '家居用品', '食品饮料'];
 const LEVELS = ['VIP', 'A级', 'B级', 'C级'];
-const METHODS = ['银行转账', '现金', '支付宝', '微信', '承兑汇票', 'M-Pesa', 'Airtel Money', 'PesaLink', 'Cheque', 'Card'];
+const METHODS = ['银行转账', '现金', 'M-Pesa', 'Airtel Money', 'PesaLink', 'Cheque', 'Card'];
 const FIN_CATS = { income: ['其他收入', '投资收益', '退款'], expense: ['工资', '房租', '水电', '办公费', '差旅', '营销推广', '快递费', '其他支出'] };
 const ORD = {
   sales: { col: 'sales', prefix: 'SO', title: '销售单', party: 'customers', partyKey: 'customerId', partyLabel: '客户', paidKey: 'received', payWord: '收款', statuses: ['待发货', '已发货', '已完成', '已作废'], perm: 'sales', fin: ['income', '销售收款'] },
@@ -10810,9 +10810,9 @@ function pmDetail(ctx) {
 }
 pmReady = true;
 
-const CLOUD_API = (process.env.XERP_CLOUD_URL || 'https://www.zhaoyoucai.xyz/xerp-cloud/api').replace(/\/+$/, '');
-const TUNNEL_DOMAIN = process.env.XERP_TUNNEL_DOMAIN || 'xerp.zhaoyoucai.xyz';
-const TUNNEL_WS_URL = (process.env.XERP_TUNNEL_URL || 'wss://tunnel.zhaoyoucai.xyz/tunnel').replace(/\/+$/, '');
+const CLOUD_API = (process.env.XERP_CLOUD_URL || '').replace(/\/+$/, '');
+const TUNNEL_DOMAIN = process.env.XERP_TUNNEL_DOMAIN || '';
+const TUNNEL_WS_URL = (process.env.XERP_TUNNEL_URL || '').replace(/\/+$/, '');
 const CLOUD_MAGIC = Buffer.from('XERPCLOUD1');
 const CLOUD_TABLES = ['docs', 'meta', 'users', 'roles', 'images', 'cost_layers', 'audit', ...Object.keys(EC_TABLES), ...PM_TABLES.map(k => 'project_' + k)];
 const cloudState = () => ({
@@ -11117,7 +11117,7 @@ const publicSettings = ctx => {
   return ctx.user.role === 'admin' ? { ...s, backupPath: BACKUP_DIR, notify: safeNotify, expenseFlow: expenseFlow || {}, kdn: { ...pub, ebid: k.ebid || '', keySet: !!k.key, sender: k.sender || {} } } : { ...s, expenseFlow: expenseFlow || {}, kdn: pub };
 };
 const FEATURE_PUBKEY = '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA5LC5WoojcHAYW6IgpJSE9hoR3FeyO9wXvg0SPJkZrGY=\n-----END PUBLIC KEY-----';
-const REDEEM_URL = process.env.XERP_REDEEM_URL ?? 'https://www.zhaoyoucai.xyz/xerp/api/redeem';
+const REDEEM_URL = process.env.XERP_REDEEM_URL ?? '';
 function ensureInstallId() {
   let id = getMeta('installId', '');
   if (!/^[0-9a-f]{32}$/.test(id)) { id = crypto.randomBytes(16).toString('hex'); setMeta('installId', id); }
@@ -11309,10 +11309,18 @@ route('PUT', '/api/settings', ctx => {
   }
   if ('company' in b) { s.company = str(b.company, 100) || fail('公司名称不能为空'); changes.push('公司名称：' + s.company); }
   // #95 公司开票与合同签章资料保存通道
-  const companyProfileKeys = [['invoiceTitle', 120], ['taxId', 60], ['legalRep', 60], ['regAddress', 200], ['regPhone', 40], ['email', 100], ['bankName', 100], ['bankAccount', 80]];
+  const companyProfileKeys = [['invoiceTitle', 120], ['taxId', 60], ['kraPin', 60], ['vatNo', 60], ['mpesaTill', 40], ['mpesaPaybill', 40], ['legalRep', 60], ['regAddress', 200], ['regPhone', 40], ['email', 100], ['bankName', 100], ['bankAccount', 80]];
   let profChanged = false;
   for (const [k, maxLen] of companyProfileKeys) {
     if (k in b) { s[k] = str(b[k], maxLen); profChanged = true; }
+  }
+  if (b.contactUs && typeof b.contactUs === 'object') {
+    s.contactUs = {
+      whatsapp: str(b.contactUs.whatsapp, 40).replace(/[^\d+\s-]/g, ''),
+      wechat: str(b.contactUs.wechat, 60),
+      note: str(b.contactUs.note, 200),
+    };
+    changes.push('联系我们信息已更新');
   }
   if (profChanged) changes.push('公司开票与合同签章资料已更新');
   if ('tiandituKey' in b) { s.tiandituKey = cleanTdtKey(b.tiandituKey); changes.push('天地图Key已更新'); }
@@ -12384,7 +12392,7 @@ function aiHelperConfigRaw() {
   const c = getMeta('aiHelperConfig', {}) || {};
   const ent = aiCloudEntitlement();
   const maxLim = AI_HELPER.MAX_AI_DAILY_LIMIT || 300;
-  const relayUrl = str(c.relayUrl, 300) || 'https://www.zhaoyoucai.xyz/api/xerp-ai-help';
+  const relayUrl = str(c.relayUrl, 300) || '';
   const canSendCloudToken = ent.entitled && typeof AI_HELPER.isOfficialCloudRelayUrl === 'function' && AI_HELPER.isOfficialCloudRelayUrl(relayUrl);
   return {
     mode: ['local', 'cloud', 'byok'].includes(c.mode) ? c.mode : 'local',
@@ -17577,8 +17585,8 @@ let notifyBusy = false;
  * 留言带上版本号和系统类型；称呼、联系方式可不填，联系方式只有作者能看到。XERP_FEEDBACK_URL 可改地址，设为空字符串则关闭 */
 const PLAT = process.env.XERP_PLAT || (process.env.TRIM_PKGVAR ? 'fnos' : process.platform);  // Docker 是 docker，飞牛包是 fnos
 /* ---------- 在线更新：只检查版本、下载安装包；是否安装由用户自己在应用中心 / 安装程序里确认 ---------- */
-const UPDATE_URLS = [process.env.XERP_UPDATE_URL, 'https://www.zhaoyoucai.xyz/xerp/updates.json', 'https://raw.githubusercontent.com/Zyc009234/x.erp/main/updates.json'].filter(Boolean);
-const UPDATE_HOSTS = new Set(['www.zhaoyoucai.xyz', 'zhaoyoucai.xyz', 'github.com', 'objects.githubusercontent.com', 'raw.githubusercontent.com', 'gitee.com']);
+const UPDATE_URLS = [process.env.XERP_UPDATE_URL].filter(Boolean);
+const UPDATE_HOSTS = new Set([]);
 const UPDATE_CACHE_MS = 10 * 60e3;
 let updateCache = { at: 0, data: null };
 const cmpVer = (a, b) => {
@@ -17603,7 +17611,7 @@ async function fetchUpdates() {
   }
   throw lastErr || new Error('没有可用的更新地址');
 }
-const FEEDBACK_URL = process.env.XERP_FEEDBACK_URL ?? 'https://www.zhaoyoucai.xyz/xerp/api/feedback';
+const FEEDBACK_URL = process.env.XERP_FEEDBACK_URL ?? '';
 function fbToken() {
   let t = getMeta('fbToken', '');
   if (!/^[0-9a-f]{32}$/.test(t)) { t = crypto.randomBytes(16).toString('hex'); setMeta('fbToken', t); }
@@ -17667,9 +17675,9 @@ route('POST', '/api/feedback', async ctx => {
 
 /* ---------- 匿名使用统计：每天报一次 安装 ID（首次启动随机生成）、版本号、系统类型，不含任何业务数据和个人信息 ----------
  * 默认开启，系统设置里可关闭；连不上外网就静默跳过，不影响使用。环境变量 XERP_STATS_URL 可改地址，设为空字符串则完全不发 */
-const STATS_URL = process.env.XERP_STATS_URL ?? 'http://101.201.141.121/xerp/api/ping';
+const STATS_URL = process.env.XERP_STATS_URL ?? '';
 async function statsTick() {
-  if (!STATS_URL || getMeta('settings', {}).stats === false || getMeta('statsLast', '') === today()) return;
+  if (!STATS_URL || getMeta('settings', {}).stats !== true || getMeta('statsLast', '') === today()) return;
   let id = getMeta('installId', '');
   if (!/^[0-9a-f]{32}$/.test(id)) { id = crypto.randomBytes(16).toString('hex'); setMeta('installId', id); }
   try {
