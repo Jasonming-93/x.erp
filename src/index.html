@@ -1086,7 +1086,7 @@ const moneyPrice = (v, code = 'CNY') => {
 };
 function savePrefs() { prefs.theme = db.settings.theme; prefs.pageSize = db.settings.pageSize; LS.set('prefs', prefs); }
 function busy(on) { pending += on ? 1 : -1; $('#lbar').classList.toggle('on', pending > 0); }
-function setConn(ok) { const c = $('#conn'); c.classList.toggle('bad', !ok); c.querySelector('span').textContent = ok ? '已连接' : '连接中断'; }
+function setConn(ok) { const c = $('#conn'); if (!c) return; c.classList.toggle('bad', !ok); const sp = c.querySelector('span'); if (sp) sp.textContent = ok ? '已连接' : '连接中断'; }
 async function api(method, path, body, opts = {}) {
   busy(true);
   try {
@@ -19355,7 +19355,7 @@ function applyTheme() {
   const t = db.settings.theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : db.settings.theme;
   document.documentElement.dataset.theme = t;
   document.documentElement.dataset.side = prefs.side === 'light' ? 'light' : 'dark';
-  $('#themeBtn').innerHTML = ic(t === 'dark' ? 'sun' : 'moon');
+  const tb = $('#themeBtn'); if (tb) tb.innerHTML = ic(t === 'dark' ? 'sun' : 'moon');
 }
 let lastPageId = '';
 function render() {
