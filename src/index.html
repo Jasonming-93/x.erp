@@ -662,7 +662,7 @@ html.mobile .spec-sub{display:block;margin-top:2px}
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Currency formatting does not change original business amounts. Inventory costs stay CNY.
-const CURRENCIES = {CNY:['人民币','¥','zh-CN'],USD:['美元','US$','en-US'],EUR:['欧元','€','de-DE'],HKD:['港币','HK$','zh-HK'],JPY:['日元','JP¥','ja-JP'],GBP:['英镑','£','en-GB'],KRW:['韩元','₩','ko-KR'],SGD:['新加坡元','S$','en-SG'],AUD:['澳元','A$','en-AU'],PHP:['菲律宾比索','₱','en-PH']};
+const CURRENCIES = {CNY:['人民币','¥','zh-CN'],USD:['美元','US$','en-US'],EUR:['欧元','€','de-DE'],HKD:['港币','HK$','zh-HK'],JPY:['日元','JP¥','ja-JP'],GBP:['英镑','£','en-GB'],KRW:['韩元','₩','ko-KR'],SGD:['新加坡元','S$','en-SG'],AUD:['澳元','A$','en-AU'],PHP:['菲律宾比索','₱','en-PH'],KES:['肯尼亚先令','KSh','en-KE']};
 const salesCurrency = () => db.settings.currency?.sales || 'CNY';
 const currencyFor = (kind,o={}) => o.currency || (/^sales/.test(kind)||kind==='quotation'||kind==='out'&&(o.srcOrderKind==='sales'||o.items?.some(i=>i.sale!=null)) ? salesCurrency() : 'CNY');
 const financeCurrency = f => f.currency || (f.partyType==='customer'||['销售收款','销售退款','销售定金','客户预收款'].includes(f.category)?salesCurrency():'CNY');

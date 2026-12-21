@@ -8,6 +8,7 @@ const currencies = Object.freeze({
   JPY: ['日元', 'JP¥', 'ja-JP'], GBP: ['英镑', '£', 'en-GB'],
   KRW: ['韩元', '₩', 'ko-KR'], SGD: ['新加坡元', 'S$', 'en-SG'],
   AUD: ['澳元', 'A$', 'en-AU'], PHP: ['菲律宾比索', '₱', 'en-PH'],
+  KES: ['肯尼亚先令', 'KSh', 'en-KE'],
 });
 function clean(raw) {
   if (raw === null || raw === false || (raw && typeof raw === 'object' && !Array.isArray(raw) && raw.disabled === true)) return null;
