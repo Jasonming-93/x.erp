@@ -13560,5 +13560,18 @@
   "公司税号与收款资料（Kenya）": "Company Tax & Payment Details (Kenya)",
   "保存公司与收款资料": "Save Company & Payment Details",
   "移动端导航": "Mobile Navigation",
-  "我的": "Me"
+  "我的": "Me",
+  "账户": "Account",
+  "业务规则": "Business Rules",
+  "币种汇率": "Currency & FX",
+  "模块": "Modules",
+  "通知": "Notifications",
+  "数据": "Data",
+  "用户权限": "Users & Roles",
+  "审核与成本": "Approvals & Costing",
+  "备份与导入": "Backup & Import",
+  "连接状态": "Connection",
+  "切换主题": "Toggle Theme",
+  "账户设置": "Account Settings",
+  "账户菜单": "Account Menu"
 }

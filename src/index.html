@@ -726,6 +726,35 @@ nav{padding:2px 8px}
   .mtab svg.i{width:20px;height:20px}
   .mtab.on{color:var(--primary);font-weight:600;background:var(--primary-soft)}
 }
+/* === 补充批：设置页左菜单+右内容 / 侧栏分组折叠 / 顶栏头像下拉 === */
+.set-shell{display:grid;grid-template-columns:188px 1fr;gap:14px;align-items:start}
+.set-nav{background:var(--panel);border:1px solid var(--border);border-radius:11px;padding:6px;display:flex;flex-direction:column;gap:2px;position:sticky;top:60px}
+.set-nav-item{display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:8px;font-size:13px;color:var(--muted);text-align:left;transition:.15s;white-space:nowrap}
+.set-nav-item svg.i{width:15px;height:15px;flex-shrink:0}
+.set-nav-item:hover{background:var(--panel2);color:var(--text)}
+.set-nav-item.on{background:var(--primary-soft);color:var(--primary);font-weight:600}
+.set-pane{min-width:0;display:flex;flex-direction:column;gap:12px}
+.nav-group{cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between}
+.nav-group .ng-arr{font-size:10px;opacity:.7;transition:transform .15s}
+.nav-group.shut .ng-arr{transform:rotate(-90deg)}
+.top-center{flex:1;display:flex;justify-content:center;min-width:0;padding:0 8px}
+.top-center .gsearch{width:min(320px,100%)}
+.user-wrap{position:relative}
+.user{cursor:pointer;border-radius:8px;padding:3px 6px 3px 10px}
+.user:hover{background:var(--panel2)}
+#userDrop{right:0;top:44px;width:220px}
+.ud-row{padding:9px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;cursor:pointer;border-bottom:1px solid var(--border);width:100%;text-align:left}
+.ud-row:last-child{border-bottom:0}
+.ud-row:hover{background:var(--panel2)}
+.ud-stat{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.ud-stat i{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block}
+.ud-stat.bad i{background:var(--red)}
+@media (max-width:768px){
+  .set-shell{grid-template-columns:1fr;gap:10px}
+  .set-nav{flex-direction:row;overflow-x:auto;position:static;padding:5px;gap:4px;scrollbar-width:thin}
+  .set-nav-item{min-height:40px;flex-shrink:0;padding:6px 12px}
+  .top-center{display:none}
+}
 @media (max-width:480px){
   .content{padding:10px}
   .topbar{padding:6px 10px}
@@ -767,14 +796,25 @@ nav{padding:2px 8px}
     <header class="topbar">
       <button class="icon-btn" data-act="toggleSide" title="折叠菜单"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
       <div class="crumb" id="crumb"></div>
+      <div class="top-center">
+        <div class="gsearch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="gsearch" placeholder="搜索单号 / 商品 / 客户，回车"></div>
+      </div>
       <div class="top-actions">
         <button class="btn sm" id="portalCo" style="display:none"></button>
-        <div class="gsearch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="gsearch" placeholder="搜索单号 / 商品 / 客户，回车"></div>
+        <button class="icon-btn" data-act="openWorkbench" data-id="calendar" title="日历与待办清单"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></button>
         <div class="bell-wrap">
           <button class="icon-btn" data-act="toggleBell" title="消息提醒"><svg class="i" viewBox="0 0 24 24"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg><span class="dot" id="bellDot"></span></button>
           <div class="dropdown" id="bellDrop"></div>
         </div>
-        <div class="user" data-act="go" data-id="settings" title="账户设置"><div class="avatar" id="avatar">管</div><div><b id="userName">管理员</b><small id="userRole">系统管理员</small></div></div>
+        <div class="user-wrap">
+          <div class="user" id="userMenuBtn" title="账户菜单"><div class="avatar" id="avatar">管</div><div><b id="userName">管理员</b><small id="userRole">系统管理员</small></div></div>
+          <div class="dropdown" id="userDrop">
+            <div class="ud-row" style="cursor:default"><span>连接状态</span><span class="ud-stat" id="conn"><i></i><span>已连接</span></span></div>
+            <button type="button" class="ud-row" data-act="toggleTheme"><span>切换主题</span><span id="themeBtn"></span></button>
+            <button type="button" class="ud-row" data-act="go" data-id="settings"><span>账户设置</span><span>›</span></button>
+            <button type="button" class="ud-row" data-act="logout" style="color:var(--red)"><span>退出登录</span></button>
+          </div>
+        </div>
       </div>
     </header>
     <main class="content" id="view"></main>
@@ -17568,22 +17608,155 @@ async function openApiSettingsPage(body) {
   } catch (e) { toast(e.message, 'error'); }
 }
 function pageSettings() {
-  const items = [['general', '常规设置']];
-  if (isAdmin() || can('exp.flow')) items.push(['approval', '审批流程']);
-  if (isAdmin() || can('tpl.edit')) items.push(['print', '打印模板']);
-  if (medOn()) items.push(['gsp', '医疗器械']);
-  if (PORTAL && (PORTAL_ADMIN || isAdmin())) items.push(['companies', '公司管理']);
-  if (isAdmin()) items.push(['users', '用户管理'], ['roles', '角色管理'], ['integrations', '开放 API'], ['data', '数据管理'], ['audit', '操作日志']);
-  if (!items.some(i => i[0] === ui.setTab)) ui.setTab = 'general';
+  const navCats = [
+    ['account', '账户', 'id'],
+    ...(isAdmin() || can('exp.flow') || can('tpl.edit') ? [['rules', '业务规则', 'check']] : []),
+    ...(isAdmin() ? [['currency', '币种汇率', 'coin'], ['modules', '模块', 'box'], ['notify', '通知', 'message'], ['data', '数据', 'download'], ['users', '用户权限', 'users']] : []),
+  ];
+  const TAB_ALIAS = { general: 'account', approval: 'rules', print: 'rules', roles: 'users', audit: 'users', integrations: 'data' };
+  let cat = TAB_ALIAS[ui.setTab] || ui.setTab || 'account';
+  if (!navCats.some(c => c[0] === cat)) cat = 'account';
   const st = db.settings;
-  const platLabel = st.platform === 'fnos' ? '飞牛 fnOS' : st.platform === 'win32' ? 'Windows' : st.platform === 'docker' ? 'Docker' : (st.platform || '未知平台');
-  $('#view').innerHTML = pageHead('系统设置', isAdmin() ? '账户、偏好、用户权限与数据管理' : '我的账户与本机界面偏好') + tabs('setTab', items) + '<div id="setBody"></div>';
+  $('#view').innerHTML = pageHead('系统设置', isAdmin() ? '账户、业务规则、币种汇率、模块、通知、数据与权限' : '我的账户与本机界面偏好')
+    + `<div class="set-shell"><div class="set-nav" id="setNav">${navCats.map(([k, l, icon]) => `<button type="button" class="set-nav-item ${cat === k ? 'on' : ''}" data-set-cat="${k}">${ic(icon)}<span>${l}</span></button>`).join('')}</div><div class="set-pane" id="setBody"></div></div>`;
+  $('#setNav').onclick = e => { const b = e.target.closest('[data-set-cat]'); if (!b) return; ui.setTab = b.dataset.setCat; render(); };
   const body = $('#setBody');
-  if (ui.setTab === 'print') printTplPage(body);
-  else if (ui.setTab === 'gsp') gspPage(body);
-  else if (ui.setTab === 'companies') companiesPage(body);
-  else if (ui.setTab === 'integrations') openApiSettingsPage(body);
-  else if (ui.setTab === 'general') {
+  if (cat === 'account') {
+    body.innerHTML = `<div class="card"><div class="card-head"><h3>我的账户</h3></div><div class="card-body">
+      <div style="display:flex;gap:14px;align-items:center;margin-bottom:6px"><div class="avatar" style="width:46px;height:46px;font-size:18px">${esc(ME.name.slice(0, 1))}</div>
+        <div><b style="font-size:15px">${esc(ME.name)}</b><div class="sub-t">账号：${esc(ME.username)} · ${isAdmin() ? '系统管理员' : esc(ME.roleName || '操作员')}</div></div></div>
+      <div class="setting-row"><div class="sr-group"><b>登录密码</b><small>定期修改密码可提升账户安全</small></div><button class="btn" data-act="changePwd">修改密码</button></div>
+      <div class="setting-row"><div class="sr-group"><b>退出登录</b><small>${CLIENT_MODE ? '退出后可切换账号或服务器地址' : '退出当前账号'}</small></div><button class="btn" data-act="logout">退出登录</button></div>
+      <div class="setting-row"><div class="sr-group"><b>服务器</b><small>${esc(SERVER_ADDR)}</small></div><span style="display:flex;gap:8px;align-items:center"><span class="badge green">服务端 v${esc(st.version || '-')}</span>${NATIVE ? `<button class="btn sm" data-act="nativeServer">切换服务器</button>` : ''}</span></div>
+    </div></div>
+    <div class="card"><div class="card-head"><h3>界面偏好（仅本机）</h3></div><div class="card-body">
+      <div class="form-grid">
+        <label class="field"><span>界面语言 / Language</span><select id="sLanguage">${Object.entries(globalThis.XerpI18n?.languages?.()||{'zh-CN':{label:'简体中文'},'en':{label:'English'},'sw':{label:'Kiswahili'}}).map(([code,cfg])=>`<option value="${code}" translate="no" ${(prefs.language||'zh-CN')===code?'selected':''}>${esc(cfg.label||code)}</option>`).join('')}</select><small>默认简体中文；保存后立即生效，仅保存本机偏好。</small></label>
+        <label class="field"><span>界面主题</span><select id="sTheme"><option value="light" ${st.theme === 'light' ? 'selected' : ''}>浅色</option><option value="dark" ${st.theme === 'dark' ? 'selected' : ''}>深色</option><option value="auto" ${st.theme === 'auto' ? 'selected' : ''}>跟随系统</option></select></label>
+        <label class="field"><span>左侧菜单颜色</span><select id="sSide"><option value="dark" ${prefs.side !== 'light' ? 'selected' : ''}>深色</option><option value="light" ${prefs.side === 'light' ? 'selected' : ''}>浅色（深色主题下仍为深色）</option></select></label>
+        <label class="field"><span>每页显示条数</span><select id="sPs">${[10, 15, 20, 50].map(n => `<option ${+st.pageSize === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      </div>
+      <div style="margin-top:12px;text-align:right"><button class="btn" data-act="savePrefs">${ic('check')}保存偏好</button></div>
+    </div></div>
+    ${isAdmin() ? `<div class="card"><div class="card-head"><h3>公司税号与收款资料（Kenya）</h3></div><div class="card-body">
+      <div style="display:flex;gap:8px;margin-bottom:10px"><input class="select" style="flex:1" id="sCompany" value="${esc(st.company)}" placeholder="公司名称"><button class="btn primary" data-act="saveCompany">保存名称</button></div>
+      <div class="form-grid">
+        <label class="field"><span>开票抬头</span><input id="sInvTitle" value="${esc(st.invoiceTitle || '')}" placeholder="留空默认公司名称"></label>
+        <label class="field"><span>KRA PIN</span><input id="sTaxId" value="${esc(st.kraPin || st.taxId || '')}" placeholder="例如 P051234567A"></label>
+        <label class="field"><span>VAT 税号</span><input id="sVatNo" value="${esc(st.vatNo || '')}" placeholder="VAT Registration No."></label>
+        <label class="field"><span>M-Pesa Till</span><input id="sMpesaTill" value="${esc(st.mpesaTill || '')}" placeholder="Buy Goods Till Number"></label>
+        <label class="field"><span>M-Pesa Paybill</span><input id="sMpesaPaybill" value="${esc(st.mpesaPaybill || '')}" placeholder="Paybill Number"></label>
+        <label class="field"><span>联系电话</span><input id="sRegPhone" value="${esc(st.regPhone || '')}"></label>
+        <label class="field"><span>电子邮箱</span><input id="sEmail" value="${esc(st.email || '')}"></label>
+        <label class="field"><span>开户银行</span><input id="sBankName" value="${esc(st.bankName || '')}"></label>
+        <label class="field"><span>银行账号</span><input id="sBankAccount" value="${esc(st.bankAccount || '')}"></label>
+        <label class="field"><span>注册 / 办公地址</span><input id="sRegAddr" value="${esc(st.regAddress || '')}"></label>
+      </div>
+      <div style="margin-top:10px;text-align:right"><button class="btn primary" data-act="saveCompanyProfile">保存公司与收款资料</button></div>
+    </div></div>` : ''}`;
+  } else if (cat === 'currency') {
+    body.innerHTML = `<div class="card"><div class="card-head"><h3>账套本位币与多币种汇率（默认 KES / KSh）</h3></div><div class="card-body">
+      <p>默认本位币为<b>肯尼亚先令 KES（KSh）</b>。库存成本、成本层、毛利与财务汇总统一折算为本位币；采购单、销售单和收付款均可逐单选择 KES / USD / CNY 等币种并自动带出下方最新汇率（开单可修改）。</p>
+      <div class="form-grid" style="margin-top:10px">
+        <label class="field"><span>账套本位币</span><select id="maBase">${Object.entries(CURRENCIES).map(([c,v])=>`<option value="${c}" ${c===(st.baseCurrency||'KES')?'selected':''}>${c} · ${v[0]} (${v[1]})</option>`).join('')}</select></label>
+        <label class="field"><span>USD 最新汇率（1 USD = ? ${esc(st.baseCurrency||'KES')}）</span><input id="maRateUSD" type="number" min="0.000001" max="1000000" step="0.000001" value="${st.fxRates?.USD?.rate ?? ((st.baseCurrency||'KES')==='KES'?129:'')}" placeholder="如 129"><small class="sub-t">${st.fxRates?.USD?.updatedAt ? '更新于 ' + esc(String(st.fxRates.USD.updatedAt).slice(0,19).replace('T',' ')) : '参考默认值 129'}</small></label>
+        <label class="field"><span>CNY 最新汇率（1 CNY = ? ${esc(st.baseCurrency||'KES')}）</span><input id="maRateCNY" type="number" min="0.000001" max="1000000" step="0.000001" value="${st.fxRates?.CNY?.rate ?? ((st.baseCurrency||'KES')==='KES'?18:'')}" placeholder="如 18"><small class="sub-t">${st.fxRates?.CNY?.updatedAt ? '更新于 ' + esc(String(st.fxRates.CNY.updatedAt).slice(0,19).replace('T',' ')) : '参考默认值 18'}</small></label>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
+        <button class="btn primary" data-act="saveMultiCurrency" id="maSave">保存本位币与汇率</button>
+        ${st.baseCurrency ? '<button class="btn danger-text" data-act="resetMultiCurrency" id="maReset">切换回旧 CNY 模式</button>' : ''}
+      </div>
+    </div></div>`;
+  } else if (cat === 'modules') {
+    body.innerHTML = `<div class="card"><div class="card-head"><h3>启用的功能模块</h3></div><div class="card-body">
+      <p class="sub-t" style="margin-bottom:10px">未启用的模块对所有账号隐藏，相关接口拒绝访问；数据不会删除，重新启用即可恢复。</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 22px">${Object.entries(META.modules).map(([k, l]) => `<label class="chk"><input type="checkbox" name="mod" value="${k}" ${(st.modules || []).includes(k) ? 'checked' : ''}>${esc(l)}</label>`).join('')}</div>
+      <div style="margin-top:14px;text-align:right"><button class="btn primary" data-act="saveModules">${ic('check')}保存模块设置</button></div>
+    </div></div>`;
+  } else if (cat === 'notify') {
+    body.innerHTML = notifyCard(st);
+  } else if (cat === 'rules') {
+    const sub = ui.setRuleSub || (isAdmin() ? 'approve' : can('tpl.edit') ? 'print' : 'approval');
+    const subItems = [
+      ...(isAdmin() ? [['approve', '审核与成本']] : []),
+      ...(isAdmin() || can('exp.flow') ? [['approval', '审批流程']] : []),
+      ...(isAdmin() ? [['basic', '基础资料']] : []),
+      ...(isAdmin() || can('tpl.edit') ? [['print', '打印模板']] : []),
+    ];
+    body.innerHTML = `<div class="tabs">${subItems.map(([k, l]) => `<button type="button" class="tab ${sub === k ? 'on' : ''}" data-rule-sub="${k}">${l}</button>`).join('')}</div><div id="setRuleBody"></div>`;
+    body.querySelectorAll('[data-rule-sub]').forEach(b => { b.onclick = () => { ui.setRuleSub = b.dataset.ruleSub; render(); }; });
+    const rb = $('#setRuleBody');
+    if (sub === 'print') printTplPage(rb);
+    else if (sub === 'approval') {
+      rb.innerHTML = `${isAdmin() ? `<div class="card"><div class="card-head"><h3>采购单审核会签流程</h3></div><div class="card-body" id="poFlowCardBody"><div class="empty">加载成员中…</div></div></div>` : ''}
+      ${isAdmin() || can('exp.flow') ? `<div class="card" style="${isAdmin() ? 'margin-top:12px' : ''}"><div class="card-head"><h3>报销审批流程</h3></div><div class="card-body" id="expFlowCardBody"><div class="empty">加载成员中…</div></div></div>` : ''}`;
+      if ($('#poFlowCardBody')) renderPoFlowEditor($('#poFlowCardBody'));
+      if ($('#expFlowCardBody')) renderExpFlowEditor($('#expFlowCardBody'));
+    } else if (sub === 'basic') {
+      rb.innerHTML = `<div class="card"><div class="card-head"><h3>基础资料</h3></div><div class="card-body">
+        <div class="setting-row"><div class="sr-group"><b>仓库</b><small>新增、编辑、删除仓库</small></div><button class="btn" data-act="whManage">${ic('warehouse')}管理仓库</button></div>
+        <div class="setting-row"><div class="sr-group"><b>商品分类</b><small>新增、改名、删除商品分类</small></div><button class="btn" data-act="catManage">${ic('box')}管理分类</button></div>
+        <div class="setting-row"><div class="sr-group" style="flex:1"><b>商品默认单位</b><small>新建商品时基本单位默认填入的值</small></div><div style="display:flex;gap:8px;align-items:center"><input class="select" id="sDefaultUnit" list="dlDefUnit" value="${esc(st.defaultUnit || '个')}" maxlength="20" style="width:120px"><datalist id="dlDefUnit">${(typeof units === 'function' ? units() : ['个']).map(u => `<option value="${esc(u)}">`).join('')}</datalist><button class="btn primary" data-act="saveDefaultUnit">保存</button></div></div>
+        <div class="setting-row"><div class="sr-group"><b>常用信息字典</b><small>维护类型、单位、保修期、文档分类、品牌、物流等</small></div><button class="btn" data-act="basicDictManage">${ic('settings')}管理常用信息</button></div>
+      </div></div>`;
+    } else {
+      rb.innerHTML = `<div class="card"><div class="card-head"><h3>出入库审核与订单容差</h3></div><div class="card-body">
+        <div style="display:flex;flex-wrap:wrap;gap:6px 22px"><label class="chk"><input type="checkbox" id="apIn" ${(st.docApprove || {}).in ? 'checked' : ''}>入库单需要审核</label><label class="chk"><input type="checkbox" id="apOut" ${(st.docApprove || {}).out ? 'checked' : ''}>出库单需要审核</label><label class="chk"><input type="checkbox" id="apPurchase" ${(st.orderApprove && typeof st.orderApprove.purchase === 'boolean' ? st.orderApprove.purchase : true) ? 'checked' : ''}>采购单需要审核</label><label class="chk"><input type="checkbox" id="apSales" ${(st.orderApprove && typeof st.orderApprove.sales === 'boolean' ? st.orderApprove.sales : !!st.salesApproval) ? 'checked' : ''}>销售订单需要审核</label></div>
+        <div style="margin-top:12px;text-align:right"><button class="btn primary" data-act="saveApprove">${ic('check')}保存审核设置</button></div>
+        <div class="setting-row" style="margin-top:12px;border-top:1px solid var(--border)"><div class="sr-group" style="flex:1"><b>超量容差（%）、负库存与价格脱敏</b><div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><input class="select" type="number" min="0" max="100" step="0.5" id="sOverTol" style="width:100px" value="${st.overTolerancePct ?? 0}"><span class="sub-t">%</span><label class="chk"><input type="checkbox" id="sAllowNeg" ${st.allowNegativeStock ? 'checked' : ''}>允许负库存出库</label><label class="chk"><input type="checkbox" id="sHideDocPrice" ${st.hideStockDocPrice ? 'checked' : ''}>出入库单隐藏价格</label><label class="chk"><input type="checkbox" id="sAllowExpiredSale" ${st.allowExpiredBatchSale ? 'checked' : ''}>允许销售过期批次</label><button class="btn primary" data-act="saveOverTol">保存</button></div></div></div>
+      </div></div>
+      <div class="card" style="margin-top:12px"><div class="card-head"><h3>成本核算</h3></div><div class="card-body">
+        <label class="field" style="max-width:420px"><span>成本口径</span><select id="costMethod"><option value="avg" ${(st.costMethod || 'avg') !== 'fifo' ? 'selected' : ''}>移动加权平均（默认）</option><option value="fifo" ${st.costMethod === 'fifo' ? 'selected' : ''}>先进先出 FIFO</option></select></label>
+        <div style="margin-top:12px;text-align:right"><button class="btn primary" data-act="saveCostMethod">${ic('check')}保存成本设置</button></div>
+      </div></div>`;
+    }
+  } else if (cat === 'data') {
+    const sub = ui.setDataSub || 'backup';
+    body.innerHTML = `<div class="tabs"><button type="button" class="tab ${sub==='backup'?'on':''}" data-data-sub="backup">备份与导入</button><button type="button" class="tab ${sub==='api'?'on':''}" data-data-sub="api">开放 API</button></div><div id="setDataBody"></div>`;
+    body.querySelectorAll('[data-data-sub]').forEach(b => { b.onclick = () => { ui.setDataSub = b.dataset.dataSub; render(); }; });
+    if (sub === 'api') openApiSettingsPage($('#setDataBody'));
+    else {
+      const prev = ui.setTab; ui.setTab = 'data';
+      pageSettingsData($('#setDataBody'), st);
+      ui.setTab = prev;
+    }
+  } else if (cat === 'users') {
+    const sub = ui.setUserSub || 'users';
+    body.innerHTML = `<div class="tabs"><button type="button" class="tab ${sub==='users'?'on':''}" data-user-sub="users">用户管理</button><button type="button" class="tab ${sub==='roles'?'on':''}" data-user-sub="roles">角色管理</button><button type="button" class="tab ${sub==='audit'?'on':''}" data-user-sub="audit">操作日志</button></div><div id="setUserBody"></div>`;
+    body.querySelectorAll('[data-user-sub]').forEach(b => { b.onclick = () => { ui.setUserSub = b.dataset.userSub; render(); }; });
+    const ub = $('#setUserBody');
+    if (sub === 'users') {
+      ub.innerHTML = `<div class="card"><div class="toolbar"><div class="tb-left"><span class="sub-t">每个账号分配一个角色，权限在「角色管理」配置</span></div><div class="tb-right"><button class="btn primary" data-act="userEdit">${ic('plus')}新增用户</button></div></div><div id="userList"><div class="empty">加载中…</div></div></div>`;
+      Promise.all([api('GET', '/api/users'), api('GET', '/api/roles')]).then(([users, roles]) => {
+        USERS = users; ROLES = roles;
+        $('#userList').innerHTML = `<div class="table-wrap"><table class="tbl"><thead><tr><th>用户名</th><th>姓名</th><th>角色</th><th class="num">权限数</th><th>创建时间</th><th>最近登录</th><th>操作</th></tr></thead><tbody>
+        ${users.map(u => `<tr><td><b>${esc(u.username)}</b>${u.disabled ? ' ' + badge('停用', 'gray') : ''}</td><td>${esc(u.name)}</td><td>${esc(u.roleName || (u.role === 'admin' ? '系统管理员' : '-'))}</td><td class="num">${u.role === 'admin' ? '全部' : (u.permCount ?? '-')}</td><td>${esc((u.createdAt || '').slice(0, 10))}</td><td>${esc((u.lastLogin || '-').slice(0, 16).replace('T', ' '))}</td><td><div class="ops">${tbtn('编辑', 'userEdit', u.id)}${u.id !== ME.id ? tbtn(u.disabled ? '启用' : '停用', 'userToggle', u.id) : ''}</div></td></tr>`).join('')}</tbody></table></div>`;
+      }).catch(e => { $('#userList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; });
+    } else if (sub === 'roles') {
+      ub.innerHTML = `<div class="card"><div class="toolbar"><div class="tb-left"><span class="sub-t">按角色批量管理功能权限</span></div><div class="tb-right"><button class="btn primary" data-act="roleEdit">${ic('plus')}新增角色</button></div></div><div id="roleList"><div class="empty">加载中…</div></div></div>`;
+      api('GET', '/api/roles').then(roles => {
+        ROLES = roles;
+        $('#roleList').innerHTML = `<div class="table-wrap"><table class="tbl"><thead><tr><th>角色名称</th><th>描述</th><th class="num">权限数</th><th>操作</th></tr></thead><tbody>${roles.map(r => `<tr><td><b>${esc(r.name)}</b></td><td class="sub-t">${esc(r.desc || '-')}</td><td class="num">${r.id === 'admin' ? '全部' : (r.perms || []).length}</td><td><div class="ops">${r.id === 'admin' ? '' : tbtn('编辑', 'roleEdit', r.id) + tbtn('删除', 'roleDel', r.id, 'danger-text')}</div></td></tr>`).join('')}</tbody></table></div>`;
+      }).catch(e => { $('#roleList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; });
+    } else {
+      ub.innerHTML = `<div class="card"><div class="card-body"><div id="auditList"><div class="empty">加载中…</div></div></div></div>`;
+      api('GET', '/api/audit?limit=100').then(rows => {
+        $('#auditList').innerHTML = `<div class="table-wrap"><table class="tbl compact"><thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>详情</th></tr></thead><tbody>${(rows || []).map(x => `<tr><td>${esc((x.at || '').slice(0, 19).replace('T', ' '))}</td><td>${esc(x.user || x.operator || '-')}</td><td>${esc(x.action || '-')}</td><td class="sub-t">${esc(x.detail || x.target || '')}</td></tr>`).join('')}</tbody></table></div>`;
+      }).catch(e => { $('#auditList').innerHTML = `<div class="empty">${esc(e.message)}</div>`; });
+    }
+  }
+}
+function pageSettingsData(body, st) {
+  body.innerHTML = `<div class="card"><div class="card-head"><h3>数据备份与恢复</h3></div><div class="card-body">
+    <div class="setting-row"><div class="sr-group"><b>网盘直连备份（WebDAV）</b><small>支持 NAS WebDAV、Nextcloud、OwnCloud 等标准 WebDAV 存储一键推送备份</small></div><button class="btn" data-act="webdavModal">${ic('upload')}配置 / 推送</button></div>
+    <div class="setting-row"><div class="sr-group"><b>导出备份（JSON）</b><small>下载当前全部业务数据的 JSON 备份文件</small></div><button class="btn" data-act="exportBackup">${ic('download')}导出备份</button></div>
+    <div class="setting-row"><div class="sr-group"><b>导入恢复</b><small>从 JSON 备份文件恢复数据（覆盖前请先导出备份）</small></div><label class="btn">${ic('upload')}选择备份文件<input type="file" accept=".json" hidden data-act="importBackup"></label></div>
+    <div class="setting-row"><div class="sr-group"><b>清空业务数据</b><small style="color:var(--red)">不可撤销，需要管理员密码确认</small></div><button class="btn danger" data-act="clearAll">${ic('trash')}清空数据</button></div>
+  </div></div>`;
+}
+function _oldPageSettingsUnused() {
+  const body = {}; const st = db.settings; const platLabel = '';
+  if (ui.setTab === 'unused') {
     body.innerHTML = `<div class="grid g2">
     <div class="card"><div class="card-head"><h3>我的账户</h3></div><div class="card-body">
       <div style="display:flex;gap:14px;align-items:center;margin-bottom:6px"><div class="avatar" style="width:52px;height:52px;font-size:20px">${esc(ME.name.slice(0, 1))}</div>
@@ -19321,7 +19494,7 @@ const NAV = [
   {group:'销售与供应链'},
   {id:'sales', label:'销售管理', icon:'sales', fn:() => pageOrders('sales'), badge:() => db.sales.filter(o => o.status === '待发货').length, perm:'sales'},
   {id:'purchase', label:'采购管理', icon:'cart', fn:() => pageOrders('purchase'), badge:() => db.purchases.filter(o => o.status === '待审核').length, perm:'purchase'},
-  {id:'purchaseRequests', label:'采购申请', icon:'cart', fn:pagePurchaseRequests, perm:['purchase','purchase.request','purchase.request.approve']},
+  {id:'purchaseRequests', label:'采购申请', icon:'cart', fn:pagePurchaseRequests, mod:'purchaseRequests', perm:['purchase','purchase.request','purchase.request.approve']},
   {id:'inventory', label:'库存管理', icon:'warehouse', fn:pageInventory, badge:() => lowStock().length, perm:['inv.view','inv.in','inv.out','inv.check','inv.checkpost']},
   {id:'products', label:'商品管理', icon:'box', fn:pageProducts, perm:'prod.view'},
   {id:'shipping', label:'物流运费', icon:'truck', fn:pageShipping, badge:() => db.shipments.filter(s => s.status === '申诉中').length, perm:'ship.view'},
@@ -19337,8 +19510,8 @@ const NAV = [
   {id:'suppliers', label:'供应商管理', icon:'truck', fn:() => pageParty('suppliers'), perm:'parties'},
   {group:'财务与报表'},
   {id:'finance', label:'财务管理', icon:'wallet', fn:pageFinance, perm:'finance'},
-  {id:'accounting', label:'多分录核算', icon:'wallet', fn:pageAccounting, perm:['finance','gl.view']},
-  {id:'expenses', label:'报销管理', icon:'coin', fn:pageExpenses, badge:expCount, perm:['expense', 'exp.approve', 'exp.flow', 'finance']},
+  {id:'accounting', label:'多分录核算', icon:'wallet', fn:pageAccounting, mod:'accounting', perm:['finance','gl.view']},
+  {id:'expenses', label:'报销管理', icon:'coin', fn:pageExpenses, mod:'expenses', badge:expCount, perm:['expense', 'exp.approve', 'exp.flow', 'finance']},
   {id:'reports', label:'统计报表', icon:'chart', fn:pageReports, perm:'reports'},
   {id:'myLeaves', label:'我的请假', icon:'calendar', fn:pageMyLeaves, mod:'hr'},
   {id:'office', label:'行政办公', icon:'file', fn:pageOffice, mod:'office'},
@@ -19371,8 +19544,28 @@ function render() {
     for (let j = i + 1; j < NAV.length && !NAV[j].group; j++) if (visiblePage(NAV[j])) return true;
     return false;
   });
-  $('#nav').innerHTML = vis.map(n => n.group ? `<div class="nav-group">${n.group}</div>`
-    : `<div class="nav-item ${n.id === p ? 'on' : ''}" data-act="go" data-id="${n.id}" title="${n.label}">${ic(n.icon)}<span class="nav-label">${n.label}</span>${n.badge && n.badge() ? `<span class="nav-badge">${n.badge()}</span>` : ''}</div>`).join('');
+  const shutGroups = new Set(LS.get('erp_nav_collapsed_groups', []));
+  let curGroup = '';
+  $('#nav').innerHTML = vis.map(n => {
+    if (n.group) { curGroup = n.group; const shut = shutGroups.has(curGroup); return `<div class="nav-group ${shut ? 'shut' : ''}" data-nav-group="${esc(curGroup)}"><span>${esc(curGroup)}</span><span class="ng-arr">▾</span></div>`; }
+    const hidden = curGroup && shutGroups.has(curGroup) && n.id !== p;
+    return `<div class="nav-item ${n.id === p ? 'on' : ''}" data-act="go" data-id="${n.id}" title="${n.label}"${hidden ? ' style="display:none"' : ''}>${ic(n.icon)}<span class="nav-label">${n.label}</span>${n.badge && n.badge() ? `<span class="nav-badge">${n.badge()}</span>` : ''}</div>`;
+  }).join('');
+  $('#nav').querySelectorAll('[data-nav-group]').forEach(g => {
+    g.onclick = () => {
+      const gn = g.dataset.navGroup;
+      const arr = new Set(LS.get('erp_nav_collapsed_groups', []));
+      if (arr.has(gn)) arr.delete(gn); else arr.add(gn);
+      LS.set('erp_nav_collapsed_groups', [...arr]);
+      render();
+    };
+  });
+  const umBtn = document.getElementById('userMenuBtn'), uDrop = document.getElementById('userDrop');
+  if (umBtn && uDrop && !umBtn._bound) {
+    umBtn._bound = true;
+    umBtn.onclick = e => { e.stopPropagation(); uDrop.classList.toggle('show'); };
+    document.addEventListener('click', e => { if (!e.target.closest('.user-wrap')) uDrop.classList.remove('show'); });
+  }
   const mtb = document.getElementById('mobileTabBar');
   if (mtb) {
     const MTABS = [['dashboard','工作台','dashboard'],['sales','销售','sales'],['inventory','库存','warehouse'],['projects','项目','file'],['settings','我的','settings']];
@@ -19980,14 +20173,7 @@ function uxRenderHelpers(){
   /* uxHelpTools removed in P0 cleanup */
 }
 function uxSearchPrompt(){formModal({title:'全局搜索',fields:[{n:'q',l:'单号／商品／往来单位／合同／采购申请',req:1}],onSubmit:v=>globalSearch(v.q)});}
-function uxSettingsSections(){
-  const cards=[...$$('#view .card')],nav=document.createElement('div');nav.className='ux-settings-nav';nav.innerHTML='<b>设置导航</b> <span id="uxSettingsDirty">均已保存</span>';
-  cards.forEach((card,k)=>{const title=card.querySelector('h3')?.textContent;if(!title)return;const body=card.querySelector('.card-body');if(!body)return;const details=document.createElement('details');details.open=k===0;const summary=document.createElement('summary');summary.textContent=title;details.append(summary);body.before(details);details.append(body);card.querySelector('.card-head').hidden=true;
-    const button=document.createElement('button');button.className='btn sm';button.textContent=title;button.onclick=()=>{details.open=true;card.scrollIntoView({block:'start'});};nav.append(button);
-    const initial=()=>JSON.stringify([...card.querySelectorAll('input,select,textarea')].map(x=>[x.id,x.type==='checkbox'?x.checked:x.value]));const original=initial();card.addEventListener('input',()=>{card.dataset.dirty=initial()===original?'':'1';summary.textContent=title+(card.dataset.dirty?' · 未保存':'');$('#uxSettingsDirty').textContent=[...$$('#view .card[data-dirty="1"]')].length+' 组设置未保存';});
-  });$('#view .page-head').after(nav);
-  if(isAdmin()){const setup=document.createElement('button');setup.className='btn primary';setup.textContent='业务开通向导';setup.onclick=uxSetupWizard;nav.prepend(setup);}
-}
+function uxSettingsSections(){ return; }
 function uxSetupWizard(){
   formModal({title:'业务开通向导',fields:[{n:'company',l:'公司名称',def:db.settings.company,req:1},{n:'profile',l:'经营方式',type:'select',opts:[['trade','进销存：销售、采购、财务和报表'],['warehouse','只管理库存与商品'],['repair','维修业务：维修、配件、采购及收付款'],['manufacturing','生产制造：BOM、生产、采购和销售']]}],onSubmit:async v=>{const common=['inventory','products'],extra={trade:['sales','purchase','parties','finance','reports','dashboard'],warehouse:[],repair:['repairs','sales','purchase','parties','finance','reports'],manufacturing:['bom','production','sales','purchase','parties','finance','reports']};await mutate('PUT','/api/settings',{company:v.company,modules:[...new Set([...(db.settings.modules||[]),...common,...extra[v.profile]])]},'业务已开通；接下来可导入商品／期初，并配置账号权限');if(typeof syncPortalCompanyName==='function')syncPortalCompanyName(v.company);}});
 }
