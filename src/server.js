@@ -2016,12 +2016,16 @@ function saveOrder(ctx, kind, id, noTx = false) {
     }
     const supplierBatch = kind === 'purchase' ? ('supplierBatch' in b ? str(b.supplierBatch, 64) : (oldPurchase?.supplierBatch || '')) : '';
     const oldAny = id ? get(C.col, id) : null;
+    if (kind === 'sales' && ('handler' in b || 'salesperson' in b) && !str(b.handler ?? b.salesperson, 32)) fail('销售订单业务员不能为空');
+    const orderTotalVal = orderTotal({ items, discount, shippingFee });
+    const paymentPlans = (!C.src && ('paymentPlans' in b)) ? cleanPaymentPlans(b.paymentPlans, orderTotalVal) : (oldAny?.paymentPlans || undefined);
     const storeId = 'storeId' in b ? str(b.storeId, 64) : (oldAny?.storeId || defaultStoreFor(ctx));
     if (storeId && !get('warehouses', storeId)) fail('所选门店 / 仓库不存在', 404);
     assertStoreAllowed(ctx, storeId, C.title);
     if (oldAny) assertStoreAllowed(ctx, oldAny.storeId || oldAny.wh, C.title);
     const fxOrderData = fxMulti() ? docOrderFx(b, oldAny, src) : (!id && fxSettings().currency ? { currency: FX.kind(fxSettings(), kind) } : {});
-    const data = { ...fxOrderData, ...taxData, ...reasonData, [C.partyKey]: party, date: b.date, remark: str(b.remark, 500), handler: str(b.handler, 32) || ctx.user.name, items, ...(storeId ? { storeId } : {}), ...(kind === 'purchase' ? { batchId, supplierBatch, ...(isDate(b.expectedDate) ? { expectedDate: b.expectedDate } : oldPurchase?.expectedDate ? { expectedDate: oldPurchase.expectedDate } : {}) } : {}), ...(kind === 'sales' ? { address: str(b.address, 200), customerOrderNo: str(b.customerOrderNo, 64), ...(deposit > 0 || oldSale?.deposit != null ? { deposit } : {}), ...(shippingFee || oldSale?.shippingFee != null ? { shippingFee } : {}), ...(receiver ? { receiver } : {}) } : {}), ...(C.src ? { srcId: src ? src.id : '', srcNo: src ? src.no : '' } : { discount }), ...(!id && checkoutId ? { checkoutId } : {}), ...(!id && refundRequestId ? { refundRequestId } : {}), ...(paymentLinks ? { paymentLinks } : {}), ...(poFlowRes ? { approval: poFlowRes.approval, cc: poFlowRes.cc } : {}) };
+    const handlerVal = str(b.handler ?? b.salesperson, 32) || ctx.user.name;
+    const data = { ...fxOrderData, ...taxData, ...reasonData, [C.partyKey]: party, date: b.date, remark: str(b.remark, 500), handler: handlerVal, ...(kind === 'sales' ? { salesperson: handlerVal } : {}), ...(paymentPlans ? { paymentPlans } : {}), items, ...(storeId ? { storeId } : {}), ...(kind === 'purchase' ? { batchId, supplierBatch, ...(isDate(b.expectedDate) ? { expectedDate: b.expectedDate } : oldPurchase?.expectedDate ? { expectedDate: oldPurchase.expectedDate } : {}) } : {}), ...(kind === 'sales' ? { address: str(b.address, 200), customerOrderNo: str(b.customerOrderNo, 64), ...(deposit > 0 || oldSale?.deposit != null ? { deposit } : {}), ...(shippingFee || oldSale?.shippingFee != null ? { shippingFee } : {}), ...(receiver ? { receiver } : {}) } : {}), ...(C.src ? { srcId: src ? src.id : '', srcNo: src ? src.no : '' } : { discount }), ...(!id && checkoutId ? { checkoutId } : {}), ...(!id && refundRequestId ? { refundRequestId } : {}), ...(paymentLinks ? { paymentLinks } : {}), ...(poFlowRes ? { approval: poFlowRes.approval, cc: poFlowRes.cc } : {}) };
     Object.assign(data, uxOrderTerms(ctx, kind, data, id));
     if (id) {
       const o = get(C.col, id) || fail('单据不存在', 404);
@@ -10016,11 +10020,24 @@ function reconciliationSummary(ctx) {
     balance: round2(sum(summary, r => r.balance)),
     overdue: round2(sum(summary, r => r.overdue)),
   };
+  const totalByCur = {};
+  for (const r of summary) {
+    for (const c of r.byCurrency) {
+      if (!totalByCur[c.currency]) totalByCur[c.currency] = { currency: c.currency, amount: 0, received: 0, writtenOff: 0, balance: 0, overdue: 0 };
+      const tc = totalByCur[c.currency];
+      tc.amount = round2(tc.amount + c.amount);
+      tc.received = round2(tc.received + c.received);
+      tc.writtenOff = round2(tc.writtenOff + c.writtenOff);
+      tc.balance = round2(tc.balance + c.balance);
+      tc.overdue = round2(tc.overdue + c.overdue);
+    }
+  }
   return {
     partyType: isCust ? 'customer' : 'supplier',
     baseCurrency: baseCur,
     from, to,
     total,
+    byCurrency: Object.values(totalByCur),
     summary: summary.map(r => ({ ...r, receivable: round2(r.amount - r.returned) })),
     details: details.sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))),
   };
@@ -13127,6 +13144,32 @@ route('POST','/api/orders/sales/:id/direct-purchase',ctx=>salesDirectPurchase(ct
 route('POST','/api/orders/purchase/:id/receive',ctx=>receivePurchaseOrder(ctx,ctx.params.id),{perm:ctx=>ctx.perms.has('inv.in')?'inv.in':'purchase'});
 route('GET','/api/orders/:kind/:id/links',ctx=>getOrderLinks(ctx,ctx.params.kind,ctx.params.id),{perm:ctx=>ctx.params.kind==='purchase'?'purchase':(ctx.perms.has('sales')?'sales':'inv.out')});
 route('POST', '/api/orders/:kind/:id/:action', ctx => orderAction(ctx, ctx.params.kind, ctx.params.id, ctx.params.action), orderActionPerm);
+function cleanPaymentPlans(raw, orderTotalAmt) {
+  if (!Array.isArray(raw)) return [];
+  if (raw.length > 24) fail('分期计划最多 24 期');
+  const plans = raw.filter(x => x && (x.dueDate || Number(x.amount) > 0)).map((x, i) => {
+    const dueDate = str(x.dueDate, 10);
+    if (!isDate(dueDate)) fail(`第 ${i + 1} 期计划日期格式不正确`);
+    const amount = round2(Number(x.amount));
+    if (!Number.isFinite(amount) || !(amount > 0)) fail(`第 ${i + 1} 期计划金额须大于 0`);
+    return { id: str(x.id, 64) || uid(), dueDate, amount, note: str(x.note, 120) };
+  }).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const planSum = round2(sum(plans, p => p.amount));
+  if (orderTotalAmt > 0 && planSum > orderTotalAmt + 0.01) fail(`分期计划合计（${planSum.toFixed(2)}）不能超过单据总额（${orderTotalAmt.toFixed(2)}）`);
+  return plans;
+}
+route('PUT', '/api/orders/:kind/:id/payment-plans', ctx => tx(() => {
+  const kind = ctx.params.kind;
+  if (!['sales', 'purchase'].includes(kind)) fail('仅销售单/采购单支持分期收付款计划');
+  const C = ORD[kind];
+  const o = get(C.col, ctx.params.id) || fail('单据不存在', 404);
+  if (o.status === '已作废') fail('已作废单据不能修改分期计划');
+  const plans = cleanPaymentPlans(ctx.body?.paymentPlans ?? ctx.body?.plans, orderTotal(o));
+  o.paymentPlans = plans;
+  put(C.col, o);
+  audit(ctx, '设置分期计划', `${o.no} ${plans.length} 期`);
+  return { id: o.id, no: o.no, paymentPlans: plans, total: orderTotal(o), paid: o[C.paidKey] || 0 };
+}), { perm: ctx => ['sales', 'purchase'].includes(ctx.params.kind) ? ctx.params.kind : 'sales' });
 route('PUT', '/api/orders/:kind/:id/pays/:fid', ctx => editPay(ctx, ctx.params.kind, ctx.params.id, ctx.params.fid, false), orderPerm);
 route('DELETE', '/api/orders/:kind/:id/pays/:fid', ctx => editPay(ctx, ctx.params.kind, ctx.params.id, ctx.params.fid, true), orderPerm);
 route('POST', '/api/party-payments', ctx => partyPaymentCreate(ctx), { perm: 'finance' });

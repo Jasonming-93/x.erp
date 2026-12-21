@@ -10954,6 +10954,19 @@ function orderView(kind, id) {
     ${pays.length || ppPays.length || o.offset ? `<h4 style="margin:18px 0 8px">${C.payWord}记录</h4><table class="tbl compact"><tbody>${pays.map(f => `<tr><td>${f.date}</td><td>${esc(acctName(f))}</td><td class="num">${money(f.amount)}</td><td class="sub-t">${esc(f.note || '')}</td><td style="width:1%"><div class="ops">${tbtn((f.imgs && f.imgs.length) ? `支付单(${f.imgs.length})` : '传支付单', 'finImgs', f.id)}${tbtn('打印', 'payPrint', kind.replace('Return', '') + '|' + f.id)}${can(kind.replace('Return', '')) && o.status !== '已作废' ? tbtn('编辑', 'payEdit', kind + '|' + o.id + '|' + f.id) + (kind === 'sales' ? tbtn('撤销重收', 'payRedo', kind + '|' + o.id + '|' + f.id) : '') + tbtn('删除', 'payDel', kind + '|' + o.id + '|' + f.id, 'danger-text') : ''}</div></td></tr>`).join('')}
       ${ppPays.map(({p, a}) => `<tr><td>${a.date || p.date}</td><td>${esc(acctName({account:p.account}))} ${badge('往来款核销', 'blue')}</td><td class="num">${money(a.amount)}</td><td class="sub-t">${esc(p.note || '')}${Math.abs((+a.amount || 0) - (+p.amount || 0)) > 0.001 ? `${p.note ? ' · ' : ''}往来款总额 ${money(p.amount)}` : ''}</td><td style="width:1%"><div class="ops">${p.financeId ? tbtn((byId(db.finance, p.financeId)?.imgs?.length) ? `支付单(${byId(db.finance, p.financeId).imgs.length})` : '传支付单', 'finImgs', p.financeId) : ''}${tbtn('打印', 'payPrint', kind.replace('Return', '') + '|' + (p.financeId || p.id))}${can('finance') ? tbtn('往来款', 'partyPayment', C.party + '|' + o[C.partyKey]) : ''}</div></td></tr>`).join('')}
       ${o.offset ? `<tr><td>-</td><td>退货冲抵</td><td class="num">${money(o.offset)}</td><td class="sub-t">${C.src ? '抵扣原单 ' + esc(o.srcNo) + ' 的欠款' : '由退货单抵扣'}</td><td></td></tr>` : ''}</tbody></table>` : ''}
+    ${['sales', 'purchase'].includes(kind) ? (() => {
+      const plans = Array.isArray(o.paymentPlans) ? o.paymentPlans : [];
+      let remPaid = +paid || 0;
+      const tod = today();
+      const rowsHtml = plans.map((pl, idx) => {
+        const applied = Math.min(pl.amount, Math.max(0, remPaid));
+        remPaid = Math.max(0, remPaid - applied);
+        const left = +(pl.amount - applied).toFixed(2);
+        const st = left <= 0.001 ? ['已结清', 'green'] : (pl.dueDate && pl.dueDate < tod ? ['逾期', 'red'] : (applied > 0.001 ? ['部分已结', 'orange'] : ['待结', 'gray']));
+        return `<tr><td>第 ${idx + 1} 期</td><td>${esc(pl.dueDate)}</td><td class="num">${money(pl.amount)}</td><td class="num pos">${money(applied)}</td><td class="num ${left>0?'neg':''}">${money(left)}</td><td>${badge(st[0], st[1])}</td><td class="sub-t">${esc(pl.note || '')}</td></tr>`;
+      }).join('');
+      return `<div id="ordPayPlanBox" style="margin-top:16px"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><b>分期${C.payWord}计划（${plans.length} 期）</b>${o.status !== '已作废' && can(kind) ? `<button type="button" class="btn sm" data-plan-edit="${kind}|${o.id}">设置分期计划</button>` : ''}</div>${plans.length ? `<table class="tbl compact"><thead><tr><th>期次</th><th>计划日期</th><th class="num">计划金额</th><th class="num">已结</th><th class="num">待结</th><th>状态</th><th>备注</th></tr></thead><tbody>${rowsHtml}</tbody></table>` : '<div class="sub-t">未设置分期结算计划</div>'}</div>`;
+    })() : ''}
     ${(() => { const files = typeof agDocFilesOf === 'function' ? agDocFilesOf(C.db, o.id) : []; return `<div style="margin-top:16px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--panel2)"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>单据附件（${files.length}）</b><button type="button" class="btn sm" data-act="agFiles" data-id="${C.db}|${o.id}">${files.length ? '查看 / 管理附件' : '上传附件 / 拍照'}</button></div>${files.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${files.map(f => `<button type="button" class="tbtn" data-act="agFiles" data-id="${C.db}|${o.id}" title="${esc(f.name)}">📎 ${esc(f.name)} (${(f.size / 1024).toFixed(1)}KB)</button>`).join('')}</div>` : '<div class="sub-t" style="margin-top:4px">暂无附件，可点击右侧按钮上传图片或 PDF 凭证</div>'}</div>`; })()}
     ${o.rejectReason ? `<div style="margin-top:12px;padding:8px 12px;border-radius:8px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);color:var(--red)"><b>已驳回：</b>${esc(o.rejectReason)}${o.approver ? `（${esc(o.approver)}）` : ''}</div>` : ''}
     ${(() => {
@@ -11005,6 +11018,21 @@ function orderView(kind, id) {
     <button class="btn" data-act="printBarcode" data-id="${esc(o.no)}|${esc((party.name || '') + ' · ' + o.date)}">条码标签</button>${kind === 'purchase' ? `<button class="btn" id="poPrintWithImg">${ic('printer')}带图打印</button><button class="btn" id="poExportWithImg">${ic('download')}带图导出(.xls)</button>` : ''}<button class="btn" data-act="orderPrint" data-id="${kind}|${o.id}">${ic('printer')}打印</button><button class="btn primary" data-act="closeModal">关闭</button></div>`, 'lg');
   if ($('#poPrintWithImg')) $('#poPrintWithImg').onclick = () => printPurchaseWithImages(o.id);
   if ($('#poExportWithImg')) $('#poExportWithImg').onclick = () => exportPurchaseWithImages(o.id);
+  const planBtn = $('#ordPayPlanBox [data-plan-edit]');
+  if (planBtn) planBtn.onclick = () => {
+    const rows = Array.isArray(o.paymentPlans) && o.paymentPlans.length ? o.paymentPlans.map(p => ({ ...p })) : [{ dueDate: today(), amount: +(Math.max(0, total - paid)).toFixed(2), note: '' }];
+    openModal(`${modalHead('设置分期' + C.payWord + '计划 · ' + o.no)}<div class="m-body"><p class="sub-t" style="margin-bottom:8px">单据总额：<b>${money(total)}</b>，计划合计不能超过单据总额。</p><div class="table-wrap"><table class="tbl compact"><thead><tr><th>计划日期</th><th>计划金额</th><th>备注</th><th></th></tr></thead><tbody id="ppRows"></tbody></table></div><button type="button" class="btn sm" id="ppAdd" style="margin-top:8px">+ 添加一期</button></div><div class="m-foot"><button class="btn" data-act="closeModal">取消</button><button class="btn primary" id="ppSave">保存计划</button></div>`);
+    const draw = () => {
+      $('#ppRows').innerHTML = rows.map((r, i) => `<tr><td><input type="date" data-pp-d="${i}" value="${esc(r.dueDate || '')}"></td><td><input type="number" step="0.01" min="0.01" data-pp-a="${i}" value="${r.amount ?? ''}" style="width:120px"></td><td><input data-pp-n="${i}" value="${esc(r.note || '')}" placeholder="如 首付/尾款"></td><td><button type="button" class="tbtn danger-text" data-pp-rm="${i}">删除</button></td></tr>`).join('');
+      $('#ppRows').querySelectorAll('[data-pp-d]').forEach(el => { el.onchange = () => { rows[+el.dataset.ppD].dueDate = el.value; }; });
+      $('#ppRows').querySelectorAll('[data-pp-a]').forEach(el => { el.oninput = () => { rows[+el.dataset.ppA].amount = +el.value || 0; }; });
+      $('#ppRows').querySelectorAll('[data-pp-n]').forEach(el => { el.oninput = () => { rows[+el.dataset.ppN].note = el.value; }; });
+      $('#ppRows').querySelectorAll('[data-pp-rm]').forEach(el => { el.onclick = () => { rows.splice(+el.dataset.ppRm, 1); draw(); }; });
+    };
+    draw();
+    $('#ppAdd').onclick = () => { rows.push({ dueDate: today(), amount: 0, note: '' }); draw(); };
+    $('#ppSave').onclick = () => mutate('PUT', `/api/orders/${kind}/${o.id}/payment-plans`, { paymentPlans: rows }, '分期计划已保存').then(ok => { if (ok) orderView(kind, o.id); });
+  };
   if ($('#oPaper')) $('#oPaper').onchange = e => { prefs.paper = e.target.value; LS.set('prefs', prefs); };
   if ($('#oMoney')) $('#oMoney').onchange = e => { prefs.orderMoney = e.target.checked; LS.set('prefs', prefs); };
   loadAuthImgs($('#modal'));
@@ -15907,13 +15935,14 @@ function pageFinance() {
       const kpiBox = $('#arapKpiBar'), sumBox = $('#arapSummaryBox'), detWrap = $('#arapDetailWrap');
       if (!kpiBox || !rec) return;
       const t = rec.total || {}, bm = currencyMoney(kind, null, rec.baseCurrency);
+      const curStrip = (rec.byCurrency || []).length ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px"><span class="sub-t">分币种余额：</span>${rec.byCurrency.map(c => `<span class="badge blue plain">${esc(c.currency)} 余额 ${c.balance.toFixed(2)}${c.overdue>0?` / 逾期 ${c.overdue.toFixed(2)}`:''}</span>`).join('')}</div>` : '';
       kpiBox.innerHTML = `<div class="grid g5" style="gap:10px">
         <div class="todo" style="cursor:default"><div><small>${isCust?'应收总额':'应付总额'}</small><b>${bm(t.receivable||0)}</b></div></div>
         <div class="todo" style="cursor:default"><div><small>${isCust?'实收金额':'实付金额'}</small><b class="pos">${bm(t.received||0)}</b></div></div>
         <div class="todo" style="cursor:default"><div><small>核销/冲抵</small><b>${bm(t.writtenOff||0)}</b></div></div>
         <div class="todo" style="cursor:default"><div><small>未结余额</small><b class="${(t.balance||0)>0?'neg':''}">${bm(t.balance||0)}</b></div></div>
         <div class="todo" style="cursor:default"><div><small>逾期金额</small><b class="${(t.overdue||0)>0?'neg':''}">${bm(t.overdue||0)}</b></div></div>
-      </div>`;
+      </div>${curStrip}`;
       if (viewMode === 'summary') {
         if (detWrap) detWrap.style.display = 'none';
         sumBox.innerHTML = `<div class="table-wrap"><table class="tbl compact"><thead><tr><th>${C.partyLabel}</th><th class="num">${isCust?'应收':'应付'}</th><th class="num">${isCust?'实收':'实付'}</th><th class="num">核销</th><th class="num">余额</th><th class="num">逾期</th><th>分币种余额</th><th>操作</th></tr></thead><tbody>${(rec.summary||[]).map(r => `<tr><td><b>${esc(r.partyName)}</b></td><td class="num">${bm(r.receivable)}</td><td class="num pos">${bm(r.received)}</td><td class="num">${bm(r.writtenOff)}</td><td class="num ${r.balance>0?'neg':''}"><b>${bm(r.balance)}</b></td><td class="num ${r.overdue>0?'neg':''}">${r.overdue>0?badge(bm(r.overdue),'red'):'-'}</td><td>${(r.byCurrency||[]).map(c=>`<span class="badge blue plain">${esc(c.currency)} ${c.balance.toFixed(2)}</span>`).join(' ')}</td><td><button class="tbtn" data-st-jump="${esc(r.partyName)}">对账单</button></td></tr>`).join('') || '<tr><td colspan="8"><div class="empty">暂无往来数据</div></td></tr>'}</tbody></table></div>`;
