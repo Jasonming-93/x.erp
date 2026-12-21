@@ -769,7 +769,6 @@ nav{padding:2px 8px}
         <div class="user" data-act="go" data-id="settings" title="账户设置"><div class="avatar" id="avatar">管</div><div><b id="userName">管理员</b><small id="userRole">系统管理员</small></div></div>
       </div>
     </header>
-    <div class="mod-nav" id="modNav" aria-label="模块导航"></div>
     <main class="content" id="view"></main>
   </div>
 </div>
@@ -17594,18 +17593,20 @@ function pageSettings() {
       <div style="margin-top:16px;text-align:right"><button class="btn" data-act="savePrefs">${ic('check')}保存偏好</button></div>
       ${isAdmin() ? `<div class="setting-row" style="margin-top:12px;border-top:1px solid var(--border)"><div class="sr-group" style="flex:1"><b>公司名称</b><small>显示在单据抬头，所有用户共享</small>
         <div style="display:flex;gap:8px;margin-top:6px"><input class="select" style="flex:1" id="sCompany" value="${esc(st.company)}"><button class="btn primary" data-act="saveCompany">保存</button></div></div></div>
-        <div class="setting-row" style="margin-top:12px;border-top:1px solid var(--border)"><div class="sr-group" style="flex:1"><b>公司开票与合同签章资料</b><small>自动填充合同打印甲方/乙方双栏签章与银行账户信息</small>
+        <div class="setting-row" style="margin-top:12px;border-top:1px solid var(--border)"><div class="sr-group" style="flex:1"><b>公司税号与收款资料（Kenya）</b><small>自动填充单据抬头、报价单、对账单与银行 / M-Pesa 收款信息</small>
         <div class="form-grid" style="margin-top:8px">
           <label class="field"><span>开票抬头</span><input id="sInvTitle" value="${esc(st.invoiceTitle || '')}" placeholder="留空默认公司名称"></label>
-          <label class="field"><span>税号 / 统一社会信用代码</span><input id="sTaxId" value="${esc(st.taxId || '')}"></label>
-          <label class="field"><span>法定代表人 / 委托代理人</span><input id="sLegalRep" value="${esc(st.legalRep || '')}"></label>
+          <label class="field"><span>KRA PIN</span><input id="sTaxId" value="${esc(st.kraPin || st.taxId || '')}" placeholder="例如 P051234567A"></label>
+          <label class="field"><span>VAT 税号</span><input id="sVatNo" value="${esc(st.vatNo || '')}" placeholder="VAT Registration No."></label>
+          <label class="field"><span>M-Pesa Till</span><input id="sMpesaTill" value="${esc(st.mpesaTill || '')}" placeholder="Buy Goods Till Number"></label>
+          <label class="field"><span>M-Pesa Paybill</span><input id="sMpesaPaybill" value="${esc(st.mpesaPaybill || '')}" placeholder="Paybill Number"></label>
           <label class="field"><span>联系电话</span><input id="sRegPhone" value="${esc(st.regPhone || '')}"></label>
           <label class="field"><span>电子邮箱</span><input id="sEmail" value="${esc(st.email || '')}"></label>
           <label class="field"><span>开户银行</span><input id="sBankName" value="${esc(st.bankName || '')}"></label>
           <label class="field"><span>银行账号</span><input id="sBankAccount" value="${esc(st.bankAccount || '')}"></label>
           <label class="field"><span>注册 / 办公地址</span><input id="sRegAddr" value="${esc(st.regAddress || '')}"></label>
         </div>
-        <div style="margin-top:8px;text-align:right"><button class="btn primary" data-act="saveCompanyProfile">保存签章与开户资料</button></div></div></div>` : ''}
+        <div style="margin-top:8px;text-align:right"><button class="btn primary" data-act="saveCompanyProfile">保存公司与收款资料</button></div></div></div>` : ''}
     </div></div></div>
     ${isAdmin() ? `<div class="card" style="margin-top:16px"><div class="card-head"><h3>账套本位币与多币种汇率（默认 KES / KSh）</h3></div><div class="card-body">
       <p>默认本位币为<b>肯尼亚先令 KES（KSh）</b>。库存成本、成本层、毛利与财务汇总统一折算为本位币；采购单、销售单和收付款均可逐单选择 KES / USD / CNY 等币种并自动带出下方最新汇率（开单可修改），原币金额与应收应付按原币核销。</p>
@@ -19308,30 +19309,31 @@ function expVoid(id) {
 }
 const NAV = [
   {id:'dashboard', label:'工作台', icon:'dashboard', fn:pageDashboard, perm:'dashboard'},
-  {group:'业务管理'},
-  {id:'inventory', label:'库存管理', icon:'warehouse', fn:pageInventory, badge:() => lowStock().length, perm:['inv.view','inv.in','inv.out','inv.check','inv.checkpost']},
-  {id:'projects', label:'项目管理', icon:'file', fn:pageProjectManagement, perm:'project.view'},
-  {id:'production', label:'生产订单', icon:'box', fn:pageProduction, perm:'production.view'},
-  {id:'products', label:'商品管理', icon:'box', fn:pageProducts, perm:'prod.view'},
+  {group:'销售与供应链'},
   {id:'sales', label:'销售管理', icon:'sales', fn:() => pageOrders('sales'), badge:() => db.sales.filter(o => o.status === '待发货').length, perm:'sales'},
   {id:'purchase', label:'采购管理', icon:'cart', fn:() => pageOrders('purchase'), badge:() => db.purchases.filter(o => o.status === '待审核').length, perm:'purchase'},
+  {id:'purchaseRequests', label:'采购申请', icon:'cart', fn:pagePurchaseRequests, perm:['purchase','purchase.request','purchase.request.approve']},
+  {id:'inventory', label:'库存管理', icon:'warehouse', fn:pageInventory, badge:() => lowStock().length, perm:['inv.view','inv.in','inv.out','inv.check','inv.checkpost']},
+  {id:'products', label:'商品管理', icon:'box', fn:pageProducts, perm:'prod.view'},
+  {id:'shipping', label:'物流运费', icon:'truck', fn:pageShipping, badge:() => db.shipments.filter(s => s.status === '申诉中').length, perm:'ship.view'},
+  {group:'项目与合同'},
+  {id:'projects', label:'项目管理', icon:'file', fn:pageProjectManagement, perm:'project.view'},
+  {id:'contracts', label:'合同管理', icon:'file', fn:pageContracts, perm:['sales', 'purchase', 'grain.contract', 'finance']},
+  {id:'production', label:'生产订单', icon:'box', fn:pageProduction, mod:'production', perm:'production.view'},
   {id:'engjobs', label:'工程结算', icon:'dashboard', fn:pageEngJobs, mod:'engineering', perm:['sales', 'inv.out', 'finance']},
   {id:'repairs', label:'维修工单', icon:'wrench', fn:pageRepairs, mod:'repairs', badge:() => (db.repairOrders || []).filter(r => !['已交付', '已作废'].includes(r.status)).length, perm:['sales', 'inv.out', 'finance']},
-  {id:'purchaseRequests', label:'采购申请',icon:'cart',fn:pagePurchaseRequests,perm:['purchase','purchase.request','purchase.request.approve']},
-  {id:'contracts', label:'合同管理', icon:'file', fn:pageContracts, perm:['sales', 'purchase', 'grain.contract', 'finance']},
-  {id:'agri', label:'农业 / 粮食', icon:'box', fn:pageAgri, perm:['field.view','farm.view','farm.approve','grain.view','grain.approve','grain.contract']},
-  {id:'shipping', label:'物流运费', icon:'truck', fn:pageShipping, badge:() => db.shipments.filter(s => s.status === '申诉中').length, perm:'ship.view'},
+  {id:'agri', label:'农业 / 粮食', icon:'box', fn:pageAgri, mod:'agri', perm:['field.view','farm.view','farm.approve','grain.view','grain.approve','grain.contract']},
   {group:'往来单位'},
   {id:'customers', label:'客户管理', icon:'users', fn:() => pageParty('customers'), perm:'parties'},
   {id:'suppliers', label:'供应商管理', icon:'truck', fn:() => pageParty('suppliers'), perm:'parties'},
-  {group:'运营管理'},
-  {id:'accounting',label:'多分录核算',icon:'wallet',fn:pageAccounting,perm:['finance','gl.view']},
+  {group:'财务与报表'},
   {id:'finance', label:'财务管理', icon:'wallet', fn:pageFinance, perm:'finance'},
+  {id:'accounting', label:'多分录核算', icon:'wallet', fn:pageAccounting, perm:['finance','gl.view']},
   {id:'expenses', label:'报销管理', icon:'coin', fn:pageExpenses, badge:expCount, perm:['expense', 'exp.approve', 'exp.flow', 'finance']},
-  {id:'myLeaves',label:'我的请假',icon:'calendar',fn:pageMyLeaves,mod:'hr'},
-  {id:'office', label:'行政办公', icon:'file', fn:pageOffice},
-  {id:'employees', label:'人事管理', icon:'id', fn:pageEmployees, perm:'hr'},
   {id:'reports', label:'统计报表', icon:'chart', fn:pageReports, perm:'reports'},
+  {id:'myLeaves', label:'我的请假', icon:'calendar', fn:pageMyLeaves, mod:'hr'},
+  {id:'office', label:'行政办公', icon:'file', fn:pageOffice, mod:'office'},
+  {id:'employees', label:'人事管理', icon:'id', fn:pageEmployees, mod:'hr', perm:'hr'},
   {group:'系统'},
   {id:'feedback', label:'联系我们', icon:'message', fn:pageFeedback},
   {id:'settings', label:'系统设置', icon:'settings', fn:pageSettings}
@@ -19362,12 +19364,6 @@ function render() {
   });
   $('#nav').innerHTML = vis.map(n => n.group ? `<div class="nav-group">${n.group}</div>`
     : `<div class="nav-item ${n.id === p ? 'on' : ''}" data-act="go" data-id="${n.id}" title="${n.label}">${ic(n.icon)}<span class="nav-label">${n.label}</span>${n.badge && n.badge() ? `<span class="nav-badge">${n.badge()}</span>` : ''}</div>`).join('');
-  const modNavEl = document.getElementById('modNav');
-  if (modNavEl) {
-    const TOP_MODS = ['dashboard','sales','purchase','inventory','projects','finance','customers','suppliers','reports','settings'];
-    const modItems = TOP_MODS.map(id => PAGES[id]).filter(n => n && visiblePage(n));
-    modNavEl.innerHTML = modItems.map(n => `<button type="button" class="mod-pill ${n.id === p ? 'on' : ''}" data-act="go" data-id="${n.id}">${ic(n.icon)}<span>${n.label}</span>${n.badge && n.badge() ? `<span class="nav-badge">${n.badge()}</span>` : ''}</button>`).join('');
-  }
   $('#crumb').innerHTML = `${page.label}<small>${esc(db.settings.company)}</small>`;
   $('#userName').textContent = ME.name; $('#avatar').textContent = ME.name.slice(0, 1);
   $('#userRole').textContent = isAdmin() ? '系统管理员' : (ME.roleName || '操作员');
@@ -20880,13 +20876,16 @@ const A = {
   saveCompanyProfile: () => mutate('PUT', '/api/settings', {
     invoiceTitle: $('#sInvTitle')?.value.trim() || '',
     taxId: $('#sTaxId')?.value.trim() || '',
-    legalRep: $('#sLegalRep')?.value.trim() || '',
+    kraPin: $('#sTaxId')?.value.trim() || '',
+    vatNo: $('#sVatNo')?.value.trim() || '',
+    mpesaTill: $('#sMpesaTill')?.value.trim() || '',
+    mpesaPaybill: $('#sMpesaPaybill')?.value.trim() || '',
     regPhone: $('#sRegPhone')?.value.trim() || '',
     email: $('#sEmail')?.value.trim() || '',
     bankName: $('#sBankName')?.value.trim() || '',
     bankAccount: $('#sBankAccount')?.value.trim() || '',
     regAddress: $('#sRegAddr')?.value.trim() || '',
-  }, '公司签章与开户资料已保存'),
+  }, '公司与收款资料已保存'),
   saveMultiCurrency: async () => {
     const b = $('#maBase')?.value || 'KES', fxRates = {};
     if (b !== 'USD' && $('#maRateUSD')?.value) fxRates.USD = $('#maRateUSD').value;
