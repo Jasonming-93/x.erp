@@ -13597,5 +13597,6 @@
   "QQ邮箱（smtp.qq.com · 465 SSL）": "QQ Mail (smtp.qq.com · 465 SSL)",
   "Gmail 应用专用密码（App Password）": "Gmail App Password",
   "QQ 邮箱授权码": "QQ Mail Authorization Code",
-  "测试邮件已发送": "Test email sent"
+  "测试邮件已发送": "Test email sent",
+  "微信支付": "WeChat Pay"
 }
