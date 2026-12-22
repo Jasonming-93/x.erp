@@ -17337,37 +17337,51 @@ async function loadNetworkIpv6Setting() {
 function notifyCard(st) {
   const nf = st.notify || {};
   const ev = { lowStock: true, overdue: false, birthday: false, pendingApproval: false, daily: false, license: false, ...(nf.events || {}) };
-  const wh = { enabled: !!nf.url, url: nf.url || '', ...(nf.webhook || {}) };
   const ml = { enabled: false, host: '', port: 465, user: '', from: '', to: '', hasPass: false, ...(nf.mail || {}) };
+  const isQQ = /qq\.com/i.test(ml.host || '') || /@qq\.com/i.test(ml.user || ml.from || '');
+  const preset = isQQ ? 'qq' : 'gmail';
+  const P = preset === 'qq'
+    ? { host: 'smtp.qq.com', port: 465, userPh: 'you@qq.com', passLbl: 'QQ 邮箱授权码', passPh: 'QQ 邮箱授权码', hint: 'QQ 邮箱：smtp.qq.com，端口 465（SSL），密码填「授权码」；收件人多个用逗号分隔' }
+    : { host: 'smtp.gmail.com', port: 465, userPh: 'you@gmail.com', passLbl: 'Gmail 应用专用密码（App Password）', passPh: 'Gmail 应用专用密码（App Password）', hint: 'Gmail：smtp.gmail.com，端口 465（SSL），密码填 Google 账号生成的「应用专用密码（App Password）」；收件人多个用逗号分隔' };
   const LABEL = { lowStock: '库存预警', overdue: '应收逾期', birthday: '生日提醒', pendingApproval: '待审批', daily: '经营日报', license: '证照到期' };
-  return `<div class="card" style="margin-top:16px"><div class="card-head"><h3>消息通知</h3><span class="sub-t">每天定时推送到群机器人和邮箱</span></div><div class="card-body">
-    <p class="sub-t" style="margin-bottom:10px">每天早上把要处理的事推给老板、财务或仓管。群机器人支持企业微信、钉钉、飞书，也能填任意接收 JSON 的地址；邮件支持 QQ / 163 / 企业邮箱。需要服务器能连外网。</p>
+  return `<div class="card" style="margin-top:16px"><div class="card-head"><h3>邮件通知设置</h3><span class="sub-t">每天定时推送经营提醒到邮箱</span></div><div class="card-body">
+    <p class="sub-t" style="margin-bottom:10px">每天早上把需要处理的库存预警、逾期应收和经营日报发送到指定邮箱。需要服务器能连接外网。</p>
     <div class="form-grid">
       <label class="field"><span>每天推送时间</span><input type="time" id="nfTime" value="${esc(nf.time || '08:30')}"></label>
       <label class="field"><span>应收逾期天数</span><input type="number" id="nfOd" min="1" max="365" value="${esc(nf.overdueDays || 30)}"></label>
       <div class="field span2"><span>推送内容</span><div style="display:flex;gap:8px 18px;flex-wrap:wrap;padding-top:6px">
         ${Object.keys(LABEL).map(k => `<label class="chk"><input type="checkbox" id="nfEv_${k}" ${ev[k] ? 'checked' : ''}>${LABEL[k]}</label>`).join('')}
-        <div class="sub-t" style="width:100%;padding-top:4px">经营日报含：今日销售额、毛利和毛利率、热销商品前 5、今日收款、待收款、缺货商品数；证照到期会提前 60 天提醒商品注册证 / 备案号</div>
       </div></div>
     </div>
-    <div class="setting-row" style="margin-top:10px"><div class="sr-group"><b>群机器人（Webhook）</b><small>企业微信 / 钉钉 / 飞书群机器人，或任意接收 JSON 的地址</small></div><label class="chk"><input type="checkbox" id="nfWhOn" ${wh.enabled ? 'checked' : ''}>启用</label></div>
-    <input id="nfUrl" class="select" style="width:100%;height:36px" value="${esc(wh.url || '')}" placeholder="输入通用 Webhook 接收地址（https://...）">
-    <div class="setting-row" style="margin-top:14px"><div class="sr-group"><b>邮件</b><small>QQ 邮箱：smtp.qq.com，端口 465，密码填「授权码」；收件人多个用逗号分隔</small></div><label class="chk"><input type="checkbox" id="nfMailOn" ${ml.enabled ? 'checked' : ''}>启用</label></div>
+    <div class="setting-row" style="margin-top:14px"><div class="sr-group"><b>邮件发送（SMTP）</b><small id="nfMailHint">${P.hint}</small></div><label class="chk"><input type="checkbox" id="nfMailOn" ${ml.enabled ? 'checked' : ''}>启用</label></div>
     <div class="form-grid">
-      <label class="field"><span>SMTP 服务器</span><input id="nfHost" value="${esc(ml.host || '')}" placeholder="smtp.qq.com"></label>
+      <label class="field span2"><span>邮箱预设</span><select id="nfMailPreset" onchange="applyMailPreset(this.value)"><option value="gmail" ${preset==='gmail'?'selected':''}>Gmail（默认：smtp.gmail.com · 465 SSL）</option><option value="qq" ${preset==='qq'?'selected':''}>QQ邮箱（smtp.qq.com · 465 SSL）</option></select></label>
+      <label class="field"><span>SMTP 服务器</span><input id="nfHost" value="${esc(ml.host || '')}" placeholder="${P.host}"></label>
       <label class="field"><span>端口（SSL）</span><input type="number" id="nfPort" value="${esc(ml.port || 465)}"></label>
-      <label class="field"><span>邮箱账号</span><input id="nfUser" value="${esc(ml.user || '')}" placeholder="you@qq.com"></label>
-      <label class="field"><span>授权码${ml.hasPass ? '（已保存，留空不修改）' : ''}</span><input id="nfPass" type="password" autocomplete="new-password" placeholder="${ml.hasPass ? '已保存' : 'QQ 邮箱授权码'}"></label>
-      <label class="field"><span>发件邮箱</span><input id="nfFrom" value="${esc(ml.from || ml.user || '')}" placeholder="you@qq.com"></label>
+      <label class="field"><span>邮箱账号</span><input id="nfUser" value="${esc(ml.user || '')}" placeholder="${P.userPh}"></label>
+      <label class="field"><span id="nfPassLbl">${P.passLbl}${ml.hasPass ? '（已保存，留空不修改）' : ''}</span><input id="nfPass" type="password" autocomplete="new-password" placeholder="${ml.hasPass ? '已保存' : P.passPh}"></label>
+      <label class="field"><span>发件邮箱</span><input id="nfFrom" value="${esc(ml.from || ml.user || '')}" placeholder="${P.userPh}"></label>
       <label class="field"><span>收件人（逗号分隔）</span><input id="nfTo" value="${esc(ml.to || '')}" placeholder="boss@company.com"></label>
     </div>
-    <div class="tip-line" style="margin-top:10px">短信通道需要短信服务商账号（签名和模板要审核），下一步单独接入；现在先用群机器人和邮件，完全免费。</div>
     <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;align-items:center">
       <label class="chk" style="margin-right:auto"><input type="checkbox" id="nfOn" ${nf.enabled ? 'checked' : ''}>开启每日推送</label>
       <label class="chk" style="margin-right:auto"><input type="checkbox" id="nfSkip" ${nf.skipEmpty !== false ? 'checked' : ''}>没有内容时不推送</label>
       <button class="btn" data-act="notifyPreview">预览内容</button><button class="btn" data-act="notifyTest">发送测试</button><button class="btn primary" data-act="notifySave">${ic('check')}保存设置</button>
     </div>
   </div></div>`;
+}
+function applyMailPreset(preset) {
+  const cfg = preset === 'qq'
+    ? { host: 'smtp.qq.com', port: 465, userPh: 'you@qq.com', passLbl: 'QQ 邮箱授权码', passPh: 'QQ 邮箱授权码', hint: 'QQ 邮箱：smtp.qq.com，端口 465（SSL），密码填「授权码」；收件人多个用逗号分隔' }
+    : { host: 'smtp.gmail.com', port: 465, userPh: 'you@gmail.com', passLbl: 'Gmail 应用专用密码（App Password）', passPh: 'Gmail 应用专用密码（App Password）', hint: 'Gmail：smtp.gmail.com，端口 465（SSL），密码填 Google 账号生成的「应用专用密码（App Password）」；收件人多个用逗号分隔' };
+  const h = $('#nfHost'), pt = $('#nfPort'), u = $('#nfUser'), f = $('#nfFrom'), p = $('#nfPass'), pl = $('#nfPassLbl'), ht = $('#nfMailHint');
+  if (h) { h.value = cfg.host; h.placeholder = cfg.host; }
+  if (pt) pt.value = cfg.port;
+  if (u) u.placeholder = cfg.userPh;
+  if (f) f.placeholder = cfg.userPh;
+  if (p && p.placeholder !== '已保存') p.placeholder = cfg.passPh;
+  if (pl) { const saved = pl.textContent.includes('已保存') ? '（已保存，留空不修改）' : ''; pl.textContent = cfg.passLbl + saved; }
+  if (ht) ht.textContent = cfg.hint;
 }
 function parseUDI(code) {
   const s = String(code || '').replace(/[\u0000-\u001f]/g, '');
@@ -20577,7 +20591,7 @@ const A = {
       skipEmpty: $('#nfSkip').checked,
       overdueDays: +$('#nfOd').value || 30,
       events,
-      webhook: { enabled: $('#nfWhOn').checked, url: $('#nfUrl').value.trim() },
+      webhook: db.settings?.notify?.webhook || { enabled: false, url: '' },
       mail: {
         enabled: $('#nfMailOn').checked,
         host: $('#nfHost').value.trim(),
@@ -20591,21 +20605,20 @@ const A = {
     }, '通知设置已保存');
   },
   notifyTest: async () => {
-    const url = $('#nfUrl').value.trim(), mailOn = $('#nfMailOn').checked && $('#nfHost').value.trim();
-    if (!url && !mailOn) return toast('请先填写群机器人地址，或开启邮件并填好服务器', 'error');
+    const mailOn = $('#nfMailOn').checked && $('#nfHost').value.trim();
+    if (!mailOn) return toast('请先启用邮件并填写 SMTP 服务器', 'error');
     busy(true);
     try {
       const r = await api('POST', '/api/settings/notify/test', {
-        webhook: { url },
         mail: {
           enabled: $('#nfMailOn').checked, host: $('#nfHost').value.trim(), port: +$('#nfPort').value || 465, secure: true,
           user: $('#nfUser').value.trim(), pass: $('#nfPass').value, from: $('#nfFrom').value.trim(), to: $('#nfTo').value.trim(),
         },
       });
-      const okList = (r.results || []).filter(x => x.ok).map(x => x.channel === 'mail' ? '邮件' : '群机器人');
+      const okList = (r.results || []).filter(x => x.ok).map(() => '邮件');
       const bad = (r.results || []).filter(x => !x.ok);
-      if (!okList.length) toast(bad.map(x => (x.channel === 'mail' ? '邮件' : '群机器人') + '：' + x.error).join('；'), 'error');
-      else toast('测试已发送：' + okList.join('、') + (bad.length ? '（' + bad.length + ' 个通道失败）' : ''));
+      if (!okList.length) toast(bad.map(x => '邮件：' + x.error).join('；'), 'error');
+      else toast('测试邮件已发送');
     } catch (e) { toast(e.message, 'error'); } finally { busy(false); }
   },
   notifyPreview: async () => {

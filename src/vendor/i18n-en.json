@@ -13588,5 +13588,14 @@
   "扫描或输入商品条码（EAN-13 / Code 128）": "Scan or enter barcode (EAN-13 / Code 128)",
   "填入条码": "Fill Barcode",
   "请将商品条码对准取景框": "Align product barcode inside frame",
-  "全局快搜（回车）": "Quick search (Enter)"
+  "全局快搜（回车）": "Quick search (Enter)",
+  "邮件通知设置": "Email Notifications",
+  "每天定时推送经营提醒到邮箱": "Scheduled daily alerts via email",
+  "邮件发送（SMTP）": "Email Delivery (SMTP)",
+  "邮箱预设": "Email Preset",
+  "Gmail（默认：smtp.gmail.com · 465 SSL）": "Gmail (Default: smtp.gmail.com · 465 SSL)",
+  "QQ邮箱（smtp.qq.com · 465 SSL）": "QQ Mail (smtp.qq.com · 465 SSL)",
+  "Gmail 应用专用密码（App Password）": "Gmail App Password",
+  "QQ 邮箱授权码": "QQ Mail Authorization Code",
+  "测试邮件已发送": "Test email sent"
 }
