@@ -762,6 +762,9 @@ nav{padding:2px 8px}
 .nav-group{cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between}
 .nav-group .ng-arr{font-size:10px;opacity:.7;transition:transform .15s}
 .nav-group.shut .ng-arr{transform:rotate(-90deg)}
+.app.collapsed .nav-group{display:block;height:1px;padding:0;margin:7px 12px;background:rgba(148,163,184,.24);border:0;font-size:0;line-height:0;overflow:hidden;pointer-events:none}
+.app.collapsed .nav-group>span{display:none}
+[data-theme=light][data-side=light] .app.collapsed .nav-group{background:var(--border)}
 .top-center{flex:1;display:flex;justify-content:center;min-width:0;padding:0 8px}
 .top-center .gsearch{width:min(320px,100%)}
 .user-wrap{position:relative}
