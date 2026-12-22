@@ -800,7 +800,6 @@ nav{padding:2px 8px}
         <div class="gsearch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="gsearch" placeholder="搜索单号 / 商品 / 客户，回车"></div>
       </div>
       <div class="top-actions">
-        <button class="btn sm" id="portalCo" style="display:none"></button>
         <button class="icon-btn" data-act="openWorkbench" data-id="calendar" title="日历与待办清单"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></button>
         <div class="bell-wrap">
           <button class="icon-btn" data-act="toggleBell" title="消息提醒"><svg class="i" viewBox="0 0 24 24"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg><span class="dot" id="bellDot"></span></button>
@@ -19571,7 +19570,9 @@ function render() {
     const MTABS = [['dashboard','工作台','dashboard'],['sales','销售','sales'],['inventory','库存','warehouse'],['projects','项目','file'],['settings','我的','settings']];
     mtb.innerHTML = MTABS.map(([id, label, icon]) => `<button type="button" class="mtab ${p === id ? 'on' : ''}" data-act="go" data-id="${id}">${ic(icon)}<span>${label}</span></button>`).join('');
   }
-  $('#crumb').innerHTML = `${page.label}<small>${esc(db.settings.company)}</small>`;
+  $('#crumb').textContent = page.label;
+  const bn = document.querySelector('.brand-name');
+  if (bn && db.settings && db.settings.company) bn.textContent = db.settings.company;
   $('#userName').textContent = ME.name; $('#avatar').textContent = ME.name.slice(0, 1);
   $('#userRole').textContent = isAdmin() ? '系统管理员' : (ME.roleName || '操作员');
   refreshI18nBusiness();
