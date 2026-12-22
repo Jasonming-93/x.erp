@@ -13573,5 +13573,16 @@
   "例如：M-Pesa 回执号、银行回单号": "e.g. M-Pesa receipt no., bank slip no.",
   "如：Equity 银行账户、M-Pesa Till、现金": "e.g. Equity Bank, M-Pesa Till, Cash",
   "如：取现、M-Pesa 提现到银行账户": "e.g. Cash withdrawal, M-Pesa to bank transfer",
-  "先抹掉小数；没有小数就抹掉整数零头": "Round down decimals; if none, round down small remainder"
+  "先抹掉小数；没有小数就抹掉整数零头": "Round down decimals; if none, round down small remainder",
+  "新增物流公司": "Add Logistics Provider",
+  "编辑物流公司": "Edit Logistics Provider",
+  "本地配送": "Local Delivery",
+  "海运": "Sea Freight",
+  "报价方式": "Pricing Mode",
+  "首重 + 续重": "Base + Additional Weight",
+  "按单固定报价": "Flat Fee per Order",
+  "覆盖城市 / 区域（选填）": "Coverage City / Region (optional)",
+  "启用该物流公司": "Enable provider",
+  "税号 / KRA PIN：": "Tax ID / KRA PIN: ",
+  "管理海运、空运、本地配送物流公司及简单报价（首重/续重或按单固定）": "Manage sea freight, air freight, and local delivery providers with simple rates"
 }

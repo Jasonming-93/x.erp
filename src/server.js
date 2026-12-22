@@ -741,15 +741,10 @@ function seed() {
   const zone = (name, provinces, extra) => ({ name, provinces, first: 1, firstFee: 0, addStep: 1, addFee: 0, bands: [], extra: 0, min: 0, ...extra });
   const bands = (...f) => [0.5, 1, 2, 3].map((upTo, i) => ({ upTo, fee: f[i] }));
   const carriers = [
-    { id: 'k1', name: '中通快递', code: 'ZTO', enabled: true, step: 0.1, volDiv: 8000, pack: 0.1, insureRate: 0, insureMin: 0, tol: 0.5, remark: '演示报价，请按合同改成自己的价格', createdAt: dayAgo(200), zones: [
-      zone('江浙沪', ['上海', '江苏', '浙江'], { bands: bands(2.8, 3.2, 4, 5), addFee: 1 }),
-      zone('一区', ['安徽', '福建', '江西', '山东', '河南', '湖北', '湖南', '广东', '北京', '天津', '河北'], { bands: bands(3.2, 3.8, 5.5, 7.5), addFee: 2 }),
-      zone('二区（其余省份）', [], { bands: bands(4, 5, 7.5, 10), addFee: 3 }),
-      zone('偏远', ['新疆', '西藏'], { firstFee: 15, addFee: 12 })] },
-    { id: 'k2', name: '顺丰速运', code: 'SF', enabled: true, step: 0.1, volDiv: 6000, pack: 0.1, insureRate: 0.5, insureMin: 1, tol: 0.5, remark: '演示报价', createdAt: dayAgo(200), zones: [
-      zone('江浙沪', ['上海', '江苏', '浙江'], { firstFee: 13, addFee: 2 }),
-      zone('其余省份', [], { firstFee: 18, addFee: 6 }),
-      zone('偏远', ['新疆', '西藏'], { firstFee: 23, addFee: 15 })] }
+    { id: 'k1', name: 'Wells Fargo Courier', type: '本地配送', contact: '', phone: '', region: 'Nairobi / Mombasa', pricingMode: 'weight', flatFee: 0, firstKg: 1, firstFee: 350, addStep: 1, addFee: 100, code: '', enabled: true, step: 0.1, volDiv: 0, pack: 0, insureRate: 0, insureMin: 0, tol: 0.5, remark: 'Demo local courier rate', createdAt: dayAgo(200), zones: [
+      zone('Nairobi / Mombasa', [], { first: 1, firstFee: 350, addStep: 1, addFee: 100 })] },
+    { id: 'k2', name: 'G4S Courier', type: '本地配送', contact: '', phone: '', region: 'Countrywide', pricingMode: 'flat', flatFee: 500, firstKg: 1, firstFee: 500, addStep: 1, addFee: 0, code: '', enabled: true, step: 0.1, volDiv: 0, pack: 0, insureRate: 0, insureMin: 0, tol: 0.5, remark: 'Demo flat-rate courier', createdAt: dayAgo(200), zones: [
+      zone('Countrywide', [], { first: 1, firstFee: 500, addStep: 1, addFee: 0 })] }
   ];
   return { products, customers, suppliers, employees, sales, purchases, stockLogs, finance, carriers };
 }
@@ -4321,10 +4316,18 @@ function saveCarrier(ctx, id) {
   return tx(() => {
     if (list('carriers').some(c => c.name === name && c.id !== id)) fail('快递公司名称已存在');
     const old = id ? get('carriers', id) || fail('快递公司不存在', 404) : null;
-    const c = { ...(old || { id: uid(), createdAt: today() }), name, code: str(b.code, 20), enabled: b.enabled !== false, remark: str(b.remark, 200),
+    const type = ['海运', '空运', '本地配送'].includes(b.type) ? b.type : (old?.type || '本地配送');
+    const contact = str(b.contact, 60), phone = str(b.phone, 40), region = str(b.region, 80);
+    const pricingMode = b.pricingMode === 'flat' ? 'flat' : 'weight';
+    const flatFee = nn(b.flatFee, '按单报价', 0, 1e8), firstKg = nn(b.firstKg, '首重', 1, 10000) || 1;
+    const firstFee = nn(b.firstFee, '首重价', 0, 1e8), addStep = nn(b.addStep, '续重步长', 1, 10000) || 1, addFee = nn(b.addFee, '续重价', 0, 1e8);
+    const rawZones = Array.isArray(b.zones) && b.zones.length ? b.zones : [{ name: region || '默认区域', provinces: [], first: firstKg, firstFee: pricingMode === 'flat' ? flatFee : firstFee, addStep, addFee: pricingMode === 'flat' ? 0 : addFee, bands: [], extra: 0, min: pricingMode === 'flat' ? flatFee : 0 }];
+    const c = { ...(old || { id: uid(), createdAt: today() }), name, type, contact, phone, region, pricingMode, flatFee, firstKg, firstFee, addStep, addFee,
+      code: b.code != null ? str(b.code, 20) : (old?.code || ''), enabled: b.enabled !== false, remark: str(b.remark, 200),
       step: nn(b.step, '计费重量进位', 0.1, 10), volDiv: nn(b.volDiv, '抛比', 0, 100000), pack: nn(b.pack, '包材重量', 0, 100),
-      insureRate: nn(b.insureRate, '保价费率', 0, 100), insureMin: nn(b.insureMin, '最低保价费', 0, 10000), tol: nn(b.tol, '对账容差', 0.5, 1000), zones: cleanZones(b.zones), eo: cleanEo(b.eo, old && old.eo) };
-    put('carriers', c); audit(ctx, (old ? '修改' : '新增') + '快递公司', `${name}（${c.zones.length} 个分区）`);
+      insureRate: nn(b.insureRate, '保价费率', 0, 100), insureMin: nn(b.insureMin, '最低保价费', 0, 10000), tol: nn(b.tol, '对账容差', 0.5, 1000),
+      zones: cleanZones(rawZones), eo: b.eo ? cleanEo(b.eo, old && old.eo) : (old?.eo || {}) };
+    put('carriers', c); audit(ctx, (old ? '修改' : '新增') + '物流公司', `${name}（${type}）`);
     return maskCarrier(c);
   });
 }
