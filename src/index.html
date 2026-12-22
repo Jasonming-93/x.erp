@@ -727,14 +727,35 @@ nav{padding:2px 8px}
   .mtab svg.i{width:20px;height:20px}
   .mtab.on{color:var(--primary);font-weight:600;background:var(--primary-soft)}
 }
-/* === 补充批：设置页左菜单+右内容 / 侧栏分组折叠 / 顶栏头像下拉 === */
-.set-shell{display:grid;grid-template-columns:188px 1fr;gap:14px;align-items:start}
-.set-nav{background:var(--panel);border:1px solid var(--border);border-radius:11px;padding:6px;display:flex;flex-direction:column;gap:2px;position:sticky;top:60px}
-.set-nav-item{display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:8px;font-size:13px;color:var(--muted);text-align:left;transition:.15s;white-space:nowrap}
-.set-nav-item svg.i{width:15px;height:15px;flex-shrink:0}
+/* === 补充批：设置页左菜单+右内容 / 侧栏分组折叠 / 顶栏头像下拉（紧凑高密度） === */
+.set-shell{display:grid;grid-template-columns:164px 1fr;gap:10px;align-items:start}
+.set-nav{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:4px;display:flex;flex-direction:column;gap:1px;position:sticky;top:56px}
+.set-nav-item{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:7px;font-size:12.5px;color:var(--muted);text-align:left;transition:.15s;white-space:nowrap}
+.set-nav-item svg.i{width:14px;height:14px;flex-shrink:0}
 .set-nav-item:hover{background:var(--panel2);color:var(--text)}
 .set-nav-item.on{background:var(--primary-soft);color:var(--primary);font-weight:600}
-.set-pane{min-width:0;display:flex;flex-direction:column;gap:12px}
+.set-pane{min-width:0;display:flex;flex-direction:column;gap:8px}
+.set-pane .card{border-radius:10px}
+.set-pane .card-head{padding:8px 12px 0;min-height:0}
+.set-pane .card-head h3{font-size:13px}
+.set-pane .card-body{padding:8px 12px 10px}
+.set-pane .setting-row{padding:6px 0;gap:10px;min-height:0;border-bottom:1px solid var(--border)}
+.set-pane .setting-row:last-child{border-bottom:0;padding-bottom:0}
+.set-pane .sr-group b{font-size:12.5px}
+.set-pane .sr-group small{font-size:11.5px;line-height:1.25;margin-top:1px}
+.set-pane .form-grid{gap:6px 10px}
+.set-pane .field{gap:2px}
+.set-pane .field>span{font-size:11.5px;line-height:1.2}
+.set-pane .field small{font-size:11px;line-height:1.2}
+.set-pane .field input,.set-pane .field select,.set-pane .field textarea{height:30px;min-height:30px;font-size:12.5px;padding:0 8px}
+.set-pane .field textarea{min-height:48px;padding:5px 8px}
+.set-acct-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.set-acct-bar .set-acct-meta{flex:1;min-width:140px;line-height:1.3}
+.set-acct-bar .set-acct-acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.set-pane .btn{height:29px;padding:0 10px;font-size:12px}
+.set-pane .form-grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 10px}
+@media (max-width:1024px){.set-pane .form-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.set-pane .form-grid-4{grid-template-columns:1fr}}
 .nav-group{cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between}
 .nav-group .ng-arr{font-size:10px;opacity:.7;transition:transform .15s}
 .nav-group.shut .ng-arr{transform:rotate(-90deg)}
@@ -17622,37 +17643,35 @@ function pageSettings() {
   $('#setNav').onclick = e => { const b = e.target.closest('[data-set-cat]'); if (!b) return; ui.setTab = b.dataset.setCat; render(); };
   const body = $('#setBody');
   if (cat === 'account') {
-    body.innerHTML = `<div class="card"><div class="card-head"><h3>我的账户</h3></div><div class="card-body">
-      <div style="display:flex;gap:14px;align-items:center;margin-bottom:6px"><div class="avatar" style="width:46px;height:46px;font-size:18px">${esc(ME.name.slice(0, 1))}</div>
-        <div><b style="font-size:15px">${esc(ME.name)}</b><div class="sub-t">账号：${esc(ME.username)} · ${isAdmin() ? '系统管理员' : esc(ME.roleName || '操作员')}</div></div></div>
-      <div class="setting-row"><div class="sr-group"><b>登录密码</b><small>定期修改密码可提升账户安全</small></div><button class="btn" data-act="changePwd">修改密码</button></div>
-      <div class="setting-row"><div class="sr-group"><b>退出登录</b><small>${CLIENT_MODE ? '退出后可切换账号或服务器地址' : '退出当前账号'}</small></div><button class="btn" data-act="logout">退出登录</button></div>
-      <div class="setting-row"><div class="sr-group"><b>服务器</b><small>${esc(SERVER_ADDR)}</small></div><span style="display:flex;gap:8px;align-items:center"><span class="badge green">服务端 v${esc(st.version || '-')}</span>${NATIVE ? `<button class="btn sm" data-act="nativeServer">切换服务器</button>` : ''}</span></div>
+    body.innerHTML = `<div class="card"><div class="card-body">
+      <div class="set-acct-bar">
+        <div class="avatar" style="width:36px;height:36px;font-size:15px;flex-shrink:0">${esc(ME.name.slice(0, 1))}</div>
+        <div class="set-acct-meta"><b style="font-size:13.5px">${esc(ME.name)}</b> <span class="badge green plain" style="margin-left:4px">v${esc(st.version || '-')}</span><div class="sub-t">${esc(ME.username)} · ${isAdmin() ? '系统管理员' : esc(ME.roleName || '操作员')} · ${esc(SERVER_ADDR)}</div></div>
+        <div class="set-acct-acts">${NATIVE ? `<button class="btn" data-act="nativeServer">切换服务器</button>` : ''}<button class="btn" data-act="changePwd">修改密码</button><button class="btn" data-act="logout">退出登录</button></div>
+      </div>
     </div></div>
-    <div class="card"><div class="card-head"><h3>界面偏好（仅本机）</h3></div><div class="card-body">
-      <div class="form-grid">
-        <label class="field"><span>界面语言 / Language</span><select id="sLanguage">${Object.entries(globalThis.XerpI18n?.languages?.()||{'zh-CN':{label:'简体中文'},'en':{label:'English'},'sw':{label:'Kiswahili'}}).map(([code,cfg])=>`<option value="${code}" translate="no" ${(prefs.language||'zh-CN')===code?'selected':''}>${esc(cfg.label||code)}</option>`).join('')}</select><small>默认简体中文；保存后立即生效，仅保存本机偏好。</small></label>
+    <div class="card"><div class="card-head"><h3>界面偏好（仅本机）</h3><button class="btn primary" data-act="savePrefs">${ic('check')}保存偏好</button></div><div class="card-body">
+      <div class="form-grid-4">
+        <label class="field"><span>界面语言 / Language</span><select id="sLanguage">${Object.entries(globalThis.XerpI18n?.languages?.()||{'zh-CN':{label:'简体中文'},'en':{label:'English'},'sw':{label:'Kiswahili'}}).map(([code,cfg])=>`<option value="${code}" translate="no" ${(prefs.language||'zh-CN')===code?'selected':''}>${esc(cfg.label||code)}</option>`).join('')}</select></label>
         <label class="field"><span>界面主题</span><select id="sTheme"><option value="light" ${st.theme === 'light' ? 'selected' : ''}>浅色</option><option value="dark" ${st.theme === 'dark' ? 'selected' : ''}>深色</option><option value="auto" ${st.theme === 'auto' ? 'selected' : ''}>跟随系统</option></select></label>
-        <label class="field"><span>左侧菜单颜色</span><select id="sSide"><option value="dark" ${prefs.side !== 'light' ? 'selected' : ''}>深色</option><option value="light" ${prefs.side === 'light' ? 'selected' : ''}>浅色（深色主题下仍为深色）</option></select></label>
+        <label class="field"><span>左侧菜单颜色</span><select id="sSide"><option value="dark" ${prefs.side !== 'light' ? 'selected' : ''}>深色</option><option value="light" ${prefs.side === 'light' ? 'selected' : ''}>浅色</option></select></label>
         <label class="field"><span>每页显示条数</span><select id="sPs">${[10, 15, 20, 50].map(n => `<option ${+st.pageSize === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       </div>
-      <div style="margin-top:12px;text-align:right"><button class="btn" data-act="savePrefs">${ic('check')}保存偏好</button></div>
     </div></div>
-    ${isAdmin() ? `<div class="card"><div class="card-head"><h3>公司税号与收款资料（Kenya）</h3></div><div class="card-body">
-      <div style="display:flex;gap:8px;margin-bottom:10px"><input class="select" style="flex:1" id="sCompany" value="${esc(st.company)}" placeholder="公司名称"><button class="btn primary" data-act="saveCompany">保存名称</button></div>
-      <div class="form-grid">
-        <label class="field"><span>开票抬头</span><input id="sInvTitle" value="${esc(st.invoiceTitle || '')}" placeholder="留空默认公司名称"></label>
-        <label class="field"><span>KRA PIN</span><input id="sTaxId" value="${esc(st.kraPin || st.taxId || '')}" placeholder="例如 P051234567A"></label>
-        <label class="field"><span>VAT 税号</span><input id="sVatNo" value="${esc(st.vatNo || '')}" placeholder="VAT Registration No."></label>
-        <label class="field"><span>M-Pesa Till</span><input id="sMpesaTill" value="${esc(st.mpesaTill || '')}" placeholder="Buy Goods Till Number"></label>
-        <label class="field"><span>M-Pesa Paybill</span><input id="sMpesaPaybill" value="${esc(st.mpesaPaybill || '')}" placeholder="Paybill Number"></label>
+    ${isAdmin() ? `<div class="card"><div class="card-head"><h3>公司税号与收款资料（Kenya）</h3><button class="btn primary" data-act="saveCompanyProfile">保存资料</button></div><div class="card-body">
+      <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center"><input class="select" style="flex:1;height:30px;font-size:12.5px" id="sCompany" value="${esc(st.company)}" placeholder="公司名称"><button class="btn" data-act="saveCompany">保存名称</button></div>
+      <div class="form-grid-4">
+        <label class="field"><span>开票抬头</span><input id="sInvTitle" value="${esc(st.invoiceTitle || '')}" placeholder="默认公司名"></label>
+        <label class="field"><span>KRA PIN</span><input id="sTaxId" value="${esc(st.kraPin || st.taxId || '')}" placeholder="P051234567A"></label>
+        <label class="field"><span>VAT 税号</span><input id="sVatNo" value="${esc(st.vatNo || '')}" placeholder="VAT No."></label>
+        <label class="field"><span>M-Pesa Till</span><input id="sMpesaTill" value="${esc(st.mpesaTill || '')}" placeholder="Till No."></label>
+        <label class="field"><span>M-Pesa Paybill</span><input id="sMpesaPaybill" value="${esc(st.mpesaPaybill || '')}" placeholder="Paybill No."></label>
         <label class="field"><span>联系电话</span><input id="sRegPhone" value="${esc(st.regPhone || '')}"></label>
         <label class="field"><span>电子邮箱</span><input id="sEmail" value="${esc(st.email || '')}"></label>
         <label class="field"><span>开户银行</span><input id="sBankName" value="${esc(st.bankName || '')}"></label>
         <label class="field"><span>银行账号</span><input id="sBankAccount" value="${esc(st.bankAccount || '')}"></label>
-        <label class="field"><span>注册 / 办公地址</span><input id="sRegAddr" value="${esc(st.regAddress || '')}"></label>
+        <label class="field" style="grid-column:1/-1"><span>注册 / 办公地址</span><input id="sRegAddr" value="${esc(st.regAddress || '')}"></label>
       </div>
-      <div style="margin-top:10px;text-align:right"><button class="btn primary" data-act="saveCompanyProfile">保存公司与收款资料</button></div>
     </div></div>` : ''}`;
   } else if (cat === 'currency') {
     body.innerHTML = `<div class="card"><div class="card-head"><h3>账套本位币与多币种汇率（默认 KES / KSh）</h3></div><div class="card-body">
