@@ -618,8 +618,9 @@ nav{padding:2px 8px}
 .side-foot{padding:10px 14px;font-size:11px}
 
 .topbar{min-height:48px;padding:6px 14px;gap:8px;flex-wrap:wrap}
-.crumb{font-size:14.5px}
-.crumb small{font-size:12px;margin-left:6px}
+.crumb{font-weight:600;font-size:14.5px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.crumb .co-name{color:var(--text);font-weight:700}
+.crumb .crumb-sep{color:var(--muted);font-weight:400}
 .gsearch{height:32px;width:clamp(140px,18vw,220px);padding:0 8px}
 .icon-btn{width:32px;height:32px;border-radius:8px}
 .user{gap:8px;padding-left:8px}
@@ -19570,9 +19571,7 @@ function render() {
     const MTABS = [['dashboard','工作台','dashboard'],['sales','销售','sales'],['inventory','库存','warehouse'],['projects','项目','file'],['settings','我的','settings']];
     mtb.innerHTML = MTABS.map(([id, label, icon]) => `<button type="button" class="mtab ${p === id ? 'on' : ''}" data-act="go" data-id="${id}">${ic(icon)}<span>${label}</span></button>`).join('');
   }
-  $('#crumb').textContent = page.label;
-  const bn = document.querySelector('.brand-name');
-  if (bn && db.settings && db.settings.company) bn.textContent = db.settings.company;
+  $('#crumb').innerHTML = `${db.settings?.company ? `<span class="co-name">${esc(db.settings.company)}</span><span class="crumb-sep">/</span>` : ''}<span>${esc(page.label)}</span>`;
   $('#userName').textContent = ME.name; $('#avatar').textContent = ME.name.slice(0, 1);
   $('#userRole').textContent = isAdmin() ? '系统管理员' : (ME.roleName || '操作员');
   refreshI18nBusiness();
