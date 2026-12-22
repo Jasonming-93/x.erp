@@ -753,9 +753,12 @@ nav{padding:2px 8px}
 .set-acct-bar .set-acct-meta{flex:1;min-width:140px;line-height:1.3}
 .set-acct-bar .set-acct-acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .set-pane .btn{height:29px;padding:0 10px;font-size:12px}
+.set-pane .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
 .set-pane .form-grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 10px}
-@media (max-width:1024px){.set-pane .form-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:480px){.set-pane .form-grid-4{grid-template-columns:1fr}}
+.set-top-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.35fr);gap:10px;align-items:stretch}
+.set-cards-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+@media (max-width:1100px){.set-top-grid,.set-cards-2{grid-template-columns:1fr}.set-pane .form-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.set-pane .form-grid,.set-pane .form-grid-4,.set-top-grid,.set-cards-2{grid-template-columns:1fr}}
 .nav-group{cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between}
 .nav-group .ng-arr{font-size:10px;opacity:.7;transition:transform .15s}
 .nav-group.shut .ng-arr{transform:rotate(-90deg)}
@@ -17643,25 +17646,27 @@ function pageSettings() {
   $('#setNav').onclick = e => { const b = e.target.closest('[data-set-cat]'); if (!b) return; ui.setTab = b.dataset.setCat; render(); };
   const body = $('#setBody');
   if (cat === 'account') {
-    body.innerHTML = `<div class="card"><div class="card-body">
-      <div class="set-acct-bar">
-        <div class="avatar" style="width:36px;height:36px;font-size:15px;flex-shrink:0">${esc(ME.name.slice(0, 1))}</div>
-        <div class="set-acct-meta"><b style="font-size:13.5px">${esc(ME.name)}</b> <span class="badge green plain" style="margin-left:4px">v${esc(st.version || '-')}</span><div class="sub-t">${esc(ME.username)} · ${isAdmin() ? '系统管理员' : esc(ME.roleName || '操作员')} · ${esc(SERVER_ADDR)}</div></div>
-        <div class="set-acct-acts">${NATIVE ? `<button class="btn" data-act="nativeServer">切换服务器</button>` : ''}<button class="btn" data-act="changePwd">修改密码</button><button class="btn" data-act="logout">退出登录</button></div>
-      </div>
-    </div></div>
-    <div class="card"><div class="card-head"><h3>界面偏好（仅本机）</h3><button class="btn primary" data-act="savePrefs">${ic('check')}保存偏好</button></div><div class="card-body">
-      <div class="form-grid-4">
-        <label class="field"><span>界面语言 / Language</span><select id="sLanguage">${Object.entries(globalThis.XerpI18n?.languages?.()||{'zh-CN':{label:'简体中文'},'en':{label:'English'},'sw':{label:'Kiswahili'}}).map(([code,cfg])=>`<option value="${code}" translate="no" ${(prefs.language||'zh-CN')===code?'selected':''}>${esc(cfg.label||code)}</option>`).join('')}</select></label>
-        <label class="field"><span>界面主题</span><select id="sTheme"><option value="light" ${st.theme === 'light' ? 'selected' : ''}>浅色</option><option value="dark" ${st.theme === 'dark' ? 'selected' : ''}>深色</option><option value="auto" ${st.theme === 'auto' ? 'selected' : ''}>跟随系统</option></select></label>
-        <label class="field"><span>左侧菜单颜色</span><select id="sSide"><option value="dark" ${prefs.side !== 'light' ? 'selected' : ''}>深色</option><option value="light" ${prefs.side === 'light' ? 'selected' : ''}>浅色</option></select></label>
-        <label class="field"><span>每页显示条数</span><select id="sPs">${[10, 15, 20, 50].map(n => `<option ${+st.pageSize === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-      </div>
-    </div></div>
+    body.innerHTML = `<div class="set-top-grid">
+      <div class="card"><div class="card-body" style="display:flex;align-items:center;height:100%">
+        <div class="set-acct-bar" style="width:100%">
+          <div class="avatar" style="width:36px;height:36px;font-size:15px;flex-shrink:0">${esc(ME.name.slice(0, 1))}</div>
+          <div class="set-acct-meta"><b style="font-size:13.5px">${esc(ME.name)}</b> <span class="badge green plain" style="margin-left:4px">v${esc(st.version || '-')}</span><div class="sub-t">${esc(ME.username)} · ${isAdmin() ? '系统管理员' : esc(ME.roleName || '操作员')} · ${esc(SERVER_ADDR)}</div></div>
+          <div class="set-acct-acts">${NATIVE ? `<button class="btn" data-act="nativeServer">切换服务器</button>` : ''}<button class="btn" data-act="changePwd">修改密码</button><button class="btn" data-act="logout">退出登录</button></div>
+        </div>
+      </div></div>
+      <div class="card"><div class="card-head"><h3>界面偏好（仅本机）</h3><button class="btn primary" data-act="savePrefs">${ic('check')}保存偏好</button></div><div class="card-body">
+        <div class="form-grid-4">
+          <label class="field"><span>界面语言 / Language</span><select id="sLanguage">${Object.entries(globalThis.XerpI18n?.languages?.()||{'zh-CN':{label:'简体中文'},'en':{label:'English'},'sw':{label:'Kiswahili'}}).map(([code,cfg])=>`<option value="${code}" translate="no" ${(prefs.language||'zh-CN')===code?'selected':''}>${esc(cfg.label||code)}</option>`).join('')}</select></label>
+          <label class="field"><span>界面主题</span><select id="sTheme"><option value="light" ${st.theme === 'light' ? 'selected' : ''}>浅色</option><option value="dark" ${st.theme === 'dark' ? 'selected' : ''}>深色</option><option value="auto" ${st.theme === 'auto' ? 'selected' : ''}>跟随系统</option></select></label>
+          <label class="field"><span>左侧菜单颜色</span><select id="sSide"><option value="dark" ${prefs.side !== 'light' ? 'selected' : ''}>深色</option><option value="light" ${prefs.side === 'light' ? 'selected' : ''}>浅色</option></select></label>
+          <label class="field"><span>每页显示条数</span><select id="sPs">${[10, 15, 20, 50].map(n => `<option ${+st.pageSize === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        </div>
+      </div></div>
+    </div>
     ${isAdmin() ? `<div class="card"><div class="card-head"><h3>公司税号与收款资料（Kenya）</h3><button class="btn primary" data-act="saveCompanyProfile">保存资料</button></div><div class="card-body">
       <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center"><input class="select" style="flex:1;height:30px;font-size:12.5px" id="sCompany" value="${esc(st.company)}" placeholder="公司名称"><button class="btn" data-act="saveCompany">保存名称</button></div>
-      <div class="form-grid-4">
-        <label class="field"><span>开票抬头</span><input id="sInvTitle" value="${esc(st.invoiceTitle || '')}" placeholder="默认公司名"></label>
+      <div class="form-grid">
+        <label class="field" style="grid-column:1/-1"><span>开票抬头</span><input id="sInvTitle" value="${esc(st.invoiceTitle || '')}" placeholder="默认公司名"></label>
         <label class="field"><span>KRA PIN</span><input id="sTaxId" value="${esc(st.kraPin || st.taxId || '')}" placeholder="P051234567A"></label>
         <label class="field"><span>VAT 税号</span><input id="sVatNo" value="${esc(st.vatNo || '')}" placeholder="VAT No."></label>
         <label class="field"><span>M-Pesa Till</span><input id="sMpesaTill" value="${esc(st.mpesaTill || '')}" placeholder="Till No."></label>
@@ -17674,17 +17679,14 @@ function pageSettings() {
       </div>
     </div></div>` : ''}`;
   } else if (cat === 'currency') {
-    body.innerHTML = `<div class="card"><div class="card-head"><h3>账套本位币与多币种汇率（默认 KES / KSh）</h3></div><div class="card-body">
-      <p>默认本位币为<b>肯尼亚先令 KES（KSh）</b>。库存成本、成本层、毛利与财务汇总统一折算为本位币；采购单、销售单和收付款均可逐单选择 KES / USD / CNY 等币种并自动带出下方最新汇率（开单可修改）。</p>
-      <div class="form-grid" style="margin-top:10px">
+    body.innerHTML = `<div class="card"><div class="card-head"><h3>账套本位币与多币种汇率（默认 KES / KSh）</h3><button class="btn primary" data-act="saveMultiCurrency" id="maSave">保存本位币与汇率</button></div><div class="card-body">
+      <p class="sub-t" style="margin-bottom:8px">默认本位币为<b>肯尼亚先令 KES（KSh）</b>。库存成本、毛利与财务汇总统一折算为本位币；开单逐单选币种并带出下方汇率（可改）。</p>
+      <div class="form-grid-4" style="grid-template-columns:repeat(3,minmax(0,1fr))">
         <label class="field"><span>账套本位币</span><select id="maBase">${Object.entries(CURRENCIES).map(([c,v])=>`<option value="${c}" ${c===(st.baseCurrency||'KES')?'selected':''}>${c} · ${v[0]} (${v[1]})</option>`).join('')}</select></label>
         <label class="field"><span>USD 最新汇率（1 USD = ? ${esc(st.baseCurrency||'KES')}）</span><input id="maRateUSD" type="number" min="0.000001" max="1000000" step="0.000001" value="${st.fxRates?.USD?.rate ?? ((st.baseCurrency||'KES')==='KES'?129:'')}" placeholder="如 129"><small class="sub-t">${st.fxRates?.USD?.updatedAt ? '更新于 ' + esc(String(st.fxRates.USD.updatedAt).slice(0,19).replace('T',' ')) : '参考默认值 129'}</small></label>
         <label class="field"><span>CNY 最新汇率（1 CNY = ? ${esc(st.baseCurrency||'KES')}）</span><input id="maRateCNY" type="number" min="0.000001" max="1000000" step="0.000001" value="${st.fxRates?.CNY?.rate ?? ((st.baseCurrency||'KES')==='KES'?18:'')}" placeholder="如 18"><small class="sub-t">${st.fxRates?.CNY?.updatedAt ? '更新于 ' + esc(String(st.fxRates.CNY.updatedAt).slice(0,19).replace('T',' ')) : '参考默认值 18'}</small></label>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">
-        <button class="btn primary" data-act="saveMultiCurrency" id="maSave">保存本位币与汇率</button>
-        ${st.baseCurrency ? '<button class="btn danger-text" data-act="resetMultiCurrency" id="maReset">切换回旧 CNY 模式</button>' : ''}
-      </div>
+      ${st.baseCurrency ? '<div style="margin-top:8px"><button class="btn danger-text" data-act="resetMultiCurrency" id="maReset">切换回旧 CNY 模式</button></div>' : ''}
     </div></div>`;
   } else if (cat === 'modules') {
     body.innerHTML = `<div class="card"><div class="card-head"><h3>启用的功能模块</h3></div><div class="card-body">
@@ -17719,15 +17721,13 @@ function pageSettings() {
         <div class="setting-row"><div class="sr-group"><b>常用信息字典</b><small>维护类型、单位、保修期、文档分类、品牌、物流等</small></div><button class="btn" data-act="basicDictManage">${ic('settings')}管理常用信息</button></div>
       </div></div>`;
     } else {
-      rb.innerHTML = `<div class="card"><div class="card-head"><h3>出入库审核与订单容差</h3></div><div class="card-body">
-        <div style="display:flex;flex-wrap:wrap;gap:6px 22px"><label class="chk"><input type="checkbox" id="apIn" ${(st.docApprove || {}).in ? 'checked' : ''}>入库单需要审核</label><label class="chk"><input type="checkbox" id="apOut" ${(st.docApprove || {}).out ? 'checked' : ''}>出库单需要审核</label><label class="chk"><input type="checkbox" id="apPurchase" ${(st.orderApprove && typeof st.orderApprove.purchase === 'boolean' ? st.orderApprove.purchase : true) ? 'checked' : ''}>采购单需要审核</label><label class="chk"><input type="checkbox" id="apSales" ${(st.orderApprove && typeof st.orderApprove.sales === 'boolean' ? st.orderApprove.sales : !!st.salesApproval) ? 'checked' : ''}>销售订单需要审核</label></div>
-        <div style="margin-top:12px;text-align:right"><button class="btn primary" data-act="saveApprove">${ic('check')}保存审核设置</button></div>
-        <div class="setting-row" style="margin-top:12px;border-top:1px solid var(--border)"><div class="sr-group" style="flex:1"><b>超量容差（%）、负库存与价格脱敏</b><div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><input class="select" type="number" min="0" max="100" step="0.5" id="sOverTol" style="width:100px" value="${st.overTolerancePct ?? 0}"><span class="sub-t">%</span><label class="chk"><input type="checkbox" id="sAllowNeg" ${st.allowNegativeStock ? 'checked' : ''}>允许负库存出库</label><label class="chk"><input type="checkbox" id="sHideDocPrice" ${st.hideStockDocPrice ? 'checked' : ''}>出入库单隐藏价格</label><label class="chk"><input type="checkbox" id="sAllowExpiredSale" ${st.allowExpiredBatchSale ? 'checked' : ''}>允许销售过期批次</label><button class="btn primary" data-act="saveOverTol">保存</button></div></div></div>
+      rb.innerHTML = `<div class="set-cards-2"><div class="card"><div class="card-head"><h3>出入库审核与订单容差</h3><button class="btn primary" data-act="saveApprove">${ic('check')}保存审核设置</button></div><div class="card-body">
+        <div style="display:flex;flex-wrap:wrap;gap:6px 18px"><label class="chk"><input type="checkbox" id="apIn" ${(st.docApprove || {}).in ? 'checked' : ''}>入库单需要审核</label><label class="chk"><input type="checkbox" id="apOut" ${(st.docApprove || {}).out ? 'checked' : ''}>出库单需要审核</label><label class="chk"><input type="checkbox" id="apPurchase" ${(st.orderApprove && typeof st.orderApprove.purchase === 'boolean' ? st.orderApprove.purchase : true) ? 'checked' : ''}>采购单需要审核</label><label class="chk"><input type="checkbox" id="apSales" ${(st.orderApprove && typeof st.orderApprove.sales === 'boolean' ? st.orderApprove.sales : !!st.salesApproval) ? 'checked' : ''}>销售订单需要审核</label></div>
+        <div class="setting-row" style="margin-top:10px;border-top:1px solid var(--border)"><div class="sr-group" style="flex:1"><b>超量容差（%）、负库存与价格脱敏</b><div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><input class="select" type="number" min="0" max="100" step="0.5" id="sOverTol" style="width:90px" value="${st.overTolerancePct ?? 0}"><span class="sub-t">%</span><label class="chk"><input type="checkbox" id="sAllowNeg" ${st.allowNegativeStock ? 'checked' : ''}>允许负库存出库</label><label class="chk"><input type="checkbox" id="sHideDocPrice" ${st.hideStockDocPrice ? 'checked' : ''}>出入库单隐藏价格</label><label class="chk"><input type="checkbox" id="sAllowExpiredSale" ${st.allowExpiredBatchSale ? 'checked' : ''}>允许销售过期批次</label><button class="btn primary" data-act="saveOverTol">保存</button></div></div></div>
       </div></div>
-      <div class="card" style="margin-top:12px"><div class="card-head"><h3>成本核算</h3></div><div class="card-body">
-        <label class="field" style="max-width:420px"><span>成本口径</span><select id="costMethod"><option value="avg" ${(st.costMethod || 'avg') !== 'fifo' ? 'selected' : ''}>移动加权平均（默认）</option><option value="fifo" ${st.costMethod === 'fifo' ? 'selected' : ''}>先进先出 FIFO</option></select></label>
-        <div style="margin-top:12px;text-align:right"><button class="btn primary" data-act="saveCostMethod">${ic('check')}保存成本设置</button></div>
-      </div></div>`;
+      <div class="card"><div class="card-head"><h3>成本核算</h3><button class="btn primary" data-act="saveCostMethod">${ic('check')}保存成本设置</button></div><div class="card-body">
+        <label class="field"><span>成本口径</span><select id="costMethod"><option value="avg" ${(st.costMethod || 'avg') !== 'fifo' ? 'selected' : ''}>移动加权平均（默认）</option><option value="fifo" ${st.costMethod === 'fifo' ? 'selected' : ''}>先进先出 FIFO</option></select></label>
+      </div></div></div>`;
     }
   } else if (cat === 'data') {
     const sub = ui.setDataSub || 'backup';
