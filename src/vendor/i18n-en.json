@@ -13584,5 +13584,9 @@
   "覆盖城市 / 区域（选填）": "Coverage City / Region (optional)",
   "启用该物流公司": "Enable provider",
   "税号 / KRA PIN：": "Tax ID / KRA PIN: ",
-  "管理海运、空运、本地配送物流公司及简单报价（首重/续重或按单固定）": "Manage sea freight, air freight, and local delivery providers with simple rates"
+  "管理海运、空运、本地配送物流公司及简单报价（首重/续重或按单固定）": "Manage sea freight, air freight, and local delivery providers with simple rates",
+  "扫描或输入商品条码（EAN-13 / Code 128）": "Scan or enter barcode (EAN-13 / Code 128)",
+  "填入条码": "Fill Barcode",
+  "请将商品条码对准取景框": "Align product barcode inside frame",
+  "全局快搜（回车）": "Quick search (Enter)"
 }

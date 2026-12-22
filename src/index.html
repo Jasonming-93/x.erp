@@ -680,6 +680,8 @@ nav{padding:2px 8px}
 .tbl.list-tbl th,.tbl.list-tbl td{padding:6px 7px}
 .tbl.list-tbl td:first-child,.tbl.list-tbl td a.link[data-act="orderView"]{white-space:nowrap}
 .tbl.list-tbl td:nth-child(2){white-space:nowrap}
+#mform.form-grid{gap:10px 14px}#mform.form-grid .field{gap:3px}#mform.form-grid .field input,#mform.form-grid .field select{height:34px;padding:0 9px;font-size:13px}
+@media (max-width:640px){#mform.form-grid{grid-template-columns:1fr!important}}
 .more-menu{position:relative;display:inline-block}
 .more-menu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 .more-menu>summary::-webkit-details-marker{display:none}
@@ -839,7 +841,7 @@ nav{padding:2px 8px}
       <button class="icon-btn" data-act="toggleSide" title="折叠菜单"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
       <div class="crumb" id="crumb"></div>
       <div class="top-center">
-        <div class="gsearch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="gsearch" placeholder="搜索单号 / 商品 / 客户，回车"></div>
+        <div class="gsearch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="gsearch" placeholder="全局快搜（回车）"></div>
       </div>
       <div class="top-actions">
         <button class="icon-btn" data-act="openWorkbench" data-id="calendar" title="日历与待办清单"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></button>
@@ -1022,7 +1024,7 @@ function safeUUID() {
 const emptySvg = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="10" y="18" width="44" height="34" rx="4"/><path d="M10 28h44M24 18l4-8h8l4 8"/><path d="M26 40h12"/></svg>';
 
 /* ================= 常量 ================= */
-const CATS = ['电子产品', '办公用品', '家居用品', '食品饮料'];
+const CATS = [];
 // 供应商类目、客户等级可以自己填：候选 = 已经用过的 + 内置的几个
 const uniq = a => [...new Set(a.filter(Boolean))];
 const supCats = () => uniq([...db.suppliers.map(r => r.category), ...db.products.map(r => r.category), '综合']);
@@ -2445,7 +2447,7 @@ async function editEntity(type, id) {
   if (canEmpAcc && !ROLES.length) { try { ROLES = await api('GET', '/api/roles'); } catch (e) {} }
   const co = canCost(), sp = canSalePrice();
   const fields = cfg.fields.filter(f => (!f.costOnly || co) && (!f.money || sp) && (!f.ship || shipOn()) && (!f.med || medOn())).map(f => ({...f, disabled:rec && f.lockOnEdit || f.n === 'cost' && costLocked || f.n === 'unit' && unitLocked,
-    l:f.n === 'cost' ? (rec ? `成本价（元，${costWord}自动计算${costLocked ? '' : '，无库存时可改'}）` : '期初成本价（CNY）') : f.n === 'unit' ? `基本单位（库存、成本按它核算${unitLocked ? '，已使用后不可修改' : ''}）` : f.l}));
+    l:f.n === 'cost' ? (rec ? `成本价（${curUnit()}，${costWord}自动计算${costLocked ? '' : '，无库存时可改'}）` : `期初成本价（${baseCurrency()}）`) : f.n === 'price' ? `销售价（${salesCurrency()}）` : f.n === 'unit' ? `基本单位（库存、成本按它核算${unitLocked ? '，已使用后不可修改' : ''}）` : f.l}));
   if (type === 'employees') {
     const usedUids = new Set(db.employees.filter(e => e.id !== id && e.userId).map(e => e.userId));
     const empUserOpts = [['', '不关联现有账号'], ...(PEOPLE || []).filter(u => !usedUids.has(u.id)).map(u => [u.id, `${u.name}（${u.username}）`])];
@@ -2534,10 +2536,10 @@ async function editEntity(type, id) {
       $('#pCatL3').oninput = syncCat;
       syncCat();
     }
-    $('#mform').insertAdjacentHTML('afterbegin', `<div class="span2" style="display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--panel2);border-radius:10px;margin-bottom:4px">
-      <input id="pAgriQr" class="select" style="flex:1" placeholder="扫描/粘贴农资二维码、农药追溯链接或 PD 证号，自动填充名称、规格、条码、批号等">
+    $('#mform').insertAdjacentHTML('afterbegin', `<div class="span2" style="display:flex;gap:8px;align-items:center;padding:6px 10px;background:var(--panel2);border-radius:8px;margin-bottom:2px">
+      <input id="pAgriQr" class="select" style="flex:1" placeholder="扫描或输入商品条码（EAN-13 / Code 128）">
       <button type="button" class="btn sm" id="pAgriCam">${ic('scan')}扫码</button>
-      <button type="button" class="btn sm" id="pAgriBtn">解析填充</button></div>`);
+      <button type="button" class="btn sm" id="pAgriBtn">填入条码</button></div>`);
     $('#pAgriCam').onclick = async () => {
       if (NATIVE) { pendingComboScan = null; lastInput = $('#pAgriQr'); $('#pAgriQr').focus(); NATIVE.scan(); return; }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -2552,7 +2554,7 @@ async function editEntity(type, id) {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
         box = document.createElement('div');
         box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px';
-        box.innerHTML = '<video autoplay playsinline muted style="max-width:100%;max-height:70vh;border-radius:12px"></video><div style="color:#fff;font-size:13px">请将农资二维码对准取景框</div><button class="btn" id="camClose">取消</button>';
+        box.innerHTML = '<video autoplay playsinline muted style="max-width:100%;max-height:70vh;border-radius:12px"></video><div style="color:#fff;font-size:13px">请将商品条码对准取景框</div><button class="btn" id="camClose">取消</button>';
         document.body.appendChild(box);
         const video = box.querySelector('video');
         video.srcObject = stream;
@@ -2577,15 +2579,11 @@ async function editEntity(type, id) {
       } catch (e) { stop(); toast('无法打开摄像头：' + (e.message || '请检查摄像头权限'), 'error'); }
     };
     const fillAgri = () => {
-      const qr = parseAgriQr($('#pAgriQr').value);
-      if (!qr) return toast('未识别到有效条码或农资二维码信息', 'error');
-      const setF = (n, val) => { const el = $(`#mform [name="${n}"]`); if (el && val && !el.value.trim()) el.value = val; };
-      setF('name', qr.name); setF('spec', qr.spec); setF('barcode', qr.barcode || qr.regNo || qr.traceCode);
-      setF('regNo', qr.regNo); setF('manufacturer', qr.manufacturer);
-      if (qr.batchNo || qr.prodDate) { const cb = $('#mform [name="batch"]'); if (cb) { if (cb.type === 'checkbox') cb.checked = true; else cb.value = '1'; } }
-      const rm = $('#mform [name="remark"]'), tags = [qr.regNo && '登记证号:' + qr.regNo, qr.manufacturer && '厂家:' + qr.manufacturer, qr.batchNo && '批号:' + qr.batchNo, qr.prodDate && '生产日期:' + qr.prodDate].filter(Boolean).join(' ');
-      if (rm && tags && !rm.value.includes(tags)) rm.value = [rm.value.trim(), tags].filter(Boolean).join(' · ');
-      toast('已从二维码填充商品信息：' + ([qr.name, qr.spec, qr.regNo, qr.barcode].filter(Boolean).join(' ') || '编码已提取'), 'success');
+      const raw = String($('#pAgriQr')?.value || '').trim();
+      if (!raw) return toast('未识别到有效条码', 'error');
+      const bcEl = $('#pkBaseBarcode') || $('#mform [name="barcode"]');
+      if (bcEl) { bcEl.value = raw; bcEl.dispatchEvent(new Event('input', { bubbles: true })); }
+      toast('已填入条码：' + raw, 'success');
     };
     $('#pAgriBtn').onclick = fillAgri;
     $('#pAgriQr').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fillAgri(); } });
