@@ -12513,6 +12513,7 @@ route('GET','/api/project-reports',pmSummary,{perm:'project.view'});
 route('GET','/api/dashboard/overview',ctx=>dashboardOverview(ctx));
 route('GET','/api/projects/pnl',ctx=>projectsPnlOverview(ctx),{perm:ctx=>ctx.perms.has('project.view')?'project.view':ctx.perms.has('reports')||ctx.perms.has('reports.all')?'reports':'inv.view'});
 route('GET','/api/reconciliation/summary',ctx=>reconciliationSummary(ctx),{perm:ctx=>ctx.perms.has('finance')?'finance':ctx.perms.has('sales')?'sales':'purchase'});
+require('./p1-features.js').registerP1Routes({ route, list, get, put, del, tx, uid, str, today, isDate, round2, fail, audit, getMeta, setMeta, orderTotal, sum });
 route('GET','/api/reports/profit-dimensions',ctx=>profitDimensionsReport(ctx),{perm:ctx=>ctx.perms.has('reports.all')?'reports.all':ctx.perms.has('reports')?'reports':'sales'});
 route('POST','/api/projects/:id/document-versions/:versionId/conversions',pmConversion,{perm:'project.upload'});
 route('GET','/api/projects/:id/conversions',pmConversionData,{perm:'project.document'});
@@ -14609,12 +14610,14 @@ function contractConvertTo(amount, fromCur, toCur, fxRate, settings) {
   const toBase = (v, c, r) => {
     if (c === base) return v;
     if (r > 0) return v * r;
-    if (rates[c] > 0) return v * Number(rates[c]);
+    const rc = Number(rates[c] && typeof rates[c] === "object" ? rates[c].rate : rates[c]);
+    if (rc > 0) return v * rc;
     return v;
   };
   const baseAmt = toBase(amt, fromCur, Number(fxRate) || 0);
   if (toCur === base) return round2(baseAmt);
-  const targetRate = Number(rates[toCur]) || 0;
+  const rawT = rates[toCur];
+  const targetRate = Number(rawT && typeof rawT === "object" ? rawT.rate : rawT) || 0;
   return targetRate > 0 ? round2(baseAmt / targetRate) : round2(baseAmt);
 }
 route('GET', '/api/contracts/:id/execution', ctx => {

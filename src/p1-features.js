@@ -1,0 +1,590 @@
+'use strict';
+
+// Modular P1 features (P1-1 ~ P1-10) for x.erp Kenya edition.
+// Zero external dependencies; auto-initializes meta keys lazily so legacy ledgers stay 100% compatible.
+
+function registerP1Routes(ctxApi) {
+  const {
+    route, list, get, put, del, tx, uid, str, today, isDate, round2, fail, audit,
+    getMeta, setMeta, orderTotal, sum,
+  } = ctxApi;
+
+  const qGet = (ctx, k) => (ctx?.query && typeof ctx.query.get === "function" ? ctx.query.get(k) : ctx?.query?.[k]);
+  const num = (v, d = 0) => {
+    const x = Number(v);
+    return Number.isFinite(x) ? x : d;
+  };
+  const safeArr = v => (Array.isArray(v) ? v : []);
+  const settingsOf = () => getMeta('settings') || {};
+  const baseCurOf = () => settingsOf().baseCurrency || 'KES';
+  const fxRatesOf = () => settingsOf().fxRates || { USD: 129, CNY: 18 };
+  const toBase = (amt, cur, rate) => {
+    const v = num(amt);
+    const b = baseCurOf();
+    if (!cur || cur === b) return round2(v);
+    const rawRate = fxRatesOf()[cur];
+    const r = num(rate) || num(rawRate && typeof rawRate === "object" ? rawRate.rate : rawRate);
+    return r > 0 ? round2(v * r) : round2(v);
+  };
+  const daysBetween = (d1, d2) => {
+    const a = Date.parse(d1), b = Date.parse(d2);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
+    return Math.floor((b - a) / 86400000);
+  };
+
+  // ---------------- P1-1: Project Overview & Group Summary ----------------
+  function calcProjectStats(p) {
+    const name = p.name || '';
+    const matchProj = r => r && (r.project === name || r.projectId === p.id);
+    const sales = list('sales').filter(o => o.status !== '已作废' && matchProj(o));
+    const purchases = list('purchases').filter(o => o.status !== '已作废' && matchProj(o));
+    const expenses = list('expenses').filter(e => e.status !== '已作废' && matchProj(e));
+    const finance = list('finance').filter(f => matchProj(f));
+
+    const receivable = round2(sum(sales, o => toBase(orderTotal(o), o.currency, o.exchangeRate)));
+    const received = round2(sum(sales, o => toBase(o.received || 0, o.currency, o.exchangeRate)));
+    const cost = round2(sum(purchases, o => toBase(orderTotal(o), o.currency, o.exchangeRate)));
+    const expense = round2(sum(expenses, e => toBase(e.amount || e.total || 0, e.currency, e.exchangeRate)));
+    const budget = round2(num(p.budgetAmount || p.budget));
+    const profit = round2(receivable - cost - expense);
+    const collectionRatePct = receivable > 0 ? round2((received / receivable) * 100) : 0;
+
+    let timeProgressPct = 0;
+    if (p.startDate && p.endDate) {
+      const totalDays = Math.max(1, daysBetween(p.startDate, p.endDate));
+      const elapsed = Math.max(0, Math.min(totalDays, daysBetween(p.startDate, today())));
+      timeProgressPct = round2((elapsed / totalDays) * 100);
+    }
+    return {
+      id: p.id, name, status: p.status || '进行中',
+      parentId: p.parentId || '', groupName: p.groupName || '',
+      startDate: p.startDate || '', endDate: p.endDate || '',
+      budget, receivable, received, unpaid: round2(Math.max(0, receivable - received)),
+      cost, expense, profit, collectionRatePct, timeProgressPct,
+      overBudget: budget > 0 && (cost + expense) > budget,
+      counts: { sales: sales.length, purchases: purchases.length, expenses: expenses.length, finance: finance.length },
+      drilldown: {
+        sales: sales.map(o => ({ id: o.id, no: o.no, date: o.date, status: o.status, amount: toBase(orderTotal(o), o.currency, o.exchangeRate) })),
+        purchases: purchases.map(o => ({ id: o.id, no: o.no, date: o.date, status: o.status, amount: toBase(orderTotal(o), o.currency, o.exchangeRate) })),
+        expenses: expenses.map(e => ({ id: e.id, no: e.no || '', date: e.date, category: e.category || '', amount: toBase(e.amount || e.total || 0, e.currency, e.exchangeRate) })),
+        finance: finance.map(f => ({ id: f.id, date: f.date, type: f.type, category: f.category, amount: toBase(f.amount, f.currency, f.exchangeRate), ref: f.ref || '' })),
+      },
+    };
+  }
+
+  route('GET', '/api/projects/groups/summary', () => {
+    const projs = list('projects');
+    const groups = new Map();
+    for (const p of projs) {
+      const s = calcProjectStats(p);
+      const gk = s.groupName || (s.parentId ? (get('projects', s.parentId)?.name || '未分组') : '未分组');
+      const g = groups.get(gk) || { groupName: gk, count: 0, budget: 0, receivable: 0, received: 0, cost: 0, expense: 0, profit: 0, projects: [] };
+      g.count++; g.budget += s.budget; g.receivable += s.receivable; g.received += s.received;
+      g.cost += s.cost; g.expense += s.expense; g.profit += s.profit;
+      g.projects.push({ id: s.id, name: s.name, status: s.status, profit: s.profit, collectionRatePct: s.collectionRatePct });
+      groups.set(gk, g);
+    }
+    return {
+      baseCurrency: baseCurOf(),
+      groups: [...groups.values()].map(g => ({
+        ...g,
+        budget: round2(g.budget), receivable: round2(g.receivable), received: round2(g.received),
+        cost: round2(g.cost), expense: round2(g.expense), profit: round2(g.profit),
+        collectionRatePct: g.receivable > 0 ? round2((g.received / g.receivable) * 100) : 0,
+      })),
+    };
+  });
+
+  route('GET', '/api/projects/:id/overview', ctx => {
+    const p = get('projects', ctx.params.id) || fail('项目不存在', 404);
+    const children = list('projects').filter(x => x.parentId === p.id).map(calcProjectStats);
+    return { baseCurrency: baseCurOf(), ...calcProjectStats(p), children };
+  });
+
+  // ---------------- P1-2: Company Monthly Expense Budget ----------------
+  function monthlyBudgetStatus(month) {
+    const mk = /^\d{4}-\d{2}$/.test(String(month || '')) ? month : today().slice(0, 7);
+    const all = getMeta('monthlyBudgets') || {};
+    const cfg = all[mk] || { total: 0, byCategory: {} };
+    const exps = list('finance').filter(f => f.type === 'expense' && String(f.date || '').slice(0, 7) === mk && !f.nonCash && !['采购付款', '供应商预付款', '账户转账'].includes(f.category));
+    const spentByCat = {};
+    let spentTotal = 0;
+    for (const f of exps) {
+      const a = toBase(f.amount, f.currency, f.exchangeRate);
+      spentTotal += a;
+      const c = f.category || '其他支出';
+      spentByCat[c] = round2((spentByCat[c] || 0) + a);
+    }
+    spentTotal = round2(spentTotal);
+    const budgetTotal = round2(num(cfg.total));
+    const usedPct = budgetTotal > 0 ? round2((spentTotal / budgetTotal) * 100) : 0;
+    const catKeys = new Set([...Object.keys(cfg.byCategory || {}), ...Object.keys(spentByCat)]);
+    const byCategory = [...catKeys].map(k => {
+      const b = round2(num(cfg.byCategory?.[k]));
+      const s = round2(num(spentByCat[k]));
+      return { category: k, budget: b, spent: s, usedPct: b > 0 ? round2((s / b) * 100) : 0, overBudget: b > 0 && s > b };
+    });
+    return { month: mk, baseCurrency: baseCurOf(), budgetTotal, spentTotal, remaining: round2(budgetTotal - spentTotal), usedPct, overBudget: budgetTotal > 0 && spentTotal > budgetTotal, byCategory };
+  }
+
+  route('GET', '/api/budgets/monthly', ctx => monthlyBudgetStatus(qGet(ctx, "month")));
+  route('PUT', '/api/budgets/monthly', ctx => tx(() => {
+    const b = ctx.body || {};
+    const mk = /^\d{4}-\d{2}$/.test(String(b.month || '')) ? b.month : today().slice(0, 7);
+    const all = { ...(getMeta('monthlyBudgets') || {}) };
+    const byCategory = {};
+    if (b.byCategory && typeof b.byCategory === 'object') {
+      for (const [k, v] of Object.entries(b.byCategory)) {
+        const name = str(k, 40);
+        if (name) byCategory[name] = round2(Math.max(0, num(v)));
+      }
+    }
+    const catSum = sum(Object.values(byCategory), x => num(x));
+    const total = b.total != null && b.total !== '' ? round2(Math.max(0, num(b.total))) : round2(catSum);
+    all[mk] = { total, byCategory, updatedAt: new Date().toISOString() };
+    setMeta('monthlyBudgets', all);
+    audit(ctx, '设置月度费用预算', `${mk} ${total}`);
+    return monthlyBudgetStatus(mk);
+  }), { perm: 'finance' });
+
+  // ---------------- P1-3: Account Ledger, Manual Reconcile & FX Exchange ----------------
+  route('GET', '/api/accounts/:id/ledger', ctx => {
+    const a = get('accounts', ctx.params.id) || fail('资金账户不存在', 404);
+    const filterRec = qGet(ctx, "reconciled");
+    const base = baseCurOf();
+    const flows = list('finance').filter(f => f.account === a.id).map(f => ({
+      id: f.id, kind: 'finance', date: f.date, type: f.type, category: f.category,
+      currency: f.currency || base, amount: round2(num(f.amount)),
+      baseAmount: toBase(f.amount, f.currency, f.exchangeRate),
+      ref: f.ref || '', note: f.note || '', reconciled: !!f.reconciled, reconciledAt: f.reconciledAt || '',
+    }));
+    const transfers = list('acctTransfers').filter(t => t.from === a.id || t.to === a.id).map(t => ({
+      id: t.id, kind: 'transfer', date: t.date, type: t.to === a.id ? 'income' : 'expense',
+      category: t.fxExchange ? '资金汇兑' : '账户调拨',
+      currency: t.currency || base, amount: round2(num(t.amount)),
+      baseAmount: toBase(t.amount, t.currency, t.exchangeRate),
+      ref: t.ref || t.id, note: t.note || '', reconciled: !!t.reconciled, reconciledAt: t.reconciledAt || '',
+    }));
+    let rows = [...flows, ...transfers].sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')));
+    if (filterRec === '1' || filterRec === 'true') rows = rows.filter(r => r.reconciled);
+    if (filterRec === '0' || filterRec === 'false') rows = rows.filter(r => !r.reconciled);
+    const byCurrency = {};
+    for (const r of rows) {
+      const c = r.currency || base;
+      const curObj = byCurrency[c] || { currency: c, balance: 0, baseBalance: 0 };
+      const sign = r.type === 'income' ? 1 : -1;
+      curObj.balance = round2(curObj.balance + sign * r.amount);
+      curObj.baseBalance = round2(curObj.baseBalance + sign * r.baseAmount);
+      byCurrency[c] = curObj;
+    }
+    return { account: { id: a.id, name: a.name, kind: a.kind, opening: round2(num(a.opening)) }, baseCurrency: base, byCurrency: Object.values(byCurrency), rows };
+  }, { perm: 'finance' });
+
+  route('POST', '/api/finance/:id/reconcile', ctx => tx(() => {
+    const f = get('finance', ctx.params.id) || fail('流水不存在', 404);
+    f.reconciled = ctx.body?.reconciled !== false;
+    f.reconciledAt = f.reconciled ? new Date().toISOString() : '';
+    f.reconciledBy = f.reconciled ? ctx.user.name : '';
+    put('finance', f);
+    audit(ctx, f.reconciled ? '手工对账标记' : '取消对账标记', `${f.ref || f.id} ${f.amount}`);
+    return { id: f.id, reconciled: f.reconciled, reconciledAt: f.reconciledAt, reconciledBy: f.reconciledBy };
+  }), { perm: 'finance' });
+
+  route('POST', '/api/fx-exchanges', ctx => tx(() => {
+    const b = ctx.body || {};
+    const fromAcct = get('accounts', str(b.fromAccount, 64)) || fail('转出账户不存在');
+    const toAcct = get('accounts', str(b.toAccount, 64)) || fail('转入账户不存在');
+    if (fromAcct.id === toAcct.id) fail('转出和转入账户不能相同');
+    const fromCur = ['KES', 'USD', 'CNY'].includes(b.fromCurrency) ? b.fromCurrency : baseCurOf();
+    const toCur = ['KES', 'USD', 'CNY'].includes(b.toCurrency) ? b.toCurrency : baseCurOf();
+    const fromAmount = round2(num(b.fromAmount));
+    const toAmount = round2(num(b.toAmount));
+    if (fromAmount <= 0 || toAmount <= 0) fail('兑换金额必须大于 0');
+    const rate = round2(toAmount / fromAmount);
+    const fromBase = toBase(fromAmount, fromCur, b.fromRate);
+    const toBaseAmt = toBase(toAmount, toCur, b.toRate);
+    const fxDiff = round2(toBaseAmt - fromBase);
+    const dt = isDate(b.date) ? b.date : today();
+    const ref = 'FX-' + dt.replace(/-/g, '') + '-' + uid().slice(-4).toUpperCase();
+    const rec = { id: uid(), ref, date: dt, from: fromAcct.id, to: toAcct.id, fromCurrency: fromCur, toCurrency: toCur, fromAmount, toAmount, rate, fxDiff, amount: toBaseAmt, note: str(b.note, 200), fxExchange: true, operator: ctx.user.name, createdAt: new Date().toISOString() };
+    put('acctTransfers', rec);
+    put('finance', { id: uid(), date: dt, type: 'expense', category: '资金汇兑', amount: fromAmount, currency: fromCur, account: fromAcct.id, method: fromAcct.kind, ref, note: `汇兑转出 ${fromAmount} ${fromCur} → ${toAmount} ${toCur}`, operator: ctx.user.name });
+    put('finance', { id: uid(), date: dt, type: 'income', category: '资金汇兑', amount: toAmount, currency: toCur, account: toAcct.id, method: toAcct.kind, ref, note: `汇兑转入（汇差 ${fxDiff >= 0 ? '+' : ''}${fxDiff} ${baseCurOf()}）`, operator: ctx.user.name });
+    audit(ctx, '资金汇兑', `${ref} ${fromAmount} ${fromCur} → ${toAmount} ${toCur} (汇差 ${fxDiff})`);
+    return rec;
+  }), { perm: 'finance' });
+
+  // ---------------- P1-4: Customer Price Policy & Guardrails ----------------
+  route('GET', '/api/price-quote', ctx => {
+    const prod = get('products', str(qGet(ctx, "productId"), 64)) || fail('商品不存在', 404);
+    const cust = qGet(ctx, "customerId") ? get('customers', str(qGet(ctx, "customerId"), 64)) : null;
+    const stdPrice = round2(num(prod.price));
+    let resolved = stdPrice, source = 'standard';
+    const custPrice = cust?.specialPrices?.[prod.id] ?? cust?.prices?.[prod.id];
+    const rules = getMeta('priceGuardrails') || {};
+    const levelPrice = cust?.level ? rules.levelPrices?.[cust.level]?.[prod.id] : undefined;
+    if (custPrice != null && num(custPrice) > 0) {
+      resolved = round2(num(custPrice)); source = 'customer_special';
+    } else if (levelPrice != null && num(levelPrice) > 0) {
+      resolved = round2(num(levelPrice)); source = 'customer_level';
+    }
+    const lastSale = list('sales').filter(o => o.status !== '已作废' && (!cust || o.customerId === cust.id))
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+      .flatMap(o => safeArr(o.items)).find(i => i.productId === prod.id);
+    const lastPrice = lastSale ? round2(num(lastSale.price)) : null;
+    if (source === 'standard' && lastPrice && lastPrice > 0) {
+      // Keep resolved as standard unless overridden, expose lastPrice hint
+    }
+    const minSalePrice = prod.minSalePrice != null ? round2(num(prod.minSalePrice)) : round2(num(rules.minSalePrices?.[prod.id] || 0));
+    const maxPurchasePrice = prod.maxPurchasePrice != null ? round2(num(prod.maxPurchasePrice)) : round2(num(rules.maxPurchasePrices?.[prod.id] || 0));
+    const checkPrice = qGet(ctx, "price") != null ? num(ctx.query.price) : resolved;
+    const warnings = [];
+    if (minSalePrice > 0 && checkPrice < minSalePrice) warnings.push(`低于最低销售价 ${minSalePrice}`);
+    if (maxPurchasePrice > 0 && qGet(ctx, "kind") === 'purchase' && checkPrice > maxPurchasePrice) warnings.push(`高于最高采购价 ${maxPurchasePrice}`);
+    return { productId: prod.id, customerId: cust?.id || '', resolvedPrice: resolved, source, standardPrice: stdPrice, lastPrice, minSalePrice, maxPurchasePrice, warnings };
+  });
+
+  route('PUT', '/api/settings/price-guardrails', ctx => tx(() => {
+    const b = ctx.body || {};
+    const cur = getMeta('priceGuardrails') || { levelPrices: {}, minSalePrices: {}, maxPurchasePrices: {} };
+    const next = {
+      levelPrices: b.levelPrices && typeof b.levelPrices === 'object' ? b.levelPrices : cur.levelPrices,
+      minSalePrices: b.minSalePrices && typeof b.minSalePrices === 'object' ? b.minSalePrices : cur.minSalePrices,
+      maxPurchasePrices: b.maxPurchasePrices && typeof b.maxPurchasePrices === 'object' ? b.maxPurchasePrices : cur.maxPurchasePrices,
+    };
+    setMeta('priceGuardrails', next);
+    audit(ctx, '修改价格策略护栏', 'priceGuardrails');
+    return next;
+  }), { admin: true });
+
+  // ---------------- P1-5: Project Reserved Inventory ----------------
+  function getReservations() { return safeArr(getMeta('projectReservations')); }
+  route('GET', '/api/inventory/reservations', ctx => {
+    const pid = str(qGet(ctx, "productId"), 64);
+    const all = getReservations().filter(r => r.qty > 0 && (!pid || r.productId === pid));
+    const byProd = new Map();
+    for (const r of all) {
+      const e = byProd.get(r.productId) || { productId: r.productId, reservedQty: 0, items: [] };
+      e.reservedQty = round2(e.reservedQty + num(r.qty));
+      e.items.push(r);
+      byProd.set(r.productId, e);
+    }
+    const summary = [...byProd.values()].map(e => {
+      const p = get('products', e.productId);
+      const totalStock = round2(num(p?.stock));
+      return { ...e, productName: p?.name || '', totalStock, availableQty: round2(totalStock - e.reservedQty) };
+    });
+    return { rows: all, summary };
+  });
+
+  route('POST', '/api/inventory/reservations', ctx => tx(() => {
+    const b = ctx.body || {};
+    const prod = get('products', str(b.productId, 64)) || fail('商品不存在', 404);
+    const project = str(b.project, 80) || fail('请填写预留项目');
+    const qty = round2(num(b.qty));
+    if (qty <= 0) fail('预留数量必须大于 0');
+    const all = getReservations();
+    const rec = { id: uid(), productId: prod.id, productName: prod.name, project, qty, sourcePoId: str(b.sourcePoId, 64), note: str(b.note, 200), createdAt: new Date().toISOString(), creator: ctx.user.name };
+    all.push(rec);
+    setMeta('projectReservations', all);
+    audit(ctx, '项目预留库存', `${project} ${prod.name} ×${qty}`);
+    const reservedTotal = round2(sum(all.filter(r => r.productId === prod.id), r => num(r.qty)));
+    return { ...rec, totalStock: round2(num(prod.stock)), availableQty: round2(num(prod.stock) - reservedTotal) };
+  }), { perm: 'inv.in' });
+
+  route('POST', '/api/inventory/reservations/check', ctx => {
+    const b = ctx.body || {};
+    const prod = get('products', str(b.productId, 64)) || fail('商品不存在', 404);
+    const qty = round2(num(b.qty));
+    const project = str(b.project, 80);
+    const others = getReservations().filter(r => r.productId === prod.id && r.project !== project && r.qty > 0);
+    const reservedByOthers = round2(sum(others, r => num(r.qty)));
+    const freeStock = round2(num(prod.stock) - reservedByOthers);
+    const conflicts = qty > freeStock && reservedByOthers > 0;
+    return { productId: prod.id, requestedQty: qty, totalStock: round2(num(prod.stock)), reservedByOthers, freeStock, conflicts, projects: [...new Set(others.map(r => r.project))] };
+  });
+
+  // ---------------- P1-6: Rule-based Alerts ----------------
+  route('GET', '/api/alerts', () => {
+    const cfg = getMeta('alertRules') || { overdueDays: 30, checkNegativeGp: true, checkLowStock: true, checkBudget: true };
+    const alerts = [];
+    const td = today();
+    const base = baseCurOf();
+
+    // 1. Overdue AR
+    for (const o of list('sales')) {
+      if (o.status === '已作废') continue;
+      const unpaid = round2(orderTotal(o) - num(o.received));
+      if (unpaid <= 0.01) continue;
+      const refDate = o.dueDate || o.date;
+      const age = daysBetween(refDate, td);
+      if (age > num(cfg.overdueDays, 30)) {
+        alerts.push({ kind: 'overdue_ar', severity: 'high', title: `逾期应收 ${o.no}`, detail: `逾期 ${age} 天，未结 ${round2(toBase(unpaid, o.currency, o.exchangeRate))} ${base}`, target: `sales:${o.id}` });
+      }
+    }
+    // 2. Negative GP sales orders
+    if (cfg.checkNegativeGp !== false) {
+      for (const o of list('sales')) {
+        if (o.status === '已作废') continue;
+        const rev = toBase(orderTotal(o), o.currency, o.exchangeRate);
+        const cost = round2(sum(safeArr(o.items), i => num(i.qty) * num(i.cost)));
+        if (rev > 0 && cost > rev + 0.01) {
+          alerts.push({ kind: 'negative_gp', severity: 'high', title: `负毛利销售单 ${o.no}`, detail: `收入 ${rev} < 成本 ${cost} (${base})`, target: `sales:${o.id}` });
+        }
+      }
+    }
+    // 3. Over-budget projects
+    if (cfg.checkBudget !== false) {
+      for (const p of list('projects')) {
+        const s = calcProjectStats(p);
+        if (s.overBudget) {
+          alerts.push({ kind: 'project_over_budget', severity: 'medium', title: `项目超预算：${p.name}`, detail: `已用 ${round2(s.cost + s.expense)} / 预算 ${s.budget} ${base}`, target: `project:${p.id}` });
+        }
+      }
+      const mb = monthlyBudgetStatus(td.slice(0, 7));
+      if (mb.overBudget) {
+        alerts.push({ kind: 'monthly_over_budget', severity: 'medium', title: `本月公司费用超预算 (${mb.month})`, detail: `已用 ${mb.spentTotal} / 预算 ${mb.budgetTotal} ${base} (${mb.usedPct}%)`, target: 'finance:budget' });
+      }
+    }
+    // 4. Low stock
+    if (cfg.checkLowStock !== false) {
+      for (const p of list('products')) {
+        if (num(p.safety) > 0 && num(p.stock) < num(p.safety)) {
+          alerts.push({ kind: 'low_stock', severity: 'medium', title: `低库存预警：${p.name}`, detail: `当前 ${num(p.stock)} / 安全库存 ${num(p.safety)}`, target: `product:${p.id}` });
+        }
+      }
+    }
+    return { baseCurrency: base, rules: cfg, count: alerts.length, alerts };
+  });
+
+  // ---------------- P1-7: Salesperson Data Scope (default OFF) ----------------
+  route('GET', '/api/settings/data-scope', () => getMeta('dataScope') || { enabled: false, scopedRoles: ['sales'] });
+  route('PUT', '/api/settings/data-scope', ctx => tx(() => {
+    const b = ctx.body || {};
+    const next = { enabled: !!b.enabled, scopedRoles: safeArr(b.scopedRoles).map(x => str(x, 30)).filter(Boolean) };
+    setMeta('dataScope', next);
+    audit(ctx, '修改数据范围权限', next.enabled ? '启用' : '关闭');
+    return next;
+  }), { admin: true });
+
+  // Server-enforced scoped query helper endpoint
+  route('GET', '/api/sales/scoped', ctx => {
+    const cfg = getMeta('dataScope') || { enabled: false, scopedRoles: ['sales'] };
+    const all = list('sales').filter(o => o.status !== '已作废');
+    const isPrivileged = ctx.user.role === 'admin' || ctx.user.role === 'owner' || ctx.perms.has('parties.all');
+    if (!cfg.enabled || isPrivileged) return { scoped: false, rows: all };
+    const roleScoped = !cfg.scopedRoles.length || cfg.scopedRoles.includes(ctx.user.role);
+    if (!roleScoped) return { scoped: false, rows: all };
+    const mine = all.filter(o => o.creatorId === ctx.user.id || o.handler === ctx.user.name || o.salesperson === ctx.user.name);
+    return { scoped: true, rows: mine };
+  });
+
+  // ---------------- P1-8: 4-step Excel Import & Opening Import ----------------
+  const OPENING_SCHEMAS = {
+    products: ['sku', 'name', 'unit', 'cost', 'price', 'stock'],
+    customers: ['name', 'contact', 'phone', 'openingBalance'],
+    suppliers: ['name', 'contact', 'phone', 'openingBalance'],
+    openingAR: ['partyName', 'amount', 'currency', 'dueDate'],
+    openingAP: ['partyName', 'amount', 'currency', 'dueDate'],
+    openingStock: ['sku', 'name', 'qty', 'unitCost'],
+    openingCash: ['accountName', 'amount', 'currency'],
+  };
+  function validateOpeningRows(type, rows) {
+    if (!OPENING_SCHEMAS[type]) fail('不支持的导入类型：' + type);
+    const validRows = [], errorRows = [];
+    safeArr(rows).forEach((r, idx) => {
+      const errs = [];
+      if (type === 'products' || type === 'openingStock') {
+        if (!str(r?.name, 100) && !str(r?.sku, 60)) errs.push('缺少商品编码或名称');
+        if (type === 'openingStock' && num(r?.qty) < 0) errs.push('数量不能为负');
+      } else if (type === 'customers' || type === 'suppliers') {
+        if (!str(r?.name, 100)) errs.push('缺少往来单位名称');
+      } else if (type === 'openingAR' || type === 'openingAP') {
+        if (!str(r?.partyName, 100)) errs.push('缺少往来单位');
+        if (num(r?.amount) <= 0) errs.push('金额必须大于 0');
+      } else if (type === 'openingCash') {
+        if (!str(r?.accountName, 80)) errs.push('缺少账户名称');
+      }
+      if (errs.length) errorRows.push({ row: idx + 1, raw: r, reasons: errs });
+      else validRows.push({ row: idx + 1, data: r });
+    });
+    return { type, columns: OPENING_SCHEMAS[type], total: safeArr(rows).length, validCount: validRows.length, errorCount: errorRows.length, validRows, errorRows };
+  }
+  route('POST', '/api/opening-import/validate', ctx => validateOpeningRows(str(ctx.body?.type, 30), ctx.body?.rows));
+  route('POST', '/api/opening-import/commit', ctx => tx(() => {
+    const type = str(ctx.body?.type, 30);
+    const v = validateOpeningRows(type, ctx.body?.rows);
+    let imported = 0;
+    for (const item of v.validRows) {
+      const r = item.data;
+      if (type === 'products') {
+        put('products', { id: uid(), sku: str(r.sku, 40) || 'P' + uid().slice(-6), name: str(r.name, 100), unit: str(r.unit, 20) || 'pcs', cost: round2(num(r.cost)), price: round2(num(r.price)), stock: round2(num(r.stock)), safety: 0, createdAt: today() });
+      } else if (type === 'customers' || type === 'suppliers') {
+        put(type, { id: uid(), name: str(r.name, 100), contact: str(r.contact, 60), phone: str(r.phone, 40), openingBalance: round2(num(r.openingBalance)), createdAt: today() });
+      } else if (type === 'openingAR' || type === 'openingAP') {
+        put('finance', { id: uid(), date: today(), type: type === 'openingAR' ? 'income' : 'expense', category: type === 'openingAR' ? '期初应收' : '期初应付', amount: round2(num(r.amount)), currency: r.currency || baseCurOf(), partyName: str(r.partyName, 100), dueDate: isDate(r.dueDate) ? r.dueDate : '', nonCash: true, isOpening: true, operator: ctx.user.name });
+      } else if (type === 'openingStock') {
+        put('products', { id: uid(), sku: str(r.sku, 40) || 'P' + uid().slice(-6), name: str(r.name, 100), unit: 'pcs', cost: round2(num(r.unitCost)), price: 0, stock: round2(num(r.qty)), isOpening: true, createdAt: today() });
+      } else if (type === 'openingCash') {
+        const acct = list('accounts').find(a => a.name === r.accountName);
+        if (acct) { acct.opening = round2(num(r.amount)); put('accounts', acct); }
+        else put('accounts', { id: uid(), name: str(r.accountName, 80), kind: '银行转账', opening: round2(num(r.amount)), currency: r.currency || baseCurOf(), createdAt: today() });
+      }
+      imported++;
+    }
+    audit(ctx, '期初/Excel导入', `${type} 成功 ${imported}，失败 ${v.errorCount}`);
+    return { type, imported, errorCount: v.errorCount, errorRows: v.errorRows, policy: '仅导入校验通过行，失败行原样返回不静默丢弃' };
+  }));
+
+  // ---------------- P1-9: Reminder Rules, Aging Analysis & Print Template Designer ----------------
+  route('GET', '/api/reminder-rules', () => safeArr(getMeta('reminderRules')));
+  route('PUT', '/api/reminder-rules', ctx => tx(() => {
+    const rules = safeArr(ctx.body?.rules).slice(0, 50).map(r => ({
+      id: str(r.id, 40) || uid(),
+      event: str(r.event, 40) || 'contract_expiry',
+      daysBefore: Math.max(0, Math.min(365, Math.floor(num(r.daysBefore, 7)))),
+      repeat: ['none', 'daily', 'every3days', 'weekly'].includes(r.repeat) ? r.repeat : 'none',
+      target: str(r.target, 60) || 'admin',
+      enabled: r.enabled !== false,
+    }));
+    setMeta('reminderRules', rules);
+    return rules;
+  }), { admin: true });
+
+  route('GET', '/api/reminders/active', () => {
+    const rules = safeArr(getMeta('reminderRules')).filter(r => r.enabled);
+    const items = [];
+    const td = today();
+    for (const r of rules) {
+      if (r.event === 'contract_expiry') {
+        for (const c of list('contracts')) {
+          if (!c.endDate || ['已完成', '已作废', '已终止'].includes(c.status)) continue;
+          const left = daysBetween(td, c.endDate);
+          if (left <= r.daysBefore) items.push({ ruleId: r.id, event: r.event, title: `合同到期提醒：${c.no}`, detail: `剩余 ${left} 天 (${c.endDate})`, target: c.id });
+        }
+      }
+    }
+    return { count: items.length, items };
+  });
+
+  route('GET', '/api/reports/aging', ctx => {
+    const partyType = qGet(ctx, "partyType") === 'supplier' ? 'supplier' : 'customer';
+    const isCust = partyType === 'customer';
+    const col = isCust ? 'sales' : 'purchases';
+    const paidKey = isCust ? 'received' : 'paid';
+    const td = today();
+    const buckets = { '0-30': 0, '31-60': 0, '61-90': 0, '90+': 0 };
+    const byParty = new Map();
+    for (const o of list(col)) {
+      if (o.status === '已作废') continue;
+      const unpaid = toBase(Math.max(0, orderTotal(o) - num(o[paidKey])), o.currency, o.exchangeRate);
+      if (unpaid <= 0.01) continue;
+      const age = Math.max(0, daysBetween(o.dueDate || o.date, td));
+      const bk = age <= 30 ? '0-30' : age <= 60 ? '31-60' : age <= 90 ? '61-90' : '90+';
+      buckets[bk] = round2(buckets[bk] + unpaid);
+      const pid = o[isCust ? 'customerId' : 'supplierId'] || 'unknown';
+      const pName = get(isCust ? 'customers' : 'suppliers', pid)?.name || '未指定';
+      const row = byParty.get(pid) || { partyId: pid, partyName: pName, total: 0, '0-30': 0, '31-60': 0, '61-90': 0, '90+': 0 };
+      row.total = round2(row.total + unpaid);
+      row[bk] = round2(row[bk] + unpaid);
+      byParty.set(pid, row);
+    }
+    return { partyType, baseCurrency: baseCurOf(), buckets, parties: [...byParty.values()].sort((a, b) => b.total - a.total) };
+  });
+
+  route('GET', '/api/print-templates/custom', () => getMeta('customPrintTemplates') || { showLogo: true, showKraPin: true, showVatNo: true, showMpesa: true, showRemarks: true, footerText: 'Thank you for your business.' });
+  route('PUT', '/api/print-templates/custom', ctx => tx(() => {
+    const b = ctx.body || {};
+    const tpl = {
+      showLogo: b.showLogo !== false,
+      showKraPin: b.showKraPin !== false,
+      showVatNo: b.showVatNo !== false,
+      showMpesa: b.showMpesa !== false,
+      showRemarks: b.showRemarks !== false,
+      footerText: str(b.footerText, 240) || 'Thank you for your business.',
+    };
+    setMeta('customPrintTemplates', tpl);
+    return tpl;
+  }), { admin: true });
+
+  // ---------------- P1-10: Misc Pack ----------------
+  // Agents & commission
+  route('GET', '/api/agents', () => safeArr(getMeta('agents')));
+  route('POST', '/api/agents', ctx => tx(() => {
+    const b = ctx.body || {};
+    const name = str(b.name, 80) || fail('请填写代理商名称');
+    const agents = safeArr(getMeta('agents'));
+    const rec = { id: uid(), name, phone: str(b.phone, 40), commissionRate: round2(Math.max(0, Math.min(100, num(b.commissionRate)))), invoiceIssuer: b.invoiceIssuer === 'agent' ? 'agent' : 'company', createdAt: today() };
+    agents.push(rec);
+    setMeta('agents', agents);
+    return rec;
+  }));
+  route('GET', '/api/agents/:id/commissions', ctx => {
+    const a = safeArr(getMeta('agents')).find(x => x.id === ctx.params.id) || fail('代理商不存在', 404);
+    const sales = list('sales').filter(o => o.status !== '已作废' && o.agentId === a.id);
+    const rows = sales.map(o => {
+      const amt = toBase(orderTotal(o), o.currency, o.exchangeRate);
+      return { orderId: o.id, no: o.no, date: o.date, amount: amt, commission: round2(amt * a.commissionRate / 100) };
+    });
+    return { agent: a, baseCurrency: baseCurOf(), totalSales: round2(sum(rows, r => r.amount)), totalCommission: round2(sum(rows, r => r.commission)), rows };
+  });
+
+  // Other AR/AP types (deposit / staff_loan / on_behalf)
+  route('GET', '/api/other-balances', () => safeArr(getMeta('otherBalances')));
+  route('POST', '/api/other-balances', ctx => tx(() => {
+    const b = ctx.body || {};
+    const kind = ['deposit', 'staff_loan', 'on_behalf'].includes(b.kind) ? b.kind : fail('无效的往来类型');
+    const direction = b.direction === 'payable' ? 'payable' : 'receivable';
+    const amount = round2(num(b.amount));
+    if (amount <= 0) fail('金额必须大于 0');
+    const rows = safeArr(getMeta('otherBalances'));
+    const rec = { id: uid(), kind, direction, partyName: str(b.partyName, 100) || fail('请填写对象名称'), currency: b.currency || baseCurOf(), amount, date: isDate(b.date) ? b.date : today(), note: str(b.note, 200), status: '未结清', createdAt: new Date().toISOString() };
+    rows.push(rec);
+    setMeta('otherBalances', rows);
+    return rec;
+  }));
+
+  // WhatsApp statement wa.me link generator (manual send only)
+  route('POST', '/api/statements/whatsapp-link', ctx => {
+    const b = ctx.body || {};
+    const digits = String(b.phone || '').replace(/[^\d]/g, '');
+    if (digits.length < 7) fail('请提供有效电话号码');
+    const partyName = str(b.partyName, 100) || 'Customer';
+    const balance = round2(num(b.balance));
+    const cur = str(b.currency, 8) || baseCurOf();
+    const company = settingsOf().company || 'x.erp';
+    const msg = `${company} Statement Reminder\nDear ${partyName}, your current outstanding balance is ${cur} ${balance.toFixed(2)}. Please contact us for details. Thank you!`;
+    return { phone: digits, message: msg, url: `https://wa.me/${digits}?text=${encodeURIComponent(msg)}` };
+  });
+
+  // Product attribute dictionary
+  route('GET', '/api/product-attributes', () => safeArr(getMeta('productAttributes')));
+  route('PUT', '/api/product-attributes', ctx => tx(() => {
+    const attrs = safeArr(ctx.body?.attributes).slice(0, 50).map(a => ({
+      name: str(a.name, 40),
+      values: safeArr(a.values).map(v => str(v, 40)).filter(Boolean),
+    })).filter(a => a.name);
+    setMeta('productAttributes', attrs);
+    return attrs;
+  }), { perm: 'prod.edit' });
+
+  // Dashboard dual-mode summary (order vs occurred) + multi-entity scope
+  route('GET', '/api/p1/dashboard-summary', ctx => {
+    const mode = qGet(ctx, "mode") === 'occurred' ? 'occurred' : 'order';
+    const scope = qGet(ctx, "scope") === 'all' ? 'all' : 'current';
+    const sales = list('sales').filter(o => o.status !== '已作废' && (mode === 'order' || ['已发货', '已完成'].includes(o.status)));
+    const salesAmount = round2(sum(sales, o => toBase(orderTotal(o), o.currency, o.exchangeRate)));
+    const receivedAmount = round2(sum(sales, o => toBase(o.received || 0, o.currency, o.exchangeRate)));
+    const pendingShipAmount = round2(sum(list('sales').filter(o => o.status === '待发货'), o => toBase(orderTotal(o), o.currency, o.exchangeRate)));
+    const mb = monthlyBudgetStatus(today().slice(0, 7));
+    return {
+      mode, scope,
+      modeLabel: mode === 'occurred' ? '按发生（已出库/已完成）' : '按订单（含待发货）',
+      baseCurrency: baseCurOf(),
+      salesCount: sales.length, salesAmount, receivedAmount, pendingShipAmount,
+      monthlyBudget: mb,
+    };
+  });
+}
+
+module.exports = { registerP1Routes };
