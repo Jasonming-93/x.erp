@@ -680,6 +680,33 @@ nav{padding:2px 8px}
 .tbl.list-tbl th,.tbl.list-tbl td{padding:6px 7px}
 .tbl.list-tbl td:first-child,.tbl.list-tbl td a.link[data-act="orderView"]{white-space:nowrap}
 .tbl.list-tbl td:nth-child(2){white-space:nowrap}
+
+/* === 2026-12-25 Desktop & Mobile UI Alignment + P1 Rings/Drawer === */
+.p1-ring-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.p1-ring-card{display:flex;align-items:center;gap:12px;background:var(--panel,#fff);border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:10px 14px}
+.p1-ring-card svg{width:54px;height:54px;flex-shrink:0;transform:rotate(-90deg)}
+.p1-ring-card .rk-meta{min-width:0;flex:1}
+.p1-ring-card .rk-title{font-size:12px;color:var(--muted,#64748b)}
+.p1-ring-card .rk-val{font-size:16px;font-weight:700;color:var(--text,#0f172a);font-variant-numeric:tabular-nums}
+.p1-ring-card .rk-sub{font-size:11.5px;color:var(--muted,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p1-alert-strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid var(--border,#e2e8f0);border-left:3px solid #2563eb;border-radius:8px;padding:8px 12px;margin:0 0 12px;font-size:12.5px}
+.p1-alert-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11.5px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;cursor:pointer}
+.p1-alert-chip.med{background:#fffbeb;color:#b45309;border-color:#fde68a}
+.detail-drawer-mask{position:fixed;inset:0;background:rgba(15,23,42,.28);z-index:85;display:flex;justify-content:flex-end}
+.detail-drawer{width:min(460px,96vw);height:100%;background:#fff;box-shadow:-12px 0 32px rgba(15,23,42,.12);display:flex;flex-direction:column;border-left:1px solid var(--border,#e2e8f0)}
+.detail-drawer-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border,#e2e8f0);font-weight:700}
+.detail-drawer-body{flex:1;overflow:auto;padding:14px 16px}
+.detail-drawer-foot{display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;border-top:1px solid var(--border,#e2e8f0);background:#fff}
+.modal .m-foot{position:sticky;bottom:0;background:var(--panel,#fff);z-index:2;border-top:1px solid var(--border,#e2e8f0)}
+.mob-fab-wrap{display:none}
+@media (max-width:900px){.p1-ring-row{grid-template-columns:1fr}}
+@media (max-width:768px){
+  .detail-drawer{width:100vw;max-width:100vw;border-left:0}
+  .mob-fab-wrap{display:flex;position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:75;flex-direction:column;align-items:center;gap:8px}
+  .mob-fab{width:50px;height:50px;border-radius:50%;background:#2563eb;color:#fff;border:3px solid #fff;box-shadow:0 6px 18px rgba(37,99,235,.4);font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .mob-fab-menu{display:none;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:6px;box-shadow:0 12px 28px rgba(15,23,42,.18);gap:6px}
+  .mob-fab-menu.open{display:flex;flex-wrap:wrap;justify-content:center;max-width:260px}
+}
 #mform.form-grid{gap:10px 14px}#mform.form-grid .field{gap:3px}#mform.form-grid .field input,#mform.form-grid .field select{height:34px;padding:0 9px;font-size:13px}
 @media (max-width:640px){#mform.form-grid{grid-template-columns:1fr!important}}
 .more-menu{position:relative;display:inline-block}
@@ -22209,6 +22236,111 @@ async function eaOpenImportWizard() {
 $('#lBtn').onclick = doLogin;
 $('#srvTest').onclick = testServer;
 boot();
+
+/* === 2026-12-25 P1 UI Helpers (Rings, Alerts, Drawer, Mobile FAB) === */
+function svgRing(pct, color = '#2563eb') {
+  const p = Math.max(0, Math.min(100, Number(pct) || 0));
+  const r = 22, c = 2 * Math.PI * r, off = c - (p / 100) * c;
+  return `<svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="${r}" fill="none" stroke="#e2e8f0" stroke-width="6"/><circle cx="27" cy="27" r="${r}" fill="none" stroke="${color}" stroke-width="6" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" stroke-linecap="round"/></svg>`;
+}
+function openDetailDrawer(title, bodyHtml, footHtml = '') {
+  document.getElementById('p1DetailDrawer')?.remove();
+  const mask = document.createElement('div');
+  mask.id = 'p1DetailDrawer';
+  mask.className = 'detail-drawer-mask';
+  mask.innerHTML = `<div class="detail-drawer"><div class="detail-drawer-head"><span>${esc(title)}</span><button type="button" class="icon-btn sm" id="p1DrawerClose">×</button></div><div class="detail-drawer-body">${bodyHtml}</div>${footHtml ? `<div class="detail-drawer-foot">${footHtml}</div>` : ''}</div>`;
+  mask.onclick = e => { if (e.target === mask || e.target.closest('#p1DrawerClose')) mask.remove(); };
+  document.body.appendChild(mask);
+}
+async function openP1BudgetModal() {
+  const mk = today().slice(0, 7);
+  const d = await api('GET', '/api/budgets/monthly?month=' + mk).catch(() => ({ month: mk, budgetTotal: 0, spentTotal: 0, usedPct: 0 }));
+  openModal(`${modalHead('月度费用预算 · ' + d.month)}<div class="m-body"><div class="form-grid">
+    <label class="field"><span>月份</span><input type="month" id="p1MbMonth" value="${esc(d.month)}"></label>
+    <label class="field"><span>预算总额（${esc(curUnit())}）</span><input type="number" min="0" step="0.01" id="p1MbTotal" value="${esc(d.budgetTotal || 0)}"></label>
+  </div><div class="sub-t" style="margin-top:8px">当前已用：${money(d.spentTotal || 0)}（${(d.usedPct || 0).toFixed(1)}%）</div></div>
+  <div class="m-foot"><button class="btn" data-act="closeModal">取消</button><button class="btn primary" id="p1MbSave">保存预算</button></div>`);
+  $('#p1MbSave').onclick = () => mutate('PUT', '/api/budgets/monthly', { month: $('#p1MbMonth').value || mk, total: +$('#p1MbTotal').value || 0 }, '月度费用预算已保存');
+}
+async function openP1AgingModal(partyType = 'customer') {
+  const d = await api('GET', '/api/reports/aging?partyType=' + partyType).catch(() => null);
+  if (!d) return toast('加载账龄分析失败', 'error');
+  const bm = v => money(v, d.baseCurrency);
+  openModal(`${modalHead((partyType === 'supplier' ? '应付' : '应收') + '账龄分析')}
+  <div class="m-body">
+    <div class="ops" style="margin-bottom:10px;gap:6px">
+      <button class="btn sm ${partyType==='customer'?'primary':''}" onclick="openP1AgingModal('customer')">应收账龄</button>
+      <button class="btn sm ${partyType==='supplier'?'primary':''}" onclick="openP1AgingModal('supplier')">应付账龄</button>
+    </div>
+    <div class="grid g4" style="gap:8px;margin-bottom:10px">
+      <div class="todo" style="cursor:default"><div><small>0-30 天</small><b>${bm(d.buckets['0-30'])}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>31-60 天</small><b>${bm(d.buckets['31-60'])}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>61-90 天</small><b>${bm(d.buckets['61-90'])}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>90+ 天</small><b class="${d.buckets['90+']>0?'neg':''}">${bm(d.buckets['90+'])}</b></div></div>
+    </div>
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>往来单位</th><th class="num">0-30</th><th class="num">31-60</th><th class="num">61-90</th><th class="num">90+</th><th class="num">合计</th></tr></thead><tbody>
+      ${(d.parties || []).map(r => `<tr><td><b>${esc(r.partyName)}</b></td><td class="num">${bm(r['0-30'])}</td><td class="num">${bm(r['31-60'])}</td><td class="num">${bm(r['61-90'])}</td><td class="num ${r['90+']>0?'neg':''}">${bm(r['90+'])}</td><td class="num"><b>${bm(r.total)}</b></td></tr>`).join('') || '<tr><td colspan="6"><div class="empty">暂无未结账龄数据</div></td></tr>'}
+    </tbody></table></div>
+  </div><div class="m-foot"><button class="btn primary" data-act="closeModal">关闭</button></div>`, 'lg');
+}
+async function hydrateDashboardP1() {
+  const view = document.getElementById('view');
+  if (!view || document.getElementById('p1DashMount')) return;
+  const page = typeof current === 'function' ? current() : '';
+  if (page !== 'dashboard') return;
+  const mount = document.createElement('div');
+  mount.id = 'p1DashMount';
+  const kpiGrid = view.querySelector('.grid');
+  if (kpiGrid) kpiGrid.after(mount); else view.prepend(mount);
+  try {
+    const mode = ui.p1DashMode || 'order';
+    const [sumD, alD] = await Promise.all([
+      api('GET', '/api/p1/dashboard-summary?mode=' + mode),
+      api('GET', '/api/alerts')
+    ]);
+    const mb = sumD.monthlyBudget || { budgetTotal: 0, spentTotal: 0, usedPct: 0, overBudget: false };
+    const colPct = sumD.salesAmount > 0 ? Math.round((sumD.receivedAmount / sumD.salesAmount) * 1000) / 10 : 0;
+    const alChips = (alD.alerts || []).slice(0, 6).map(a => `<span class="p1-alert-chip ${a.severity === 'medium' ? 'med' : ''}" data-al-t="${esc(a.target)}">${esc(a.title)}</span>`).join('');
+    mount.innerHTML = `
+      <div class="p1-ring-row">
+        <div class="p1-ring-card">${svgRing(colPct, '#2563eb')}<div class="rk-meta"><div class="rk-title">回款进度（${esc(sumD.modeLabel)}）</div><div class="rk-val">${colPct.toFixed(1)}%</div><div class="rk-sub">已回 ${money(sumD.receivedAmount)} / ${money(sumD.salesAmount)}</div></div></div>
+        <div class="p1-ring-card">${svgRing(mb.usedPct, mb.overBudget ? '#dc2626' : '#16a34a')}<div class="rk-meta"><div class="rk-title">本月费用预算 <a class="link" style="font-size:11px;margin-left:4px" onclick="openP1BudgetModal()">设置</a></div><div class="rk-val ${mb.overBudget?'neg':''}">${(mb.usedPct||0).toFixed(1)}%</div><div class="rk-sub">${money(mb.spentTotal)} / ${money(mb.budgetTotal)}</div></div></div>
+        <div class="p1-ring-card" style="flex-direction:column;align-items:flex-start;justify-content:center;gap:6px"><div class="rk-title">经营口径与快捷分析</div><div class="ops" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm ${mode==='order'?'primary':''}" data-p1-m="order">按订单</button><button type="button" class="btn sm ${mode==='occurred'?'primary':''}" data-p1-m="occurred">按发生</button><button type="button" class="btn sm" onclick="openP1AgingModal('customer')">账龄分析</button></div></div>
+      </div>
+      ${alD.count ? `<div class="p1-alert-strip"><b>预警（${alD.count}）：</b>${alChips}</div>` : ''}`;
+    mount.querySelectorAll('[data-p1-m]').forEach(b => b.onclick = () => { ui.p1DashMode = b.dataset.p1M; mount.remove(); hydrateDashboardP1(); });
+    mount.querySelectorAll('[data-al-t]').forEach(el => el.onclick = () => {
+      const t = el.dataset.alT || '';
+      if (t.startsWith('sales:')) go('sales');
+      else if (t.startsWith('product:')) go('products');
+      else if (t.startsWith('project:')) go('projects');
+      else if (t.startsWith('finance:')) openP1BudgetModal();
+    });
+  } catch (e) {}
+}
+function ensureMobileFab() {
+  if (document.getElementById('mobFabWrap')) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'mobFabWrap';
+  wrap.className = 'mob-fab-wrap';
+  wrap.innerHTML = `<div class="mob-fab-menu" id="mobFabMenu">
+    <button type="button" class="btn sm primary" data-mfab="sales">新建销售</button>
+    <button type="button" class="btn sm primary" data-mfab="purchase">新建采购</button>
+    <button type="button" class="btn sm" data-mfab="fin">记收付款</button>
+  </div><button type="button" class="mob-fab" id="mobFabBtn" title="快捷新建">+</button>`;
+  document.body.appendChild(wrap);
+  const menu = wrap.querySelector('#mobFabMenu');
+  wrap.querySelector('#mobFabBtn').onclick = () => menu.classList.toggle('open');
+  menu.onclick = e => {
+    const b = e.target.closest('[data-mfab]'); if (!b) return;
+    menu.classList.remove('open');
+    if (b.dataset.mfab === 'sales') { go('sales'); setTimeout(() => orderModal('sales'), 80); }
+    else if (b.dataset.mfab === 'purchase') { go('purchase'); setTimeout(() => orderModal('purchase'), 80); }
+    else if (b.dataset.mfab === 'fin') { go('finance'); setTimeout(() => finAdd(), 80); }
+  };
+}
+document.addEventListener('DOMContentLoaded', () => { ensureMobileFab(); setTimeout(hydrateDashboardP1, 900); });
+window.addEventListener('hashchange', () => setTimeout(() => { ensureMobileFab(); hydrateDashboardP1(); }, 350));
 </script>
 </body>
 </html>

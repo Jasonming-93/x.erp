@@ -13614,5 +13614,17 @@
   "关联合同（选填）": "Linked Contract (optional)",
   "不关联合同": "No linked contract",
   "中文模板（默认）": "Chinese Template (Default)",
-  "打印当前模板": "Print Current Template"
+  "打印当前模板": "Print Current Template",
+  "回款进度": "Collection Progress",
+  "本月费用预算": "Monthly Expense Budget",
+  "账龄分析": "Aging Analysis",
+  "应收账龄": "AR Aging",
+  "应付账龄": "AP Aging",
+  "按订单": "By Order",
+  "按发生": "By Delivery",
+  "快捷新建": "Quick Add",
+  "新建销售": "New Sale",
+  "新建采购": "New Purchase",
+  "记收付款": "Record Payment",
+  "月度费用预算": "Monthly Expense Budget"
 }
