@@ -11229,7 +11229,7 @@ function orderView(kind, id) {
   <div class="m-foot" style="flex-wrap:wrap"><div class="ops" style="margin-right:auto">${orderOps(kind, o).replace(tbtn('查看', 'orderView', kind + '|' + o.id), '').replace(tbtn('去签字', 'orderView', kind + '|' + o.id, 'primary'), '')}</div>
     <select class="select" id="oPaper">${Object.entries(PAPERS).map(([k, v]) => `<option value="${k}" ${(prefs.paper || 'a4') === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>${tplPickHtml(kind, 'oTpl')}
     <label class="chk" title="打印单据时是否显示单价、金额和金额大写"><input type="checkbox" id="oMoney" ${prefs.orderMoney !== false ? 'checked' : ''}>打印金额</label>
-    <button class="btn" data-act="printBarcode" data-id="${esc(o.no)}|${esc((party.name || '') + ' · ' + o.date)}">条码标签</button>${kind === 'purchase' ? `<button class="btn" id="poPrintWithImg">${ic('printer')}带图打印</button><button class="btn" id="poExportWithImg">${ic('download')}带图导出(.xls)</button>` : ''}<button class="btn" data-act="orderPrint" data-id="${kind}|${o.id}">${ic('printer')}打印</button><button class="btn primary" data-act="closeModal">关闭</button></div>`, 'lg');
+    <button class="btn" data-act="printBarcode" data-id="${esc(o.no)}|${esc((party.name || '') + ' · ' + o.date)}">条码标签</button>${kind === 'purchase' ? `<button class="btn" id="poPrintWithImg">${ic('printer')}带图打印</button><button class="btn" id="poExportWithImg">${ic('download')}带图导出(.xls)</button>` : ''}<button class="btn" onclick="openEnPrintPreview('${kind}','${o.id}','invoice')">EN Print</button><button class="btn" data-act="orderPrint" data-id="${kind}|${o.id}">${ic('printer')}打印</button><button class="btn primary" data-act="closeModal">关闭</button></div>`, 'lg');
   if ($('#poPrintWithImg')) $('#poPrintWithImg').onclick = () => printPurchaseWithImages(o.id);
   if ($('#poExportWithImg')) $('#poExportWithImg').onclick = () => exportPurchaseWithImages(o.id);
   const planBtn = $('#ordPayPlanBox [data-plan-edit]');
@@ -11693,6 +11693,112 @@ function finVoucherModal(fid) {
     const img = e.target.closest('img[data-zoom]');
     if (img && img.src) agInlinePhoto(img.src);
   };
+}
+
+function amountInWordsEn(amount, code = 'KES') {
+  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  const scales = ['', 'Thousand', 'Million', 'Billion'];
+  const curName = { KES: ['Kenyan Shillings', 'Cents'], USD: ['US Dollars', 'Cents'], CNY: ['Chinese Yuan', 'Fen'] }[code] || [code, 'Cents'];
+  const toWords = n => {
+    n = Math.floor(n);
+    if (n === 0) return 'Zero';
+    let out = [], si = 0;
+    while (n > 0) {
+      const chunk = n % 1000;
+      if (chunk > 0) {
+        let w = [];
+        if (chunk >= 100) { w.push(ones[Math.floor(chunk / 100)] + ' Hundred'); }
+        const rem = chunk % 100;
+        if (rem >= 20) { w.push(tens[Math.floor(rem / 10)] + (rem % 10 ? '-' + ones[rem % 10] : '')); }
+        else if (rem > 0) { w.push(ones[rem]); }
+        out.unshift(w.join(' ') + (scales[si] ? ' ' + scales[si] : ''));
+      }
+      n = Math.floor(n / 1000); si++;
+    }
+    return out.join(' ');
+  };
+  const v = Math.abs(Number(amount) || 0);
+  const whole = Math.floor(v + 1e-9);
+  const cents = Math.round((v - whole) * 100);
+  const neg = Number(amount) < 0 ? 'Minus ' : '';
+  return neg + curName[0] + ' ' + toWords(whole) + (cents > 0 ? ' and ' + curName[1] + ' ' + toWords(cents) : '') + ' Only';
+}
+function enDocHtml(docType, kind, o) {
+  const st = db.settings || {};
+  const C = ORD[kind] || ORD.sales;
+  const party = partyById(C.party, o[C.partyKey]) || { name: o.partyName || '-' };
+  const cur = currencyFor(kind, o);
+  const fmt = v => money(v, cur);
+  const total = orderTotal(o);
+  const paid = Number(o[C.paidKey]) || 0;
+  const bal = Math.max(0, total - paid);
+  const kra = st.kraPin || st.taxId || '';
+  const coMeta = [
+    st.address ? `<div>${esc(st.address)}</div>` : '',
+    kra ? `<div><b>KRA PIN:</b> ${esc(kra)}</div>` : '',
+    st.vatNo ? `<div><b>VAT No.:</b> ${esc(st.vatNo)}</div>` : '',
+    st.mpesaTill ? `<div><b>M-Pesa Till:</b> ${esc(st.mpesaTill)}</div>` : '',
+    st.mpesaPaybill ? `<div><b>M-Pesa Paybill:</b> ${esc(st.mpesaPaybill)}</div>` : ''
+  ].filter(Boolean).join('');
+  const title = docType === 'delivery' ? 'DELIVERY NOTE' : docType === 'receipt' ? 'OFFICIAL RECEIPT' : 'INVOICE';
+  const payLogs = (db.finance || []).filter(f => f.ref === o.no);
+  const payMethods = [...new Set(payLogs.map(f => f.method || acctName(f)).filter(Boolean))].join(', ') || (o.method || 'M-Pesa / Bank');
+  const rows = (o.items || []).map((i, idx) => {
+    const p = prodOf(i.productId) || {};
+    const qty = lineQty(i), unit = lineUnit(i, p), price = Number(i.price) || 0, amt = qty * price - (Number(i.lineDiscount) || 0);
+    return docType === 'delivery'
+      ? `<tr><td>${idx + 1}</td><td><b>${esc(p.name || i.productName || '-')}</b>${p.spec ? `<div style="font-size:11px;color:#64748b">${esc(p.spec)}</div>` : ''}</td><td style="text-align:right">${qty}</td><td>${esc(unit)}</td><td>${esc(i.note || '')}</td></tr>`
+      : `<tr><td>${idx + 1}</td><td><b>${esc(p.name || i.productName || '-')}</b>${p.spec ? `<div style="font-size:11px;color:#64748b">${esc(p.spec)}</div>` : ''}</td><td style="text-align:right">${qty} ${esc(unit)}</td><td style="text-align:right">${fmt(price)}</td><td style="text-align:right"><b>${fmt(amt)}</b></td></tr>`;
+  }).join('');
+  const headCols = docType === 'delivery'
+    ? '<th>#</th><th>Description</th><th style="text-align:right">Qty</th><th>Unit</th><th>Remarks</th>'
+    : '<th>#</th><th>Description</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit Price</th><th style="text-align:right">Amount</th>';
+  const summaryHtml = docType === 'delivery'
+    ? `<div style="margin-top:18px;display:flex;justify-content:space-between;font-size:12px"><div>Delivered by: _____________________</div><div>Received by (Sign & Stamp): _____________________</div></div>`
+    : docType === 'receipt'
+      ? `<div style="margin-top:12px;border-top:1px solid #cbd5e1;padding-top:10px;display:flex;justify-content:space-between;gap:16px;font-size:13px">
+          <div><div><b>Payment Method / Account:</b> ${esc(payMethods)}</div><div style="margin-top:4px"><b>Amount in Words:</b> ${esc(amountInWordsEn(paid || total, cur))}</div></div>
+          <div style="text-align:right;min-width:210px"><div>Invoice Total: <b>${fmt(total)}</b></div><div style="font-size:15px;margin-top:4px">Amount Received: <b>${fmt(paid || total)}</b></div><div>Balance: <b>${fmt(bal)}</b></div></div>
+        </div>`
+      : `<div style="margin-top:12px;border-top:1px solid #cbd5e1;padding-top:10px;display:flex;justify-content:space-between;gap:16px;font-size:13px">
+          <div><div><b>Amount in Words:</b> ${esc(amountInWordsEn(total, cur))}</div>${st.mpesaTill || st.mpesaPaybill ? `<div style="margin-top:4px;font-size:12px;color:#475569">Pay via M-Pesa ${st.mpesaTill ? 'Till ' + esc(st.mpesaTill) : ''}${st.mpesaTill && st.mpesaPaybill ? ' / ' : ''}${st.mpesaPaybill ? 'Paybill ' + esc(st.mpesaPaybill) : ''}</div>` : ''}</div>
+          <div style="text-align:right;min-width:210px">${o.discount ? `<div>Discount: -${fmt(o.discount)}</div>` : ''}<div style="font-size:16px"><b>TOTAL (${esc(cur)}): ${fmt(total)}</b></div><div style="font-size:12px;color:#475569;margin-top:4px">Paid: ${fmt(paid)} · Balance: ${fmt(bal)}</div></div>
+        </div>`;
+  return `<div class="en-doc" style="font-family:Arial,sans-serif;color:#0f172a;padding:18px;border:1px solid #e2e8f0;background:#fff">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1d4ed8;padding-bottom:10px;margin-bottom:12px">
+      <div><div style="font-size:20px;font-weight:700;color:#1e293b">${esc(st.company || 'Company')}</div><div style="font-size:12px;color:#475569;line-height:1.5">${coMeta}</div></div>
+      <div style="text-align:right"><div style="font-size:22px;font-weight:800;color:#1d4ed8;letter-spacing:.5px">${title}</div><div style="font-size:12px;margin-top:4px"><b>No.:</b> ${esc(o.no)}</div><div style="font-size:12px"><b>Date:</b> ${esc(o.date)}</div><div style="font-size:12px"><b>Currency:</b> ${esc(cur)}</div></div>
+    </div>
+    <div style="margin-bottom:10px;font-size:12.5px"><b>${kind === 'purchase' ? 'Supplier' : 'Bill To'}:</b> ${esc(party.name)}${party.phone ? ` · ${esc(party.phone)}` : ''}${party.address ? `<div style="color:#475569">${esc(party.address)}</div>` : ''}</div>
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="background:#f1f5f9">${headCols}</tr></thead><tbody>${rows}</tbody></table>
+    ${summaryHtml}
+    <div style="margin-top:14px;font-size:11px;color:#64748b;text-align:center">Thank you for your business.</div>
+  </div>`;
+}
+function openEnPrintPreview(kind, id, initMode = 'zh') {
+  const o = byId(db[ORD[kind].db], id); if (!o) return;
+  let mode = initMode;
+  const tpl = slipTpl(kind), paper = tpl.paper || prefs.paper || 'a4';
+  const getHtml = () => mode === 'zh'
+    ? slipPagesHtml(kind, o, { showMoney: prefs.orderMoney !== false, minRows: PAPERS[paper][2], tpl, paper, foot: printFoot(kind, undefined, tpl) })
+    : enDocHtml(mode, kind, o);
+  openModal(`${modalHead('打印预览 · ' + o.no)}<div class="m-body">
+    <div class="ops" style="margin-bottom:10px;gap:6px;flex-wrap:wrap" id="enPrintTabs">
+      <button type="button" class="btn sm ${mode==='zh'?'primary':''}" data-pm="zh">中文模板（默认）</button>
+      <button type="button" class="btn sm ${mode==='invoice'?'primary':''}" data-pm="invoice">Invoice (EN)</button>
+      <button type="button" class="btn sm ${mode==='delivery'?'primary':''}" data-pm="delivery">Delivery Note (EN)</button>
+      <button type="button" class="btn sm ${mode==='receipt'?'primary':''}" data-pm="receipt">Receipt (EN)</button>
+    </div>
+    <div id="enPrintBody" style="max-height:62vh;overflow:auto;background:#f8fafc;padding:10px;border-radius:8px;border:1px solid var(--border)">${getHtml()}</div>
+  </div><div class="m-foot"><button class="btn" data-act="closeModal">关闭</button><button class="btn primary" id="enPrintGo">${ic('printer')}打印当前模板</button></div>`, 'xl');
+  $('#enPrintTabs').onclick = e => {
+    const b = e.target.closest('[data-pm]'); if (!b) return;
+    mode = b.dataset.pm;
+    $('#enPrintTabs').querySelectorAll('button').forEach(x => x.classList.toggle('primary', x.dataset.pm === mode));
+    $('#enPrintBody').innerHTML = getHtml();
+  };
+  $('#enPrintGo').onclick = () => printFrame(o.no + (mode === 'zh' ? '' : ' ' + mode.toUpperCase()), getHtml(), paper, tpl);
 }
 function orderPrint(kind, id) {
   const o = byId(db[ORD[kind].db], id); if (!o) return;

@@ -13612,5 +13612,7 @@
   "已收 / 已付": "Paid / Received",
   "未收 / 未付 · 执行率": "Balance · Execution %",
   "关联合同（选填）": "Linked Contract (optional)",
-  "不关联合同": "No linked contract"
+  "不关联合同": "No linked contract",
+  "中文模板（默认）": "Chinese Template (Default)",
+  "打印当前模板": "Print Current Template"
 }
