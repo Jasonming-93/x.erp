@@ -2265,7 +2265,7 @@ function pageDashboard() {
   }
 
   $('#view').innerHTML = `
-  <div class="card welcome mb"><div><h2>${greet}，${esc(db.settings.user)} 👋</h2><p>今天是 ${new Date().toLocaleDateString(globalThis.XerpI18n?.getLocale?.()||'zh-CN', {year:'numeric', month:'long', day:'numeric', weekday:'long'})}，您有 ${toShip + toApprove + toIn} 项订单待办${low.length ? `、${low.length} 项库存预警` : ''}。</p></div>
+  <div class="card welcome mb"><div><h2>${greet}，${esc((globalThis.XerpI18n?.getLocale?.()==='en' && db.settings.user==='管理员') ? 'Administrator' : db.settings.user)} 👋</h2><p>${globalThis.XerpI18n?.getLocale?.()==='en' ? ('Today is ' + new Date().toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'short', year:'numeric'}) + '. You have ' + (toShip + toApprove + toIn) + ' pending orders' + (low.length ? ' and ' + low.length + ' low stock alerts.' : '.')) : ('今天是 ' + new Date().toLocaleDateString('zh-CN', {year:'numeric', month:'long', day:'numeric', weekday:'long'}) + '，您有 ' + (toShip + toApprove + toIn) + ' 项订单待办' + (low.length ? '、' + low.length + ' 项库存预警' : '') + '。')}</p></div>
     <div class="tb-right">${eyeBtn}${can('sales') ? `<button class="btn" data-act="orderNew" data-id="sales">${ic('plus')}新建销售单</button>` : ''}${can('purchase') ? `<button class="btn" data-act="orderNew" data-id="purchase">${ic('plus')}新建采购单</button>` : ''}</div></div>
   ${kpiCards.length ? `<div class="grid g${kpiCards.length} mb">${kpiCards.join('')}</div>` : ''}
   ${(canSalesCard || canRecvCard || canPurBtn) ? `<div class="card mb" id="dashBriefCard">
