@@ -2020,7 +2020,11 @@ function saveOrder(ctx, kind, id, noTx = false) {
     if (oldAny) assertStoreAllowed(ctx, oldAny.storeId || oldAny.wh, C.title);
     const fxOrderData = fxMulti() ? docOrderFx(b, oldAny, src) : (!id && fxSettings().currency ? { currency: FX.kind(fxSettings(), kind) } : {});
     const handlerVal = str(b.handler ?? b.salesperson, 32) || ctx.user.name;
-    const data = { ...fxOrderData, ...taxData, ...reasonData, [C.partyKey]: party, date: b.date, remark: str(b.remark, 500), handler: handlerVal, ...(kind === 'sales' ? { salesperson: handlerVal } : {}), ...(paymentPlans ? { paymentPlans } : {}), items, ...(storeId ? { storeId } : {}), ...(kind === 'purchase' ? { batchId, supplierBatch, ...(isDate(b.expectedDate) ? { expectedDate: b.expectedDate } : oldPurchase?.expectedDate ? { expectedDate: oldPurchase.expectedDate } : {}) } : {}), ...(kind === 'sales' ? { address: str(b.address, 200), customerOrderNo: str(b.customerOrderNo, 64), ...(deposit > 0 || oldSale?.deposit != null ? { deposit } : {}), ...(shippingFee || oldSale?.shippingFee != null ? { shippingFee } : {}), ...(receiver ? { receiver } : {}) } : {}), ...(C.src ? { srcId: src ? src.id : '', srcNo: src ? src.no : '' } : { discount }), ...(!id && checkoutId ? { checkoutId } : {}), ...(!id && refundRequestId ? { refundRequestId } : {}), ...(paymentLinks ? { paymentLinks } : {}), ...(poFlowRes ? { approval: poFlowRes.approval, cc: poFlowRes.cc } : {}) };
+    const rawContractId = 'contractId' in b ? str(b.contractId, 64) : (old?.contractId || '');
+    const contractRec = rawContractId ? get('contracts', rawContractId) : null;
+    const contractFields = contractRec ? { contractId: contractRec.id, contractNo: contractRec.no } : ('contractId' in b ? { contractId: '', contractNo: '' } : {});
+    const poShipModeTop = kind === 'purchase' ? ('shipMode' in b ? (['海运', '空运', '本地配送', '船运', '陆运', '其他'].includes(b.shipMode) ? b.shipMode : '') : (oldPurchase?.shipMode || '')) : '';
+    const data = { ...fxOrderData, ...taxData, ...reasonData, ...contractFields, [C.partyKey]: party, date: b.date, remark: str(b.remark, 500), handler: handlerVal, ...(kind === 'sales' ? { salesperson: handlerVal } : {}), ...(paymentPlans ? { paymentPlans } : {}), items, ...(storeId ? { storeId } : {}), ...(kind === 'purchase' ? { batchId, supplierBatch, ...(poShipModeTop ? { shipMode: poShipModeTop } : {}), ...(isDate(b.expectedDate) ? { expectedDate: b.expectedDate } : oldPurchase?.expectedDate ? { expectedDate: oldPurchase.expectedDate } : {}) } : {}), ...(kind === 'sales' ? { address: str(b.address, 200), customerOrderNo: str(b.customerOrderNo, 64), ...(deposit > 0 || oldSale?.deposit != null ? { deposit } : {}), ...(shippingFee || oldSale?.shippingFee != null ? { shippingFee } : {}), ...(receiver ? { receiver } : {}) } : {}), ...(C.src ? { srcId: src ? src.id : '', srcNo: src ? src.no : '' } : { discount }), ...(!id && checkoutId ? { checkoutId } : {}), ...(!id && refundRequestId ? { refundRequestId } : {}), ...(paymentLinks ? { paymentLinks } : {}), ...(poFlowRes ? { approval: poFlowRes.approval, cc: poFlowRes.cc } : {}) };
     Object.assign(data, uxOrderTerms(ctx, kind, data, id));
     if (id) {
       const o = get(C.col, id) || fail('单据不存在', 404);
@@ -14560,18 +14564,34 @@ function saveContract(ctx, id, noTx = false) {
     const orderId = str(b.orderId, 64);
     const orderRec = orderKind && orderId ? get(orderKind === 'grain' ? 'grainDocs' : ORD[orderKind].col, orderId) : null;
     const amount = round2(Math.max(0, Number(b.amount || 0)));
-    const base = old || { id: uid(), no: nextNo(CONTRACT), createdAt: new Date().toISOString(), creator: ctx.user.name, creatorId: ctx.user.id };
+    const base = old || { id: uid(), no: str(b.no, 40) || nextNo(CONTRACT), createdAt: new Date().toISOString(), creator: ctx.user.name, creatorId: ctx.user.id };
+    const finalNo = ('no' in b && str(b.no, 40)) ? str(b.no, 40) : base.no;
     const rawContent = String(b.content || '').slice(0, 20000);
-    const content = rawContent.replace(/\{\{合同编号\}\}/g, base.no).replace(/(合同编号[：:]\s*)自动生成/g, '$1' + base.no);
+    const content = rawContent.replace(/\{\{合同编号\}\}/g, finalNo).replace(/(合同编号[：:]\s*)自动生成/g, '$1' + finalNo);
+    const defCur = (getMeta('settings')?.baseCurrency && ['KES', 'USD', 'CNY'].includes(getMeta('settings').baseCurrency)) ? getMeta('settings').baseCurrency : 'KES';
+    const currency = ['KES', 'USD', 'CNY'].includes(b.currency) ? b.currency : (old?.currency || defCur);
+    const paymentNodes = Array.isArray(b.paymentNodes)
+      ? b.paymentNodes.slice(0, 50).filter(n => n && (n.phase || n.planDate || +n.ratio || +n.amount)).map((n, idx) => ({
+          phase: str(n.phase, 40) || `第 ${idx + 1} 期`,
+          planDate: isDate(n.planDate) ? n.planDate : '',
+          ratio: round2(Math.max(0, Math.min(100, Number(n.ratio) || 0))),
+          amount: round2(Math.max(0, Number(n.amount) || 0))
+        }))
+      : (old?.paymentNodes || []);
     const rec = {
-      ...base,
+      ...base, no: finalNo, currency,
       timing:['before','after','external'].includes(b.timing)?b.timing:old?.timing||(!orderRec?'external':'after'),
       title, kind, category: str(b.category, 40) || (old && old.category) || kind,
       partyType, partyId: partyRec ? partyRec.id : '', partyName,
+      project: 'project' in b ? str(b.project, 80) : (old?.project || ''),
+      handler: 'handler' in b ? (str(b.handler, 60) || ctx.user.name) : (old?.handler || ctx.user.name),
+      attachmentName: 'attachmentName' in b ? str(b.attachmentName, 120) : (old?.attachmentName || ''),
+      attachmentUrl: 'attachmentUrl' in b ? str(b.attachmentUrl, 300) : (old?.attachmentUrl || ''),
+      paymentNodes,
       orderKind: orderRec ? orderKind : '', orderId: orderRec ? orderRec.id : '', orderNo: orderRec ? orderRec.no : '',
       amount, date: isDate(b.date) ? b.date : (old ? old.date : today()),
-      startDate: isDate(b.startDate) ? b.startDate : '', endDate: isDate(b.endDate) ? b.endDate : '',
-      status: ['草稿', '执行中', '已完成', '已终止'].includes(b.status) ? b.status : (old ? old.status : '执行中'),
+      startDate: isDate(b.startDate) ? b.startDate : (old?.startDate || ''), endDate: isDate(b.endDate) ? b.endDate : (old?.endDate || ''),
+      status: ['草稿', '执行中', '进行中', '已完成', '已终止', '已作废'].includes(b.status) ? b.status : (old ? old.status : '进行中'),
       tplId: str(b.tplId, 64), content, note: str(b.note, 300)
     };
     if(rec.sourceSnapshot)rec.contentHash=gap.hash(rec.content);
@@ -14581,6 +14601,48 @@ function saveContract(ctx, id, noTx = false) {
 }
 route('POST', '/api/contracts', ctx => saveContract(ctx, null), { perm: contractPerm });
 route('PUT', '/api/contracts/:id', ctx => saveContract(ctx, ctx.params.id), { perm: contractPerm });
+function contractConvertTo(amount, fromCur, toCur, fxRate, settings) {
+  const amt = Number(amount) || 0;
+  if (!amt || fromCur === toCur) return round2(amt);
+  const rates = settings?.fxRates || { USD: 129, CNY: 18 };
+  const base = settings?.baseCurrency || 'KES';
+  const toBase = (v, c, r) => {
+    if (c === base) return v;
+    if (r > 0) return v * r;
+    if (rates[c] > 0) return v * Number(rates[c]);
+    return v;
+  };
+  const baseAmt = toBase(amt, fromCur, Number(fxRate) || 0);
+  if (toCur === base) return round2(baseAmt);
+  const targetRate = Number(rates[toCur]) || 0;
+  return targetRate > 0 ? round2(baseAmt / targetRate) : round2(baseAmt);
+}
+route('GET', '/api/contracts/:id/execution', ctx => {
+  const c = get('contracts', ctx.params.id) || fail('合同不存在', 404);
+  if (!canSeeContract(c, ctx)) fail('无权查看该合同', 403);
+  const settings = getMeta('settings') || {};
+  const cCur = c.currency || settings.baseCurrency || 'KES';
+  const isPurchase = c.kind === '采购合同';
+  const col = isPurchase ? 'purchases' : 'sales';
+  const paidKey = isPurchase ? 'paid' : 'received';
+  const orders = list(col).filter(o => o.status !== '已作废' && (o.contractId === c.id || (c.orderKind === (isPurchase ? 'purchase' : 'sales') && c.orderId === o.id)));
+  let orderedAmount = 0, paidAmount = 0;
+  const rows = orders.map(o => {
+    const oCur = o.currency || settings.baseCurrency || 'KES';
+    const oTot = round2(orderTotal(o));
+    const oPaid = round2(Number(o[paidKey]) || 0);
+    const convTot = contractConvertTo(oTot, oCur, cCur, o.exchangeRate, settings);
+    const convPaid = contractConvertTo(oPaid, oCur, cCur, o.exchangeRate, settings);
+    orderedAmount += convTot; paidAmount += convPaid;
+    return { id: o.id, no: o.no, date: o.date, status: o.status, currency: oCur, amount: oTot, paid: oPaid, convertedAmount: convTot, convertedPaid: convPaid, exchangeRate: o.exchangeRate || null };
+  });
+  orderedAmount = round2(orderedAmount);
+  paidAmount = round2(paidAmount);
+  const unpaidAmount = round2(Math.max(0, orderedAmount - paidAmount));
+  const cAmt = round2(Number(c.amount) || 0);
+  const executionPct = cAmt > 0 ? round2(orderedAmount / cAmt * 100) : 0;
+  return { id: c.id, no: c.no, kind: c.kind, currency: cCur, contractAmount: cAmt, orderedAmount, paidAmount, unpaidAmount, executionPct, conversionBasis: '单据汇率优先，否则按当前账套汇率折算至合同币种', orders: rows, paymentNodes: c.paymentNodes || [] };
+}, { perm: contractPerm });
 route('POST', '/api/contracts/:id/files', ctx => {
   const { buf, mime, name } = parseDocFileUpload(ctx.body,AGRI.documentLimits('contracts').maxFileBytes);
   return tx(() => {

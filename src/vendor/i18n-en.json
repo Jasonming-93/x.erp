@@ -13598,5 +13598,19 @@
   "Gmail 应用专用密码（App Password）": "Gmail App Password",
   "QQ 邮箱授权码": "QQ Mail Authorization Code",
   "测试邮件已发送": "Test email sent",
-  "微信支付": "WeChat Pay"
+  "微信支付": "WeChat Pay",
+  "合同编号（留空自动生成）": "Contract No. (auto if blank)",
+  "合同币种": "Contract Currency",
+  "到期日期": "End Date",
+  "附件名称（选填）": "Attachment Name (optional)",
+  "附件链接（选填）": "Attachment URL (optional)",
+  "付款节点（选填）": "Payment Schedule (optional)",
+  "+ 添加节点": "+ Add Milestone",
+  "执行汇总": "Execution",
+  "合同执行汇总": "Contract Execution Summary",
+  "已开单金额": "Ordered Amount",
+  "已收 / 已付": "Paid / Received",
+  "未收 / 未付 · 执行率": "Balance · Execution %",
+  "关联合同（选填）": "Linked Contract (optional)",
+  "不关联合同": "No linked contract"
 }

@@ -10346,7 +10346,7 @@ function pageOrders(base) {
   <div class="card">${toolbar(kind, {placeholder:'搜索单号 / ' + C.partyLabel + (kind === 'purchase' ? ' / 批号' : ''), filters, buttons:`${moreMenu(`<button class="btn" data-act="uxDraftList" data-id="${base}">草稿／挂单</button>${base==='sales'?'<button class="btn" data-act="uxQuotes">报价单</button>':''}${kind==='purchase'?`<button class="btn" data-act="purchaseBatchModal">合批 / 货柜管理</button><button class="btn" data-act="docImportOpen">导入采购单／入库单</button><button class="btn" data-act="exportPurchaseDetail">${ic('download')}导出明细</button>`:''}${ret?'<button class="btn" data-act="returnReasonReport">原因统计</button>'+(isAdmin()?'<button class="btn" data-act="returnReasonManage">原因设置</button>':''):''}${kind==='sales'?`<button class="btn" data-act="salesBatchImport">${ic('upload')}批量导入订单</button><button class="btn" data-act="exportSalesDetail">${ic('download')}导出明细</button><button class="btn" data-act="salesStatement">客户对账单</button>`:''}<button class="btn" data-act="export" data-id="${kind}">${ic('download')}导出</button>`) }<button class="btn primary" data-act="orderNew" data-id="${kind}">${ic('plus')}新建${C.title}</button>`})}<div id="list-${kind}"></div></div>`;
   $('#ordStatusPills').onclick = e => { const b = e.target.closest('[data-ord-st]'); if (!b) return; const st0 = getState(kind); st0.f.status = b.dataset.ordSt; st0.page = 1; render(); };
   mountList(kind, {rows:() => db[C.db], search:o => { const pb = poBatchOf(o); return o.no + (pb ? '-' + pb.code + ' ' + pb.name + ' ' + (pb.transportNo || '') : '') + (o.supplierBatch || '') + (o.customerOrderNo || '') + partyName(kind, o) + o.remark + (o.items||[]).map(i=>{const p=prodOf(i.productId);return [p.name,p.sku,p.barcode,p.spec,i.note,i.returnReason?.reasonName].join(' ');}).join(' '); }, filters, footer:(pageRows, allRows) => { const pTot = sum(pageRows, o => orderTotalBase(o, kind)); const aTot = sum(allRows, o => orderTotalBase(o, kind)); const aPaid = sum(allRows, o => docToReport(o, o[C.paidKey] || 0, kind)); const aUnp = sum(allRows, o => docToReport(o, unpaidOf(kind, o), kind)); return `<span><b>本页合计（${pageRows.length} 单）：</b>${money(pTot)}</span><span style="margin-left:auto"><b>筛选总计（${allRows.length} 单）：</b>${money(aTot)}</span><span>已${C.payWord}：<b class="pos">${money(aPaid)}</b></span><span>未结：<b class="${aUnp>0?'neg':''}">${money(aUnp)}</b></span>`; }, columns:[
-    {t:'单号', r:o => { const pb = poBatchOf(o); return `<a class="link" data-act="orderView" data-id="${kind}|${o.id}">${o.no}${pb ? `-${esc(pb.code)}` : ''}</a>${pb ? `<div class="sub-t">${badge(pb.shipMode || '船运', 'blue plain')} ${esc(pb.name)}</div>` : ''}${o.supplierBatch ? `<div class="sub-t">供批 ${esc(o.supplierBatch)}</div>` : ''}${o.customerOrderNo ? `<div class="sub-t">客单 ${esc(o.customerOrderNo)}</div>` : ''}`; }, s:o => o.no},
+    {t:'单号', r:o => { const pb = poBatchOf(o); return `<a class="link" data-act="orderView" data-id="${kind}|${o.id}">${o.no}${pb ? `-${esc(pb.code)}` : ''}</a>${pb ? `<div class="sub-t">${badge(pb.shipMode || '船运', 'blue plain')} ${esc(pb.name)}</div>` : ''}${o.supplierBatch ? `<div class="sub-t">供批 ${esc(o.supplierBatch)}</div>` : ''}${o.customerOrderNo ? `<div class="sub-t">客单 ${esc(o.customerOrderNo)}</div>` : ''}${o.contractNo ? `<div class="sub-t">合同 ${esc(o.contractNo)}</div>` : ''}`; }, s:o => o.no},
     {t:C.partyLabel, r:o => esc(partyName(kind, o))},
     {t:'日期', r:o => o.date, s:o => o.date},
     {t:'商品', r:o => { const p = byId(db.products, o.items[0]?.productId); return esc(p ? p.name : '-') + (o.items.length > 1 ? `<span class="sub-t"> 等${o.items.length}项</span>` : ''); }},
@@ -15837,17 +15837,17 @@ function pageContracts() {
     });
     return;
   }
-  const f = [{key:'kind', label:'全部类型', options:['销售合同', '采购合同', '粮食购销合同', '通用合同'], test:(r, v) => r.kind === v}, {key:'st', label:'全部状态', options:['草稿', '执行中', '已完成', '已终止'], test:(r, v) => r.status === v}];
+  const f = [{key:'kind', label:'全部类型', options:['销售合同', '采购合同', '通用合同'], test:(r, v) => r.kind === v}, {key:'st', label:'全部状态', options:['草稿', '进行中', '执行中', '已完成', '已终止', '已作废'], test:(r, v) => r.status === v}];
   ctBody.innerHTML = `<div class="card">${toolbar('ctList', {placeholder:'搜索合同编号 / 标题 / 对方单位 / 关联单号', filters:f, buttons:`<button class="btn primary" id="ctAddBtn">${ic('plus')}新建合同</button>`})}<div id="list-ctList"></div></div>`;
   mountList('ctList', {rows:() => rows, search:r => r.no + r.title + r.partyName + (r.orderNo || ''), filters:f, empty:'暂无合同记录，点击右上角「新建合同」创建', columns:[
     {t:'合同编号', r:r => `<b>${esc(r.no)}</b>`, s:r => r.no},
     {t:'合同标题', r:r => `<b>${esc(r.title)}</b><div class="sub-t">${esc(r.category || r.kind)}${r.sourceSnapshot&&byId(db.sales,r.orderId)?.version!==r.sourceVersion?' · 来源已变化':''}</div>`},
     {t:'对方单位', r:r => esc(r.partyName)},
     {t:'关联单据', r:r => r.orderNo ? `<span class="badge blue plain">${esc(r.orderNo)}</span>` : '<span class="sub-t">-</span>'},
-    {t:'合同金额', cls:'num', r:r => money(r.amount), s:r => r.amount},
-    {t:'签订日期', r:r => r.date, s:r => r.date},
-    {t:'状态', r:r => badge(r.status, r.status === '执行中' ? 'blue' : r.status === '已完成' ? 'green' : 'gray')},
-    {t:'操作', r:r => `<div class="ops"><button class="tbtn" data-act="agContractDesk" data-id="${r.id}">关联／确认单</button><button class="tbtn" data-ct-files="${r.id}">附件${(r.files || []).length ? `(${r.files.length})` : ''}</button><button class="tbtn" data-ct-pr="${r.id}">打印</button><button class="tbtn" data-ct-ed="${r.id}">编辑</button>${r.sourceSnapshot&&r.status==='草稿'?`<button class="tbtn" data-act="refreshOrderContract" data-id="${r.id}">刷新来源</button>`:''}<button class="tbtn danger-text" data-ct-del="${r.id}">删除</button></div>`}
+    {t:'合同金额', cls:'num', r:r => money(r.amount, r.currency || baseCurrency()), s:r => r.amount},
+    {t:'签订日期', r:r => r.date + (r.endDate ? `<div class="sub-t">至 ${esc(r.endDate)}</div>` : ''), s:r => r.date},
+    {t:'状态', r:r => badge(r.status, ['执行中', '进行中'].includes(r.status) ? 'blue' : r.status === '已完成' ? 'green' : 'gray')},
+    {t:'操作', r:r => `<div class="ops"><button class="tbtn primary" data-ct-exec="${r.id}">执行汇总</button><button class="tbtn" data-ct-files="${r.id}">附件${(r.files || []).length ? `(${r.files.length})` : ''}</button><button class="tbtn" data-ct-pr="${r.id}">打印</button><button class="tbtn" data-ct-ed="${r.id}">编辑</button><button class="tbtn danger-text" data-ct-del="${r.id}">删除</button></div>`}
   ]});
   const openCt = c => {
     const orderOpts = [
@@ -15865,12 +15865,20 @@ function pageContracts() {
       <label class="field"><span>合同类型</span><select id="ctKind">${['销售合同', '采购合同', '粮食购销合同', '通用合同'].map(k => `<option ${c && c.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
       <label class="field"><span>自定义分类（选填）</span><input id="ctCat" value="${esc(c ? (c.category || '') : '')}" placeholder="如：土地流转、农资采购、年度框架"></label>
       <label class="field"><span>关联往来档案（预签合同可先选客户／供应商）</span><select id="ctPartyRef"><option value="">不关联档案／手填</option>${[['customer',db.customers],['supplier',db.suppliers]].flatMap(([type,rs])=>(rs||[]).map(p=>`<option value="${type}|${p.id}" ${c?.partyType===type&&c?.partyId===p.id?'selected':''}>${type==='customer'?'客户':'供应商'} · ${esc(p.name)}</option>`)).join('')}</select></label><label class="field"><span>对方单位 / 姓名 <i>*</i></span><input id="ctParty" value="${esc(c ? c.partyName : '')}"></label>
-      <label class="field"><span>合同金额（元）</span><input type="number" step="0.01" id="ctAmt" value="${c ? c.amount : 0}"></label>
+      <label class="field"><span>合同编号（留空自动生成）</span><input id="ctNo" value="${esc(c ? c.no : '')}" placeholder="自动生成"></label>
+      <label class="field"><span>合同币种</span><select id="ctCur">${['KES','USD','CNY'].map(cc => `<option value="${cc}" ${(c?.currency || baseCurrency())===cc?'selected':''}>${cc}</option>`).join('')}</select></label>
+      <label class="field"><span>合同金额</span><input type="number" step="0.01" id="ctAmt" value="${c ? c.amount : 0}"></label>
+      <label class="field"><span>到期日期</span><input type="date" id="ctEndDate" value="${esc(c?.endDate || '')}"></label>
+      <label class="field"><span>关联项目（选填）</span><input id="ctProj" value="${esc(c?.project || '')}" placeholder="项目名称"></label>
+      <label class="field"><span>经办人</span><input id="ctHandler" value="${esc(c?.handler || ME?.name || '')}"></label>
+      <label class="field"><span>附件名称（选填）</span><input id="ctAttName" value="${esc(c?.attachmentName || '')}" placeholder="例如：contract-signed.pdf"></label>
+      <label class="field"><span>附件链接（选填）</span><input id="ctAttUrl" value="${esc(c?.attachmentUrl || '')}" placeholder="https://..."></label>
       <label class="field"><span>关联单据（销售/采购/粮食）</span><select id="ctOrd">${orderOpts.map(([v, l]) => `<option value="${esc(v)}" ${c && c.orderId && (c.orderKind + '|' + c.orderId) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
       <label class="field"><span>签订方式</span><select id="ctTiming"><option value="before" ${c?.timing==='before'?'selected':''}>提前签订，后续关联实际业务</option><option value="after" ${c?.timing==='after'?'selected':''}>业务发生后补签</option><option value="external" ${c?.timing==='external'?'selected':''}>系统外往来合同</option></select></label><label class="field"><span>套用合同模板</span><select id="ctTpl"><option value="">-- 不套用 / 手写 --</option>${tpls.map(t => `<option value="${t.id}" ${c && c.tplId === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
       <label class="field"><span>签订日期</span><input type="date" id="ctDate" value="${c ? c.date : today()}"></label>
-      <label class="field"><span>状态</span><select id="ctSt">${['草稿', '执行中', '已完成', '已终止'].filter(s=>s!=='草稿'||!c?.sourceSnapshot||c.status==='草稿').map(s => `<option ${c && c.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
-      <label class="field span2"><span>合同正文内容</span><textarea id="ctBodyIn" rows="8">${esc(c ? c.content || '' : '')}</textarea></label>
+      <label class="field"><span>状态</span><select id="ctSt">${['草稿', '进行中', '执行中', '已完成', '已终止', '已作废'].filter(s=>s!=='草稿'||!c?.sourceSnapshot||c.status==='草稿').map(s => `<option ${c && c.status === s ? 'selected' : ( !c && s === '进行中' ? 'selected' : '' )}>${s}</option>`).join('')}</select></label>
+      <div class="field span2"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px"><span>付款节点（选填）</span><button type="button" class="btn sm" id="ctAddNode">+ 添加节点</button></div><div id="ctNodesBox"></div></div>
+      <label class="field span2"><span>合同正文内容</span><textarea id="ctBodyIn" rows="5">${esc(c ? c.content || '' : '')}</textarea></label>
     </div></div><div class="m-foot"><button class="btn" data-act="closeModal">取消</button><button class="btn primary" id="ctSave">${ic('check')}保存合同</button></div>`, 'lg');
     searchableSelect('ctOrd');searchableSelect('ctPartyRef');$('#ctPartyRef').onchange=()=>{const[type,id]=split($('#ctPartyRef').value),p=byId(type==='customer'?db.customers:db.suppliers,id);if(p)$('#ctParty').value=p.name;};
     $('#ctTpl').onchange = () => {
@@ -15884,9 +15892,22 @@ function pageContracts() {
         .replaceAll('{{no}}', c ? c.no : '{{合同编号}}')
         .replaceAll('{{orderNo}}', ordNo);
     };
+    const nodes = Array.isArray(c?.paymentNodes) ? c.paymentNodes.map(n => ({ ...n })) : [];
+    const drawNodes = () => {
+      const box = $('#ctNodesBox'); if (!box) return;
+      box.innerHTML = nodes.length ? `<table class="tbl compact"><thead><tr><th>期次</th><th>计划日期</th><th style="width:80px">比例%</th><th style="width:110px">金额</th><th style="width:40px"></th></tr></thead><tbody>${nodes.map((n, i) => `<tr><td><input data-cn="phase" data-i="${i}" value="${esc(n.phase||('第'+(i+1)+'期'))}"></td><td><input type="date" data-cn="planDate" data-i="${i}" value="${esc(n.planDate||'')}"></td><td><input type="number" step="0.01" data-cn="ratio" data-i="${i}" value="${esc(n.ratio||'')}"></td><td><input type="number" step="0.01" data-cn="amount" data-i="${i}" value="${esc(n.amount||'')}"></td><td><button type="button" class="icon-btn sm" data-cndel="${i}">×</button></td></tr>`).join('')}</tbody></table>` : '<div class="sub-t">暂无付款节点（可选填）</div>';
+    };
+    drawNodes();
+    $('#ctAddNode').onclick = () => { nodes.push({ phase: '第' + (nodes.length + 1) + '期', planDate: '', ratio: 0, amount: 0 }); drawNodes(); };
+    $('#ctNodesBox').addEventListener('input', e => { const k = e.target.dataset.cn, i = +e.target.dataset.i; if (k && nodes[i]) nodes[i][k] = e.target.value; });
+    $('#ctNodesBox').addEventListener('click', e => { const b = e.target.closest('[data-cndel]'); if (b) { nodes.splice(+b.dataset.cndel, 1); drawNodes(); } });
     $('#ctSave').onclick = () => {
       const [orderKind, orderId] = $('#ctOrd').value ? split($('#ctOrd').value) : ['', ''];
       return mutate(c ? 'PUT' : 'POST', '/api/contracts' + (c ? '/' + c.id : ''), {
+        no: $('#ctNo').value.trim(), currency: $('#ctCur').value, endDate: $('#ctEndDate').value,
+        project: $('#ctProj').value.trim(), handler: $('#ctHandler').value.trim(),
+        attachmentName: $('#ctAttName').value.trim(), attachmentUrl: $('#ctAttUrl').value.trim(),
+        paymentNodes: nodes,
         partyType:$('#ctPartyRef').value?split($('#ctPartyRef').value)[0]:'',partyId:$('#ctPartyRef').value?split($('#ctPartyRef').value)[1]:'',version:c?.version,title: $('#ctTitle').value.trim(), kind: $('#ctKind').value, category: $('#ctCat') ? $('#ctCat').value.trim() : '', partyName: $('#ctParty').value.trim(),
         timing:$('#ctTiming').value,amount: +$('#ctAmt').value || 0, orderKind, orderId, tplId: $('#ctTpl').value,
         date: $('#ctDate').value || today(), status: $('#ctSt').value, content: $('#ctBodyIn').value
@@ -15894,6 +15915,25 @@ function pageContracts() {
     };
   };
   $('#ctAddBtn').onclick = () => openCt(null);
+  ctBody.addEventListener('click', async e => {
+    const ex = e.target.closest('[data-ct-exec]'); if (!ex) return;
+    try {
+      const d = await api('GET', '/api/contracts/' + ex.dataset.ctExec + '/execution');
+      const cm = v => money(v, d.currency);
+      const nodesHtml = (d.paymentNodes || []).length ? `<h4 style="margin:12px 0 6px">付款节点</h4><div class="table-wrap"><table class="tbl compact"><thead><tr><th>期次</th><th>计划日期</th><th class="num">比例%</th><th class="num">金额</th></tr></thead><tbody>${d.paymentNodes.map(n => `<tr><td>${esc(n.phase)}</td><td>${esc(n.planDate||'-')}</td><td class="num">${n.ratio}%</td><td class="num">${cm(n.amount)}</td></tr>`).join('')}</tbody></table></div>` : '';
+      const ordHtml = (d.orders || []).length ? `<h4 style="margin:12px 0 6px">关联业务单据（${d.orders.length}）</h4><div class="table-wrap"><table class="tbl compact"><thead><tr><th>单号</th><th>日期</th><th>状态</th><th class="num">原币金额</th><th class="num">折合同币种（${esc(d.currency)}）</th><th class="num">已收/已付</th></tr></thead><tbody>${d.orders.map(o => `<tr><td><b>${esc(o.no)}</b></td><td>${esc(o.date)}</td><td>${badge(o.status)}</td><td class="num">${money(o.amount, o.currency)}</td><td class="num">${cm(o.convertedAmount)}</td><td class="num pos">${cm(o.convertedPaid)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="sub-t" style="margin-top:10px">暂无挂接单据</div>';
+      openModal(`${modalHead(d.no + ' · 合同执行汇总')}<div class="m-body">
+        <div class="grid g4" style="gap:8px;margin-bottom:8px">
+          <div class="todo" style="cursor:default"><div><small>合同金额（${esc(d.currency)}）</small><b>${cm(d.contractAmount)}</b></div></div>
+          <div class="todo" style="cursor:default"><div><small>已开单金额</small><b>${cm(d.orderedAmount)}</b></div></div>
+          <div class="todo" style="cursor:default"><div><small>已收 / 已付</small><b class="pos">${cm(d.paidAmount)}</b></div></div>
+          <div class="todo" style="cursor:default"><div><small>未收 / 未付 · 执行率</small><b class="${d.unpaidAmount>0?'neg':''}">${cm(d.unpaidAmount)}</b><div class="sub-t">执行率 ${d.executionPct.toFixed(1)}%</div></div></div>
+        </div>
+        <div class="sub-t">口径：${esc(d.conversionBasis)}</div>
+        ${ordHtml}${nodesHtml}
+      </div><div class="m-foot"><button class="btn primary" data-act="closeModal">关闭</button></div>`, 'lg');
+    } catch (err) { toast(err.message, 'error'); }
+  });
   if(ui.ctOpenId){const target=byId(rows,ui.ctOpenId);delete ui.ctOpenId;if(target)openCt(target);else toast('合同已保存，请刷新合同台账后查看','info');}
 function docFilesModal(title, baseUrl, files, onReload) {
   const maxMB=/^\/api\/contracts\/[^/]+\/files$/.test(baseUrl)?20:2;
@@ -19945,7 +19985,7 @@ function uxLabelTable(body) {
   const labels=[...table.querySelectorAll('thead th')].map(th=>th.textContent);
   body.querySelectorAll('tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.dataset.label=labels[i]||'操作'));
 }
-function uxOrderExtra(){return Object.fromEntries(['paymentDays','dueDate','expectedDate','creditOverrideReason','shipMode','landedCost','landedMethod'].filter(k=>document.getElementById('ux_'+k)).map(k=>[k,document.getElementById('ux_'+k).value]));}
+function uxOrderExtra(){return Object.fromEntries(['paymentDays','dueDate','expectedDate','creditOverrideReason','shipMode','landedCost','landedMethod','contractId'].filter(k=>document.getElementById('ux_'+k)).map(k=>[k,document.getElementById('ux_'+k).value]));}
 function uxOrderPayload(kind,draft){
   const val=id=>document.getElementById(id)?.value||'';
   return {...($('#oCurrency')?{currency:val('oCurrency'),fxRate:val('oFxRate')}:{}),partyId:val('oParty'),date:val('oDate'),handler:val('oHandler'),remark:val('oRemark'),address:val('oAddress'),...(kind==='sales'?{customerOrderNo:val('oCustNo'),deposit:val('oDeposit'),depositAccount:val('oDepAcct')}:{}),taxMode:val('oTaxMode'),shippingTaxRate:val('oFreightRate'),discount:Number(val('oDisc')||0),shippingFee:Number(val('oShippingFee')||0),...uxOrderExtra(),...(kind==='purchase'?draft.captureApproval?.()||{}:{}),
@@ -19965,6 +20005,7 @@ function uxOrderEnhance(kind,o,draft,draw,options){
   if(['sales','purchase'].includes(kind)){
     const fields=[['paymentDays','账期（天）','number',o?.paymentDays??0],['dueDate','收付款到期日','date',o?.dueDate||''],...(kind==='purchase'?[['expectedDate','预计到货日','date',o?.expectedDate||''],['shipMode','运输方式','text',o?.shipMode||''],['landedCost','运杂费（'+curUnit()+'，随商品入库分摊）','number',o?.landedCost||0],['landedMethod','分摊方式','text',o?.landedMethod||'amount']]:[]),...(kind==='sales'&&isAdmin()?[['creditOverrideReason','超信用额度授权理由（仅超额时填写）','text','']]:[])];
     form.insertAdjacentHTML('beforeend','<div class="form-grid">'+fields.map(([k,l,t,v])=>`<label class="field"><span>${l}</span><input id="ux_${k}" type="${t}" value="${esc(v)}" ${t==='number'?'min="0" max="3650"':''}></label>`).join('')+'</div>');
+    {const ctWrap=document.createElement('label');ctWrap.className='field';ctWrap.innerHTML='<span>关联合同（选填）</span><select id="ux_contractId"><option value="">不关联合同</option></select>';form.querySelector('.form-grid:last-of-type')?.append(ctWrap);const refreshCtOpts=()=>{const pid=$('#oParty')?.value||'',wantKind=kind==='purchase'?'采购合同':'销售合同',sel=$('#ux_contractId');if(!sel)return;const keep=sel.value||o?.contractId||'';const cts=(db.contracts||[]).filter(c=>c.kind===wantKind&&(!pid||!c.partyId||c.partyId===pid)&&c.status!=='已作废');sel.innerHTML='<option value="">不关联合同</option>'+cts.map(c=>`<option value="${esc(c.id)}" ${c.id===keep?'selected':''}>${esc(c.no)} · ${esc(c.title)} (${esc(c.currency||'KES')})</option>`).join('');};refreshCtOpts();$('#oParty')?.addEventListener('change',refreshCtOpts);}
     if(kind==='purchase'){const sm=$('#ux_shipMode');if(sm){const ssel=document.createElement('select');ssel.id=sm.id;ssel.innerHTML='<option value="">未指定</option><option value="海运">海运</option><option value="空运">空运</option><option value="本地配送">本地配送</option>';ssel.value=sm.value||'';sm.replaceWith(ssel);}const x=$('#ux_landedMethod'),sel=document.createElement('select');sel.id=x.id;sel.innerHTML='<option value="amount">按商品金额分摊</option><option value="qty">按基本单位数量分摊</option><option value="line">按行独立运费（空运/船运互不串摊）</option><option value="volume_weight">按体积/重量取大分摊（船运推荐：1m³=1000kg）</option><option value="volume">按体积（CBM）分摊（无体积兼容重量）</option><option value="weight">按重量（kg）分摊</option>';sel.value=x.value||'amount';x.replaceWith(sel);$('#ux_landedCost').removeAttribute('max');$('#ux_landedCost').step='0.01';$('#ux_landedCost').oninput=()=>draw();}
     const partyChanged=()=>{const p=partyById(ORD[kind].party,$('#oParty').value);$('#ux_paymentDays').value=p?.paymentDays??0;$('#ux_dueDate').value='';};$('#oParty').addEventListener('change',partyChanged);if(!o)partyChanged();
     const print=document.createElement('button');print.className='btn';print.id='uxSavePrint';print.textContent='保存并打印';print.onclick=()=>{options.printAfter=true;$('#oSave').click();};footer.prepend(print);
