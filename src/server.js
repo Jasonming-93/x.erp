@@ -2020,7 +2020,7 @@ function saveOrder(ctx, kind, id, noTx = false) {
     if (oldAny) assertStoreAllowed(ctx, oldAny.storeId || oldAny.wh, C.title);
     const fxOrderData = fxMulti() ? docOrderFx(b, oldAny, src) : (!id && fxSettings().currency ? { currency: FX.kind(fxSettings(), kind) } : {});
     const handlerVal = str(b.handler ?? b.salesperson, 32) || ctx.user.name;
-    const rawContractId = 'contractId' in b ? str(b.contractId, 64) : (old?.contractId || '');
+    const rawContractId = 'contractId' in b ? str(b.contractId, 64) : (oldAny?.contractId || '');
     const contractRec = rawContractId ? get('contracts', rawContractId) : null;
     const contractFields = contractRec ? { contractId: contractRec.id, contractNo: contractRec.no } : ('contractId' in b ? { contractId: '', contractNo: '' } : {});
     const poShipModeTop = kind === 'purchase' ? ('shipMode' in b ? (['海运', '空运', '本地配送', '船运', '陆运', '其他'].includes(b.shipMode) ? b.shipMode : '') : (oldPurchase?.shipMode || '')) : '';
