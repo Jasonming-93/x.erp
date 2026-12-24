@@ -1192,7 +1192,7 @@ function openDocByScan(code) {
   toast('未找到单号为「' + q + '」的单据', 'error');
 }
 const fmtPrice = v => { const r = Math.round((+v || 0) * 1e4) / 1e4; return Math.abs(r * 100 - Math.round(r * 100)) < 1e-6 ? r.toFixed(2) : String(r); };
-const moneyPrice = (v, code = 'CNY') => {
+const moneyPrice = (v, code) => { code = code || baseCurrency();
   const c = CURRENCIES[code] || CURRENCIES.CNY, n = Math.round((+v || 0) * 1e4) / 1e4;
   const s = Math.abs(n * 100 - Math.round(n * 100)) < 1e-6 ? Math.abs(n).toLocaleString(c[2], { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.abs(n).toLocaleString(c[2], { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   return (n < 0 ? '-' : '') + c[1] + s;
@@ -4516,7 +4516,7 @@ function docModal(dir, productId, type0, src, editDoc) {
 }
 
 /* ---------- 出入库单：查看 / 打印 / 作废 ---------- */
-function currencyUpper(v,code='CNY'){return code==='CNY'?rmbUpper(v):code+' '+money(v,code);}
+function currencyUpper(v,code){code=code||baseCurrency();return code==='CNY'?rmbUpper(v):code+' '+money(v,code);}
 function rmbUpper(v) {
   if(globalThis.XerpI18n?.getLanguage()==='en')return globalThis.XerpI18n.amountWords(v);
   const D = '零壹贰叁肆伍陆柒捌玖', cents = Math.round(Math.abs(+v || 0) * 100), jiao = Math.floor(cents / 10) % 10, fen = cents % 10;
@@ -15999,7 +15999,7 @@ function pageContracts() {
       <label class="field"><span>自定义分类（选填）</span><input id="ctCat" value="${esc(c ? (c.category || '') : '')}" placeholder="如：土地流转、农资采购、年度框架"></label>
       <label class="field"><span>关联往来档案（预签合同可先选客户／供应商）</span><select id="ctPartyRef"><option value="">不关联档案／手填</option>${[['customer',db.customers],['supplier',db.suppliers]].flatMap(([type,rs])=>(rs||[]).map(p=>`<option value="${type}|${p.id}" ${c?.partyType===type&&c?.partyId===p.id?'selected':''}>${type==='customer'?'客户':'供应商'} · ${esc(p.name)}</option>`)).join('')}</select></label><label class="field"><span>对方单位 / 姓名 <i>*</i></span><input id="ctParty" value="${esc(c ? c.partyName : '')}"></label>
       <label class="field"><span>合同编号（留空自动生成）</span><input id="ctNo" value="${esc(c ? c.no : '')}" placeholder="自动生成"></label>
-      <label class="field"><span>合同币种</span><select id="ctCur">${['KES','USD','CNY'].map(cc => `<option value="${cc}" ${(c?.currency || baseCurrency())===cc?'selected':''}>${cc}</option>`).join('')}</select></label>
+      <label class="field"><span>合同币种</span><select id="ctCur">${['KES','USD','CNY'].map(cc => `<option value="${cc}" ${(c?.currency || (isMultiCurrency() ? db.settings.baseCurrency : 'KES'))===cc?'selected':''}>${cc}</option>`).join('')}</select></label>
       <label class="field"><span>合同金额</span><input type="number" step="0.01" id="ctAmt" value="${c ? c.amount : 0}"></label>
       <label class="field"><span>到期日期</span><input type="date" id="ctEndDate" value="${esc(c?.endDate || '')}"></label>
       <label class="field"><span>关联项目（选填）</span><input id="ctProj" value="${esc(c?.project || '')}" placeholder="项目名称"></label>
@@ -22303,7 +22303,7 @@ async function hydrateDashboardP1() {
     const alChips = (alD.alerts || []).slice(0, 6).map(a => `<span class="p1-alert-chip ${a.severity === 'medium' ? 'med' : ''}" data-al-t="${esc(a.target)}">${esc(a.title)}</span>`).join('');
     mount.innerHTML = `
       <div class="p1-ring-row">
-        <div class="p1-ring-card">${svgRing(colPct, '#2563eb')}<div class="rk-meta"><div class="rk-title">回款进度（${esc(sumD.modeLabel)}）</div><div class="rk-val">${colPct.toFixed(1)}%</div><div class="rk-sub">已回 ${money(sumD.receivedAmount)} / ${money(sumD.salesAmount)}</div></div></div>
+        <div class="p1-ring-card">${svgRing(colPct, '#2563eb')}<div class="rk-meta"><div class="rk-title">回款进度 · ${esc(sumD.modeLabel)}</div><div class="rk-val">${colPct.toFixed(1)}%</div><div class="rk-sub">已回 ${money(sumD.receivedAmount)} / ${money(sumD.salesAmount)}</div></div></div>
         <div class="p1-ring-card">${svgRing(mb.usedPct, mb.overBudget ? '#dc2626' : '#16a34a')}<div class="rk-meta"><div class="rk-title">本月费用预算 <a class="link" style="font-size:11px;margin-left:4px" onclick="openP1BudgetModal()">设置</a></div><div class="rk-val ${mb.overBudget?'neg':''}">${(mb.usedPct||0).toFixed(1)}%</div><div class="rk-sub">${money(mb.spentTotal)} / ${money(mb.budgetTotal)}</div></div></div>
         <div class="p1-ring-card" style="flex-direction:column;align-items:flex-start;justify-content:center;gap:6px"><div class="rk-title">经营口径与快捷分析</div><div class="ops" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm ${mode==='order'?'primary':''}" data-p1-m="order">按订单</button><button type="button" class="btn sm ${mode==='occurred'?'primary':''}" data-p1-m="occurred">按发生</button><button type="button" class="btn sm" onclick="openP1AgingModal('customer')">账龄分析</button></div></div>
       </div>

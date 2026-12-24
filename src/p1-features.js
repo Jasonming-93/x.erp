@@ -579,7 +579,7 @@ function registerP1Routes(ctxApi) {
     const mb = monthlyBudgetStatus(today().slice(0, 7));
     return {
       mode, scope,
-      modeLabel: mode === 'occurred' ? '按发生（已出库/已完成）' : '按订单（含待发货）',
+      modeLabel: mode === 'occurred' ? '按发生，已出库' : '按订单，含待发货',
       baseCurrency: baseCurOf(),
       salesCount: sales.length, salesAmount, receivedAmount, pendingShipAmount,
       monthlyBudget: mb,
