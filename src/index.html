@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>x.erp</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ctext x='32' y='45' font-size='38' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'%3EE%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f7de1'/%3E%3Ctext x='32' y='45' font-size='38' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'%3EE%3C/text%3E%3C/svg%3E">
 <script src="vendor/chart.umd.min.js"></script>
 <script src="vendor/i18n.js"></script>
 <style>
 :root{
-  --bg:#f4f6fb;--panel:#fff;--panel2:#f9fafb;--text:#1f2937;--muted:#6b7280;--border:#e8ebf2;
-  --primary:#4f46e5;--primary-2:#6366f1;--primary-soft:#eef2ff;
-  --green:#10b981;--green-soft:#ecfdf5;--orange:#f59e0b;--orange-soft:#fffbeb;
-  --red:#ef4444;--red-soft:#fef2f2;--blue:#0ea5e9;--blue-soft:#f0f9ff;--purple:#8b5cf6;--purple-soft:#f5f3ff;
-  --gray-soft:#f3f4f6;--sidebar:#0f172a;--sidebar-2:#1e293b;--sidebar-text:#94a3b8;
-  --radius:14px;--shadow:0 1px 2px rgba(16,24,40,.04),0 4px 16px rgba(16,24,40,.05);
+  --bg:#f5f6f8;--panel:#fff;--panel2:#f7f8fa;--text:#333333;--muted:#999999;--border:#eeeeee;
+  --primary:#2f7de1;--primary-2:#1f6ac9;--primary-soft:#ebf3fd;
+  --green:#2eab66;--green-soft:#eaf7ef;--orange:#f5a623;--orange-soft:#fff7e6;
+  --red:#f0544f;--red-soft:#fdeeee;--blue:#2f7de1;--blue-soft:#ebf3fd;--purple:#2f7de1;--purple-soft:#ebf3fd;
+  --gray-soft:#f5f6f8;--sidebar:#ffffff;--sidebar-2:#f0f6ff;--sidebar-text:#333333;
+  --radius:6px;--shadow:0 1px 2px rgba(0,0,0,.04),0 2px 8px rgba(0,0,0,.04);
 }
 [data-theme=dark]{
   --bg:#0b1020;--panel:#121a2f;--panel2:#0f1628;--text:#e5e7eb;--muted:#94a3b8;--border:#1f2a44;
@@ -34,7 +34,7 @@ a.link:hover{text-decoration:underline}
 .app{display:flex;min-height:100vh}
 .sidebar{width:236px;background:var(--sidebar);color:var(--sidebar-text);display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;z-index:40;transition:width .2s,transform .2s}
 .brand{display:flex;align-items:center;gap:10px;padding:20px 20px 18px;color:#fff;font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden}
-.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#06b6d4);display:grid;place-items:center;font-weight:800;flex-shrink:0;box-shadow:0 4px 14px rgba(99,102,241,.45)}
+.logo{width:30px;height:30px;border-radius:6px;background:#2f7de1;color:#fff;display:grid;place-items:center;font-weight:800;flex-shrink:0;box-shadow:none}
 nav{flex:1;overflow-y:auto;padding:4px 12px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.24) transparent}
 nav::-webkit-scrollbar{width:6px}
 nav::-webkit-scrollbar-track{background:transparent}
@@ -66,7 +66,7 @@ nav::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.38)}
 html.printing #scanFab{display:none!important}
 #printRoot{display:none}
 html.printing #printRoot{display:block;position:fixed;inset:0;background:#fff;z-index:99998;overflow:auto;padding:8px 8px 60px}
-#printClose{position:fixed;right:14px;top:14px;z-index:99999;border:0;border-radius:999px;padding:10px 18px;background:#4f46e5;color:#fff;font:14px/1 system-ui,"Microsoft YaHei";box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#printClose{position:fixed;right:14px;top:14px;z-index:99999;border:0;border-radius:999px;padding:10px 18px;background:#2f7de1;color:#fff;font:14px/1 system-ui,"Microsoft YaHei";box-shadow:0 6px 18px rgba(0,0,0,.25)}
 @media print{
   /* iOS / 安卓浏览器：把整页重排成纸张宽度，避免被当成移动版页面缩小或溢出 */
   html,body{height:auto!important;min-height:0!important;width:auto!important;min-width:0!important;margin:0!important;padding:0!important;overflow:visible!important;background:#fff!important}
@@ -96,7 +96,7 @@ html.printing #printRoot{display:block;position:fixed;inset:0;background:#fff;z-
 .gsearch{display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:0 10px;height:36px;width:clamp(170px,18vw,240px);color:var(--muted)}
 .gsearch input{border:none;outline:none;background:none;flex:1;min-width:0}
 .user{display:flex;align-items:center;gap:10px;padding-left:10px;margin-left:4px;border-left:1px solid var(--border)}
-.avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#f472b6,#8b5cf6);color:#fff;display:grid;place-items:center;font-weight:600}
+.avatar{width:30px;height:30px;border-radius:50%;background:#1f6ac9;color:#fff;display:grid;place-items:center;font-weight:600;font-size:13px}
 .user b{display:block;font-size:13px}.user small{color:var(--muted);font-size:12px}
 .bell-wrap{position:relative}
 .dropdown{position:absolute;right:0;top:46px;width:320px;max-width:calc(100vw - 24px);background:var(--panel);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.15);display:none;overflow:hidden}
@@ -993,6 +993,106 @@ nav{padding:2px 8px}
   .ux-mobile-list .tbtn,.ux-mobile-list .btn{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
   .list-sum-bar{flex-direction:column;align-items:flex-start!important}
 }
+/* === shell6 Batch 1: Desktop Blue-White 44px Topbar + 32px Tab Bar + 120px Sidebar + Flyout === */
+@media (min-width: 769px) {
+  body{background:#f5f6f8!important;color:#333!important}
+  .sidebar{width:120px!important;top:44px!important;background:#fff!important;color:#333!important;border-right:1px solid #eee!important;z-index:35!important}
+  .sidebar .brand{display:none!important}
+  .sidebar .nav-group{display:none!important}
+  .sidebar nav{padding:6px 0!important}
+  .sidebar .nav-item{flex-direction:row!important;gap:8px!important;padding:0 10px!important;height:36px!important;margin:1px 4px!important;border-radius:4px!important;font-size:13px!important;color:#333!important;position:relative;overflow:hidden;text-overflow:ellipsis}
+  .sidebar .nav-item svg.i{width:16px!important;height:16px!important;color:#666}
+  .sidebar .nav-item:hover{background:#f0f6ff!important;color:#2f7de1!important}
+  .sidebar .nav-item:hover svg.i{color:#2f7de1!important}
+  .sidebar .nav-item.on{background:#ebf3fd!important;color:#2f7de1!important;font-weight:600!important}
+  .sidebar .nav-item.on svg.i{color:#2f7de1!important}
+  .sidebar .nav-item.on::before{left:-4px!important;top:6px!important;bottom:6px!important;background:#2f7de1!important}
+  .sidebar .side-foot{display:none!important}
+  .app.collapsed .sidebar{width:56px!important}
+  .app.collapsed .main{margin-left:56px!important}
+  .main{margin-left:120px!important;padding-top:44px!important}
+  .topbar{position:fixed!important;top:0!important;left:0!important;right:0!important;height:44px!important;min-height:44px!important;padding:0 12px!important;background:#2f7de1!important;color:#fff!important;border-bottom:0!important;z-index:60!important;gap:8px!important}
+  .topbar .crumb{display:none!important}
+  .topbar .icon-btn{color:#fff!important;width:30px!important;height:30px!important;border-radius:4px!important}
+  .topbar .icon-btn:hover{background:rgba(255,255,255,.16)!important}
+  .topbar .gsearch{background:rgba(255,255,255,.16)!important;border-color:transparent!important;height:28px!important;width:140px!important;color:#fff!important;border-radius:4px!important}
+  .topbar .gsearch input{color:#fff!important;font-size:12px!important}
+  .topbar .gsearch input::placeholder{color:rgba(255,255,255,.82)!important}
+  .topbar .user{border-left:1px solid rgba(255,255,255,.25)!important;color:#fff!important;cursor:pointer;padding-left:8px!important}
+  .topbar .user b{color:#fff!important;font-size:12.5px!important}
+  .topbar .user small{color:rgba(255,255,255,.82)!important;font-size:11px!important}
+  .topbar .avatar{background:rgba(255,255,255,.22)!important;border:1px solid rgba(255,255,255,.4)!important;width:28px!important;height:28px!important}
+  .sh-co-wrap{position:relative;display:flex;align-items:center;gap:6px;flex-shrink:0}
+  .sh-co-logo{width:26px;height:26px;border-radius:5px;background:#fff;color:#2f7de1;display:grid;place-items:center;font-weight:900;font-size:14px}
+  .sh-co-btn{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;color:#fff;padding:2px 8px;border-radius:4px;cursor:pointer;max-width:190px;text-align:left}
+  .sh-co-btn:hover{background:rgba(255,255,255,.14)}
+  .sh-co-btn b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:168px}
+  .sh-co-btn small{font-size:11px;color:#cfe4ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:168px}
+  .sh-co-drop{position:absolute;top:40px;left:0;width:270px;background:#fff;color:#333;border:1px solid #e5e7eb;border-top:2px solid #2f7de1;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;z-index:90;display:none}
+  .sh-co-drop.open{display:block}
+  .sh-co-item{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:4px;cursor:pointer;font-size:13px}
+  .sh-co-item:hover{background:#f5f6f8}
+  .sh-co-item.active{background:#ebf3fd;color:#2f7de1;font-weight:600}
+  .sh-co-foot{border-top:1px solid #eee;margin-top:4px;padding:7px 10px;color:#2f7de1;font-size:12.5px;font-weight:600;cursor:pointer;display:flex;justify-content:space-between}
+  .sh-mods{display:flex;align-items:stretch;gap:2px;height:44px;margin-left:6px;flex-shrink:0}
+  .sh-mod{color:rgba(255,255,255,.9);font-size:13.5px;padding:0 11px;display:flex;align-items:center;position:relative;cursor:pointer;white-space:nowrap}
+  .sh-mod:hover{color:#fff;background:rgba(255,255,255,.1)}
+  .sh-mod.active{color:#fff;font-weight:700}
+  .sh-mod.active::after{content:"";position:absolute;left:10px;right:10px;bottom:0;height:2px;background:#fff}
+  .sh-tabbar{height:32px;background:#fff;border-bottom:1px solid #eee;display:flex;align-items:stretch;padding:0 10px;gap:2px;overflow-x:auto;scrollbar-width:none;position:sticky;top:44px;z-index:29}
+  .sh-tabbar::-webkit-scrollbar{display:none}
+  .sh-tab{display:inline-flex;align-items:center;gap:6px;padding:0 12px;font-size:12.5px;color:#666;border-right:1px solid #f2f2f2;cursor:pointer;white-space:nowrap;height:32px}
+  .sh-tab:hover{color:#2f7de1}
+  .sh-tab.active{background:#f5f6f8;color:#333;font-weight:600;border-bottom:2px solid #2f7de1}
+  .sh-tab .sh-tx{font-size:13px;color:#aaa;line-height:1;padding:0 2px;border-radius:3px}
+  .sh-tab .sh-tx:hover{background:#e5e7eb;color:#333}
+  .sh-flyout{position:fixed;left:120px;top:44px;min-width:240px;max-width:760px;background:#fff;border:1px solid #e5e7eb;border-top:2px solid #2f7de1;border-radius:0 6px 6px 6px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:14px 16px;z-index:85;display:none}
+  .sh-flyout.open{display:grid;gap:14px 22px}
+  .sh-fly-col h4{font-size:12.5px;font-weight:700;color:#333;border-left:3px solid #2f7de1;padding-left:7px;margin-bottom:6px}
+  .sh-fly-link{display:block;height:30px;line-height:30px;padding:0 8px;font-size:12.5px;color:#444;border-radius:4px;cursor:pointer;white-space:nowrap}
+  .sh-fly-link:hover{background:#ebf3fd;color:#2f7de1}
+  .content{padding:12px!important}
+  .card{border-radius:6px!important;border-color:#eee!important;box-shadow:0 1px 2px rgba(0,0,0,.03)!important}
+  .btn.primary{background:#2f7de1!important;border-color:#2f7de1!important;color:#fff!important}
+  .btn.primary:hover{background:#1f6ac9!important}
+  .sh-fab-yellow{position:fixed;right:20px;bottom:22px;width:44px;height:44px;border-radius:50%;background:#ffc93c;color:#333;font-size:20px;font-weight:700;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:50;cursor:pointer;border:0}
+  .sh-fab-yellow:hover{filter:brightness(.96)}
+  /* Batch 2: Unified List / Drawer / Form styles */
+  .sh-drawer-mask{position:fixed;inset:0;background:rgba(0,0,0,.22);z-index:110;display:none}
+  .sh-drawer-mask.open{display:block}
+  .sh-drawer{position:fixed;top:0;right:0;bottom:0;width:460px;max-width:95vw;background:#fff;z-index:111;box-shadow:-6px 0 24px rgba(0,0,0,.15);display:none;flex-direction:column}
+  .sh-drawer.open{display:flex}
+  .sh-drawer-h{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eee;font-weight:700;font-size:15px}
+  .sh-drawer-b{flex:1;overflow-y:auto;padding:14px 16px}
+  .sh-drawer-f{display:flex;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid #eee;background:#fafbfc}
+  .sh-form-sec{background:#fff;border:1px solid #eee;border-radius:6px;padding:14px 16px;margin-bottom:10px}
+  .sh-form-sec-h{font-size:13.5px;font-weight:700;color:#333;border-left:3px solid #2f7de1;padding-left:8px;margin-bottom:10px}
+  .sh-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+  .sh-form-row{display:flex;align-items:center;gap:8px}
+  .sh-form-row label{width:90px;text-align:right;font-size:12.5px;color:#555;flex-shrink:0}
+  .sh-form-row input,.sh-form-row select{height:32px;min-width:0;flex:1;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px;font-size:13px}
+  /* Batch 3: Dashboard 14-card & Finance Home */
+  .sh-db-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px;flex-wrap:wrap}
+  .sh-db-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+  .sh-db-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+  .sh-kpi6{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+  .sh-kpi6-item{padding:12px;border-radius:6px;background:#f8fafc;border:1px solid #eee;cursor:pointer;transition:.12s}
+  .sh-kpi6-item:hover{border-color:#2f7de1;background:#ebf3fd}
+  .sh-kpi6-item small{display:block;font-size:12px;color:#666}
+  .sh-kpi6-item b{display:block;font-size:18px;font-weight:700;color:#333;margin-top:4px;font-variant-numeric:tabular-nums}
+  .sh-fin-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}
+  .sh-fin-tile{border-radius:6px;padding:16px 14px;color:#fff;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+  .sh-fin-tile.b{background:#2f7de1}.sh-fin-tile.g{background:#2eab66}.sh-fin-tile.o{background:#f5a623}.sh-fin-tile.r{background:#f0544f}
+  .sh-fin-tile b{font-size:15px}.sh-fin-tile small{opacity:.9;font-size:12px}
+  .sh-bar-track{height:10px;background:#f0f2f5;border-radius:999px;overflow:hidden}
+  .sh-bar-fill{height:100%;border-radius:999px}
+  .sh-acct-pill{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border:1px solid #eee;border-radius:6px;margin-bottom:6px;cursor:pointer}
+  .sh-acct-pill:hover{border-color:#2f7de1}
+}
+@media (max-width: 768px) {
+  .sh-tabbar,.sh-mods,.sh-co-wrap,.sh-flyout,.sh-fab-yellow{display:none!important}
+}
+/* === End shell6 CSS === */
 </style>
 </head>
 <body>
@@ -24057,6 +24157,232 @@ async function openZwSubscriptionModal() {
       openZwSubscriptionModal();
     } catch (e) { toast(e.message, 'error'); }
   });
+}
+
+/* === shell6 Batch 1: Global Desktop Shell (44px blue topbar, 32px tabs, 120px sidebar flyout, yellow FAB) === */
+const SH_OPEN_TABS = [];
+const SH_MODS = [
+  { id: 'biz', zh: '业务', en: 'Business', sw: 'Biashara', go: 'dashboard', pages: ['dashboard','sales','purchase','inventory','projects','contracts','hr','leave','products','warehouses','carriers'] },
+  { id: 'fin', zh: '财务', en: 'Finance', sw: 'Fedha', go: 'finance', pages: ['finance'] },
+  { id: 'bi', zh: '经营分析', en: 'Analytics', sw: 'Uchambuzi', go: 'reports', pages: ['reports'] },
+  { id: 'crm', zh: '客户', en: 'Customers', sw: 'Wateja', go: 'customers', pages: ['customers','suppliers'] },
+  { id: 'set', zh: '设置', en: 'Settings', sw: 'Mipangilio', go: 'settings', pages: ['settings','feedback'] },
+];
+const SH_PAGE_LABELS = {
+  dashboard: ['看板', 'Dashboard', 'Dashibodi'],
+  sales: ['销售', 'Sales', 'Mauzo'],
+  purchase: ['采购', 'Purchasing', 'Ununuzi'],
+  inventory: ['库存', 'Inventory', 'Hisa'],
+  products: ['商品', 'Products', 'Bidhaa'],
+  customers: ['客户', 'Customers', 'Wateja'],
+  suppliers: ['供应商', 'Suppliers', 'Wasambazaji'],
+  finance: ['财务', 'Finance', 'Fedha'],
+  reports: ['报表', 'Reports', 'Ripoti'],
+  projects: ['项目', 'Projects', 'Miradi'],
+  contracts: ['合同', 'Contracts', 'Mikataba'],
+  hr: ['人事', 'HR', 'Wafanyakazi'],
+  leave: ['请假', 'Leave', 'Likizo'],
+  settings: ['设置', 'Settings', 'Mipangilio'],
+  feedback: ['关于', 'About', 'Kuhusu'],
+};
+function shActiveMod(p) {
+  for (const m of SH_MODS) if (m.pages.includes(p)) return m.id;
+  return 'biz';
+}
+function ensureShell6Desktop() {
+  if (window.innerWidth <= 768) return;
+  const topbar = document.querySelector('.topbar');
+  const main = document.querySelector('.main');
+  if (!topbar || !main) return;
+
+  // 1. Company / Ledger 2-line dropdown (left of topbar)
+  if (!document.getElementById('shCoWrap')) {
+    const coWrap = document.createElement('div');
+    coWrap.id = 'shCoWrap';
+    coWrap.className = 'sh-co-wrap';
+    coWrap.innerHTML = `<div class="sh-co-logo">E</div>
+      <button type="button" class="sh-co-btn" id="shCoBtn">
+        <b id="shCoName">${esc(db.settings?.company || 'x.erp')}</b>
+        <small id="shLgName">${esc(ui.zwActiveLedgerName || 'Default Book')} ▾</small>
+      </button>
+      <div class="sh-co-drop" id="shCoDrop"></div>`;
+    topbar.prepend(coWrap);
+    coWrap.querySelector('#shCoBtn').onclick = async e => {
+      e.stopPropagation();
+      const dd = document.getElementById('shCoDrop');
+      const open = dd.classList.toggle('open');
+      if (!open) return;
+      const d = await api('GET', '/api/ledgers').catch(() => ({ activeLedgerId: 'default', items: [] }));
+      ui.zwLedgers = d.items || [];
+      dd.innerHTML = (ui.zwLedgers || []).map(l => `<div class="sh-co-item ${l.id === d.activeLedgerId ? 'active' : ''}" data-sh-lg="${esc(l.id)}"><span>${esc(l.name)}</span><span>${l.id === d.activeLedgerId ? '✓' : ''}</span></div>`).join('')
+        + `<div class="sh-co-foot" id="shGoLedgersMgr"><span>${mbhTxt('账本管理', 'Ledger Management', 'Usimamizi wa Daftari')}</span><span>›</span></div>`;
+      dd.querySelectorAll('[data-sh-lg]').forEach(el => el.onclick = async () => {
+        dd.classList.remove('open');
+        await zwSelectLedger(el.dataset.shLg);
+        refreshShell6Header();
+        if (typeof render === 'function') render();
+      });
+      dd.querySelector('#shGoLedgersMgr').onclick = () => { dd.classList.remove('open'); openZwLedgersManagerModal(); };
+    };
+    document.addEventListener('click', () => document.getElementById('shCoDrop')?.classList.remove('open'));
+  }
+
+  // 2. Center 5 module tabs (业务 / 财务 / 经营分析 / 客户 / 设置)
+  if (!document.getElementById('shMods')) {
+    const mods = document.createElement('div');
+    mods.id = 'shMods';
+    mods.className = 'sh-mods';
+    mods.innerHTML = SH_MODS.map(m => `<button type="button" class="sh-mod" data-sh-mod="${m.id}">${esc(mbhTxt(m.zh, m.en, m.sw))}</button>`).join('');
+    const coWrap = document.getElementById('shCoWrap');
+    coWrap.after(mods);
+    mods.onclick = e => {
+      const b = e.target.closest('[data-sh-mod]'); if (!b) return;
+      const m = SH_MODS.find(x => x.id === b.dataset.shMod);
+      if (m) go(m.go);
+    };
+  }
+
+  // 3. 32px open-page tab bar above #view
+  if (!document.getElementById('shTabBar')) {
+    const tb = document.createElement('div');
+    tb.id = 'shTabBar';
+    tb.className = 'sh-tabbar';
+    const view = document.getElementById('view');
+    if (view) main.insertBefore(tb, view);
+    tb.onclick = e => {
+      const x = e.target.closest('[data-sh-close]');
+      if (x) {
+        e.stopPropagation();
+        const id = x.dataset.shClose;
+        const idx = SH_OPEN_TABS.indexOf(id);
+        if (idx >= 0) SH_OPEN_TABS.splice(idx, 1);
+        if (current() === id) go(SH_OPEN_TABS[SH_OPEN_TABS.length - 1] || 'dashboard');
+        else refreshShell6Header();
+        return;
+      }
+      const t = e.target.closest('[data-sh-tab]');
+      if (t) go(t.dataset.shTab);
+    };
+  }
+
+  // 4. Right topbar quick buttons: Approvals + Reminders red dot
+  const actions = topbar.querySelector('.top-actions');
+  if (actions && !document.getElementById('shRemBtn')) {
+    const rb = document.createElement('button');
+    rb.id = 'shRemBtn';
+    rb.type = 'button';
+    rb.className = 'icon-btn';
+    rb.title = mbhTxt('提醒中心', 'Reminders Center', 'Kituo cha Tahadhari');
+    rb.innerHTML = `<svg class="i" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span class="dot" id="shRemDot"></span>`;
+    rb.onclick = () => openZwRemindersModal();
+    actions.prepend(rb);
+  }
+
+  // 5. Yellow floating quick-add button (#FFC93C)
+  if (!document.getElementById('shFabYellow')) {
+    const fab = document.createElement('button');
+    fab.id = 'shFabYellow';
+    fab.type = 'button';
+    fab.className = 'sh-fab-yellow';
+    fab.title = mbhTxt('记一笔', 'Quick Entry', 'Rekodi ya Haraka');
+    fab.textContent = '+';
+    fab.onclick = () => finAdd();
+    document.body.appendChild(fab);
+  }
+
+  // 6. Flyout mega-menu for Inventory / Reports / Settings / Business
+  ensureShell6Flyout();
+  refreshShell6Header();
+}
+function ensureShell6Flyout() {
+  if (document.getElementById('shFlyout')) return;
+  const fly = document.createElement('div');
+  fly.id = 'shFlyout';
+  fly.className = 'sh-flyout';
+  document.body.appendChild(fly);
+  const menus = {
+    inventory: { cols: 3, groups: [
+      { t: ['出入库管理', 'In/Out', 'Kuingiza/Kutoa'], items: [['采购入库','Purchase In','go:purchase'],['销售出库','Sales Out','go:sales'],['其他入库','Other In','go:inventory'],['其他出库','Other Out','go:inventory'],['调拨','Transfer','go:inventory'],['盘点','Stocktake','go:inventory'],['组装/拆分','Assemble','go:inventory']] },
+      { t: ['查询分析', 'Queries', 'Hoja'], items: [['库存余额','Stock Balance','go:inventory'],['库存流水','Stock Logs','go:inventory'],['库存预警','Low Stock','go:inventory'],['商品档案','Products','go:products']] },
+      { t: ['期初设置', 'Opening', 'Mwanzo'], items: [['期初核对','Opening Check','fn:openZwOpeningCheckModal'],['四步导入','Opening Import','fn:openP1OpeningImportModal']] },
+    ]},
+    finance: { cols: 3, groups: [
+      { t: ['资金与账务', 'Cash & Accounts', 'Fedha'], items: [['收支流水','Cash Flow','fin:flow'],['资金账户','Accounts','fin:acct'],['账户净资产','Net Worth','fn:openZwNetWorthDesktop'],['银行CSV对账','Bank CSV Match','fn:openZwBankReconcileModal']] },
+      { t: ['往来核销', 'AR / AP', 'Madeni'], items: [['应收账款','Receivables','fin:recv'],['应付账款','Payables','fin:pay'],['部分核销','Partial Write-Off','fn:openZwPartialWriteOffModal'],['发票管理','Invoices','fin:inv']] },
+      { t: ['快捷工具', 'Tools', 'Zana'], items: [['记账计算器','Calc Keypad','fn:openZwCalcModal'],['审批与摊销','Approvals','fn:openZwApprovalsModal'],['月结封账','Period Lock','fn:openP1PeriodLockModal'],['固定资产','Fixed Assets','fin:assets']] },
+    ]},
+    settings: { cols: 3, groups: [
+      { t: ['组织权限', 'Org & Roles', 'Ruhusa'], items: [['公司管理/账本','Ledgers','fn:openZwLedgersManagerModal'],['部门管理','Departments','fn:openP1DeptsModal'],['用户权限','Permissions','fn:openZwPermTabsModal'],['订阅管理','Subscriptions','fn:openZwSubscriptionModal']] },
+      { t: ['基础与流程', 'Master & Flow', 'Msingi'], items: [['系统设置','System Settings','go:settings'],['审批流中心','Approvals','fn:openZwApprovalsModal'],['期初核对导入','Opening Check','fn:openZwOpeningCheckModal'],['记事备忘','Notes','fn:openP1NotesModal']] },
+      { t: ['财务与系统', 'Finance & Sys', 'Mfumo'], items: [['汇率/本位币','Currency & FX','go:settings'],['语言/主题','Language & Theme','go:settings'],['提醒中心','Reminders','fn:openZwRemindersModal'],['关于系统','About','go:feedback']] },
+    ]},
+  };
+  let hideTimer = null;
+  const openMenu = key => {
+    const cfg = menus[key];
+    if (!cfg) return;
+    clearTimeout(hideTimer);
+    fly.style.gridTemplateColumns = `repeat(${cfg.cols}, minmax(150px, 1fr))`;
+    fly.innerHTML = cfg.groups.map(g => `<div class="sh-fly-col"><h4>${esc(mbhTxt(g.t[0], g.t[1]))}</h4>${g.items.map(([zh, en, act]) => `<div class="sh-fly-link" data-fly="${esc(act)}">${esc(mbhTxt(zh, en))}</div>`).join('')}</div>`).join('');
+    fly.classList.add('open');
+  };
+  fly.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+  fly.addEventListener('mouseleave', () => { hideTimer = setTimeout(() => fly.classList.remove('open'), 180); });
+  fly.onclick = e => {
+    const el = e.target.closest('[data-fly]'); if (!el) return;
+    fly.classList.remove('open');
+    const act = el.dataset.fly;
+    if (act.startsWith('go:')) go(act.slice(3));
+    else if (act.startsWith('fin:')) { ui.finTab = act.slice(4); go('finance'); }
+    else if (act === 'fn:openZwOpeningCheckModal') openZwOpeningCheckModal();
+    else if (act === 'fn:openP1OpeningImportModal') openP1OpeningImportModal();
+    else if (act === 'fn:openZwNetWorthDesktop') openZwNetWorthModal();
+    else if (act === 'fn:openZwBankReconcileModal') openZwBankReconcileModal();
+    else if (act === 'fn:openZwPartialWriteOffModal') openZwPartialWriteOffModal('customer');
+    else if (act === 'fn:openZwCalcModal') openZwDesktopCalcModal();
+    else if (act === 'fn:openZwApprovalsModal') openZwApprovalsModal();
+    else if (act === 'fn:openP1PeriodLockModal') openP1PeriodLockModal();
+    else if (act === 'fn:openZwLedgersManagerModal') openZwLedgersManagerModal();
+    else if (act === 'fn:openP1DeptsModal') openP1DeptsModal();
+    else if (act === 'fn:openZwPermTabsModal') openZwPermTabsModal();
+    else if (act === 'fn:openZwSubscriptionModal') openZwSubscriptionModal();
+    else if (act === 'fn:openP1NotesModal') openP1NotesModal();
+    else if (act === 'fn:openZwRemindersModal') openZwRemindersModal();
+  };
+  document.addEventListener('mouseover', e => {
+    if (window.innerWidth <= 768) return;
+    const nav = e.target.closest('#nav .nav-item');
+    if (!nav) return;
+    const id = nav.dataset.id || nav.dataset.page || '';
+    if (menus[id]) openMenu(id);
+  });
+  document.getElementById('nav')?.addEventListener('mouseleave', () => {
+    hideTimer = setTimeout(() => fly.classList.remove('open'), 220);
+  });
+}
+function refreshShell6Header() {
+  if (window.innerWidth <= 768) return;
+  const p = typeof current === 'function' ? current() : 'dashboard';
+  const activeMod = shActiveMod(p);
+  document.querySelectorAll('.sh-mod').forEach(b => b.classList.toggle('active', b.dataset.shMod === activeMod));
+  const coEl = document.getElementById('shCoName');
+  const lgEl = document.getElementById('shLgName');
+  if (coEl) coEl.textContent = db.settings?.company || 'x.erp';
+  if (lgEl) lgEl.textContent = (ui.zwActiveLedgerName || 'Default Book') + ' ▾';
+  if (p && !SH_OPEN_TABS.includes(p)) SH_OPEN_TABS.push(p);
+  if (SH_OPEN_TABS.length > 12) SH_OPEN_TABS.shift();
+  const tb = document.getElementById('shTabBar');
+  if (tb) {
+    tb.innerHTML = SH_OPEN_TABS.map(id => {
+      const lbl = SH_PAGE_LABELS[id] ? mbhTxt(...SH_PAGE_LABELS[id]) : id;
+      return `<div class="sh-tab ${id === p ? 'active' : ''}" data-sh-tab="${esc(id)}"><span>${esc(lbl)}</span>${SH_OPEN_TABS.length > 1 ? `<span class="sh-tx" data-sh-close="${esc(id)}">×</span>` : ''}</div>`;
+    }).join('');
+  }
+  const remDot = document.getElementById('shRemDot');
+  if (remDot && Number(ui.zwReminderCount || 0) > 0) {
+    remDot.textContent = ui.zwReminderCount > 99 ? '99+' : String(ui.zwReminderCount);
+    remDot.style.display = 'inline-block';
+  }
 }
 
 const _origEnsureMbhTab = typeof ensureMbhTabBar === 'function' ? ensureMbhTabBar : null;
