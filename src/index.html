@@ -681,6 +681,16 @@ nav{padding:2px 8px}
 .tbl.list-tbl td:first-child,.tbl.list-tbl td a.link[data-act="orderView"]{white-space:nowrap}
 .tbl.list-tbl td:nth-child(2){white-space:nowrap}
 
+
+/* webalign-20261225: layout compactness only, existing colors preserved */
+.p1-alert-chip.empty{background:var(--panel2,#f1f5f9);color:var(--muted,#64748b);border-color:var(--border,#e2e8f0);cursor:default}
+.detail-drawer-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.detail-drawer-kpi{border:1px solid var(--border,#e2e8f0);border-radius:8px;padding:8px 10px}
+.detail-drawer-kpi small{display:block;font-size:11.5px;color:var(--muted,#64748b)}
+.detail-drawer-kpi b{font-size:15px;font-variant-numeric:tabular-nums}
+.detail-drawer-kv{display:grid;grid-template-columns:92px 1fr;gap:6px 10px;font-size:12.5px;margin-bottom:12px}
+.detail-drawer-kv span{color:var(--muted,#64748b)}
+.tbl.list-tbl tr[data-party-row],.tbl.list-tbl td a[data-party-drawer]{cursor:pointer}
 /* === 2026-12-25 Desktop & Mobile UI Alignment + P1 Rings/Drawer === */
 .p1-ring-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}
 .p1-ring-card{display:flex;align-items:center;gap:12px;background:var(--panel,#fff);border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:10px 14px}
@@ -13200,8 +13210,8 @@ function pageParty(type) {
   </div>
   ${unlinked.length && can('grain.create') ? `<div class="note blue mb" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span>另有 <b>${unlinked.length}</b> 张历史粮食单未关联${isC ? '客户' : '供应商'}档案（不会按姓名猜测归集），可手动补关联后计入台账。</span><button class="btn sm primary" data-act="grainBackfill" data-id="${type}">补关联历史粮食单</button></div>` : ''}
   <div class="card">${toolbar(type, {placeholder:'搜索名称 / 联系人 / 电话', filters, buttons:`${moreMenu((can('parties') ? `<button class="btn" data-act="partyImport" data-id="${type}">${ic('upload')}导入</button>` : '') + (can(kind) ? `<button class="btn" data-act="priceImport" data-id="${type}">${ic('upload')}导入专属价</button>` : '') + `<button class="btn" data-act="export" data-id="${type}">${ic('download')}导出</button>`) }<button class="btn primary" data-act="add" data-id="${type}">${ic('plus')}新增${ENT[type].title}</button>`})}<div id="list-${type}"></div></div>`;
-  mountList(type, {rows:() => db[type], search:r => r.name + r.contact + r.phone + (r.ownerName || ''), filters, columns:[
-    {t:'名称', r:r => `<b>${esc(r.name)}</b><div class="sub-t">${esc(r.address || '')}</div>`, s:r => r.name},
+  mountList(type, {rows:() => db[type], search:r => r.name + r.contact + r.phone + (r.ownerName || ''), filters, footer:(pageRows, allRows) => { const pAmt = sum(pageRows, r => partyAmount(r.id)); const aAmt = sum(allRows, r => partyAmount(r.id)); const aDue = sum(allRows, r => partyDue(kind, r.id)); return `<span><b>本页（${pageRows.length}）：</b>${money(pAmt)}</span><span style="margin-left:auto"><b>筛选合计（${allRows.length}）：</b>${money(aAmt)}</span><span>${isC ? '应收余额' : '应付余额'}：<b class="${aDue>0?'neg':''}">${money(aDue)}</b></span>`; }, columns:[
+    {t:'名称', r:r => `<a class="link" data-party-drawer="${type}|${esc(r.id)}" title="${esc(r.name)}"><b>${esc(r.name)}</b></a><div class="sub-t" title="${esc(r.address || '')}">${esc(r.address || '')}</div>`, s:r => r.name},
     {t:'联系人', r:r => `${esc(r.contact)}<div class="sub-t">${esc(r.phone)}</div>`},
     isC ? {t:'等级', r:r => badge(r.level, r.level === 'VIP' ? 'purple plain' : 'primary plain'), s:r => LEVELS.indexOf(r.level)} : {t:'主营类目', r:r => badge(r.category || '-', 'primary plain')},
     ...(isC ? [{t:'负责人', r:r => esc(r.ownerName || r.creator || '-'), s:r => r.ownerName || r.creator || ''}] : []),
@@ -22295,7 +22305,10 @@ function openDetailDrawer(title, bodyHtml, footHtml = '') {
   mask.id = 'p1DetailDrawer';
   mask.className = 'detail-drawer-mask';
   mask.innerHTML = `<div class="detail-drawer"><div class="detail-drawer-head"><span>${esc(title)}</span><button type="button" class="icon-btn sm" id="p1DrawerClose">×</button></div><div class="detail-drawer-body">${bodyHtml}</div>${footHtml ? `<div class="detail-drawer-foot">${footHtml}</div>` : ''}</div>`;
-  mask.onclick = e => { if (e.target === mask || e.target.closest('#p1DrawerClose')) mask.remove(); };
+  const closeDrawer = () => { mask.remove(); document.removeEventListener('keydown', onEsc); };
+  const onEsc = e => { if (e.key === 'Escape') closeDrawer(); };
+  mask.onclick = e => { if (e.target === mask || e.target.closest('#p1DrawerClose')) closeDrawer(); };
+  document.addEventListener('keydown', onEsc);
   document.body.appendChild(mask);
 }
 async function openP1BudgetModal() {
@@ -22353,7 +22366,7 @@ async function hydrateDashboardP1() {
         <div class="p1-ring-card">${svgRing(mb.usedPct, mb.overBudget ? '#dc2626' : '#16a34a')}<div class="rk-meta"><div class="rk-title">本月费用预算 <a class="link" style="font-size:11px;margin-left:4px" onclick="openP1BudgetModal()">设置</a></div><div class="rk-val ${mb.overBudget?'neg':''}">${(mb.usedPct||0).toFixed(1)}%</div><div class="rk-sub">${money(mb.spentTotal)} / ${money(mb.budgetTotal)}</div></div></div>
         <div class="p1-ring-card" style="flex-direction:column;align-items:flex-start;justify-content:center;gap:6px"><div class="rk-title">经营口径与快捷分析</div><div class="ops" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm ${mode==='order'?'primary':''}" data-p1-m="order">按订单</button><button type="button" class="btn sm ${mode==='occurred'?'primary':''}" data-p1-m="occurred">按发生</button><button type="button" class="btn sm" onclick="openP1AgingModal('customer')">账龄分析</button></div></div>
       </div>
-      ${alD.count ? `<div class="p1-alert-strip"><b>预警（${alD.count}）：</b>${alChips}</div>` : ''}`;
+      <div class="p1-alert-strip" id="p1AlertStrip"><b>预警（${alD.count || 0}）：</b>${alD.count ? alChips : '<span class="p1-alert-chip empty">✓ 暂无预警</span>'}</div>`;
     mount.querySelectorAll('[data-p1-m]').forEach(b => b.onclick = () => { ui.p1DashMode = b.dataset.p1M; mount.remove(); hydrateDashboardP1(); });
     mount.querySelectorAll('[data-al-t]').forEach(el => el.onclick = () => {
       const t = el.dataset.alT || '';
@@ -22497,6 +22510,65 @@ function renderMobileBookkeepingHome() {
 window.addEventListener('resize', () => renderMobileBookkeepingHome());
 window.addEventListener('hashchange', () => setTimeout(renderMobileBookkeepingHome, 250));
 document.addEventListener('DOMContentLoaded', () => setTimeout(renderMobileBookkeepingHome, 700));
+
+function openPartyDetailDrawer(type, id) {
+  const isC = type === 'customers', kind = isC ? 'sales' : 'purchase', C = ORD[kind];
+  const r = partyById(type, id); if (!r) return;
+  const om = currencyMoney(kind);
+  const ords = db[C.db].filter(o => o[C.partyKey] === id && o.status !== '已作废').sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const totAmt = sum(ords, o => orderTotalBase(o, kind));
+  const dueAmt = partyDue(kind, id);
+  const paidAmt = Math.max(0, totAmt - dueAmt);
+  const lastDate = ords[0]?.date || '-';
+  const ordRows = ords.slice(0, 10).map(o => `<tr><td><a class="link" data-act="orderView" data-id="${kind}|${esc(o.id)}">${esc(o.no)}</a></td><td>${esc(o.date)}</td><td class="num">${om(orderTotalBase(o, kind))}</td><td>${badge(orderDisplayStatus(kind, o))}</td></tr>`).join('') || '<tr><td colspan="4"><div class="empty">暂无关联单据</div></td></tr>';
+  const body = `
+    <div class="detail-drawer-kpis">
+      <div class="detail-drawer-kpi"><small>${isC ? '累计消费' : '累计采购'}</small><b>${om(totAmt)}</b></div>
+      <div class="detail-drawer-kpi"><small>${isC ? '应收余额' : '应付余额'}</small><b class="${dueAmt>0?'neg':''}">${om(dueAmt)}</b></div>
+      <div class="detail-drawer-kpi"><small>已收 / 已付</small><b class="pos">${om(paidAmt)}</b></div>
+      <div class="detail-drawer-kpi"><small>最近交易</small><b>${esc(lastDate)}</b></div>
+    </div>
+    <div class="detail-drawer-kv">
+      <span>联系人</span><div>${esc(r.contact || '-')}</div>
+      <span>联系电话</span><div>${esc(r.phone || '-')}</div>
+      <span>邮箱</span><div>${esc(r.email || '-')}</div>
+      <span>${isC ? '等级' : '主营类目'}</span><div>${esc((isC ? r.level : r.category) || '-')}</div>
+      <span>税号 / KRA PIN</span><div>${esc(r.kraPin || r.taxId || '-')}</div>
+      <span>地址</span><div>${esc(r.address || '-')}</div>
+      <span>备注</span><div>${esc(r.remark || '-')}</div>
+    </div>
+    <h4 style="margin:10px 0 6px;font-size:13px">最近单据（${ords.length}）</h4>
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>单号</th><th>日期</th><th class="num">金额</th><th>状态</th></tr></thead><tbody>${ordRows}</tbody></table></div>`;
+  const waBtn = r.phone ? `<button type="button" class="btn" id="p1DrWa">WhatsApp 对账</button>` : '';
+  const foot = `${waBtn}<button type="button" class="btn primary" id="p1DrEdit">编辑</button>`;
+  openDetailDrawer((isC ? '客户 · ' : '供应商 · ') + r.name, body, foot);
+  const ed = document.getElementById('p1DrEdit');
+  if (ed) ed.onclick = () => { document.getElementById('p1DetailDrawer')?.remove(); editEntity(type, id); };
+  const wa = document.getElementById('p1DrWa');
+  if (wa) wa.onclick = async () => {
+    try {
+      const res = await api('POST', '/api/statements/whatsapp-link', { phone: r.phone, partyName: r.name, balance: dueAmt, currency: baseCurrency() });
+      window.open(res.url, '_blank', 'noopener');
+    } catch (e) { toast(e.message, 'error'); }
+  };
+}
+document.addEventListener('click', e => {
+  const link = e.target.closest('[data-party-drawer]');
+  if (link) {
+    e.preventDefault();
+    const [t, pid] = link.dataset.partyDrawer.split('|');
+    openPartyDetailDrawer(t, pid);
+    return;
+  }
+  const tr = e.target.closest('#list-customers tbody tr, #list-suppliers tbody tr');
+  if (tr && !e.target.closest('button, a, input, label, .ops')) {
+    const lnk = tr.querySelector('[data-party-drawer]');
+    if (lnk) {
+      const [t, pid] = lnk.dataset.partyDrawer.split('|');
+      openPartyDetailDrawer(t, pid);
+    }
+  }
+});
 </script>
 </body>
 </html>
