@@ -16456,7 +16456,7 @@ function pageFinance() {
   const m = monthKey(today()), mf = db.finance.filter(f => monthKey(f.date) === m && !f.nonCash && f.category !== '固定资产折旧');
   const inc = sum(mf.filter(f => f.type === 'income'), f => financeBase(f)), exp = sum(mf.filter(f => f.type === 'expense'), f => financeBase(f));
   const recv = partyDue('sales'), pay = partyDue('purchase');
-  $('#view').innerHTML = pageHead('财务管理', '收支流水、应收应付与资金概览', `<button class="btn" onclick="openZwBankReconcileModal()">${ic('file')}银行对账</button><button class="btn" onclick="openZwRemindersModal()">${ic('bell')}提醒中心</button><button class="btn primary" data-act="finAdd">${ic('plus')}记一笔</button>`) + `
+  $('#view').innerHTML = pageHead('财务管理', '收支流水、应收应付与资金概览', `<button class="btn" onclick="openZwBankReconcileModal()">${ic('file')}银行对账</button><button class="btn" onclick="openZwRemindersModal()">提醒中心</button><button class="btn primary" data-act="finAdd">${ic('plus')}记一笔</button>`) + `
   <div class="grid g5 mb">
     ${kpi('本月收入', moneyK(inc), 'download', 'green')}
     ${kpi('本月支出', moneyK(exp), 'upload', 'red')}
@@ -22579,9 +22579,10 @@ window.addEventListener('hashchange', () => setTimeout(() => { ensureMobileFab()
 /* === 2026-12-25 Mobile Bookkeeping Home & 5-Tab Bar === */
 function isMobileHomeViewport() { return window.innerWidth <= 768; }
 function mbhTxt(zh, en, sw) {
-  const loc = globalThis.XerpI18n?.getLocale?.() || 'zh-CN';
-  if (loc === 'sw') return sw || en || zh;
-  if (loc === 'en') return en;
+  let loc = String(globalThis.XerpI18n?.getLocale?.() || globalThis.XerpI18n?.getLanguage?.() || '').toLowerCase();
+  if (!loc) { try { loc = String(JSON.parse(localStorage.getItem('erp_prefs') || '{}').language || '').toLowerCase(); } catch {} }
+  if (loc.startsWith('sw')) return sw || en || zh;
+  if (loc.startsWith('en')) return en || zh;
   return zh;
 }
 const ZW_TAB_SVGS = {
