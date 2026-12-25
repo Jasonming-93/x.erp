@@ -11,7 +11,7 @@ const en = JSON.parse(fs.readFileSync(path.join(root, 'src', 'vendor', 'i18n-en.
 test('chong90: finAdd field order aligns with Zhangwang and includes 保存再记 left of 保存', () => {
   const start = html.indexOf('function finAdd(id)');
   assert.ok(start > 0);
-  const block = html.slice(start, start + 3400);
+  const block = html.slice(start, start + 4200);
   const order = ["n:'type'", "n:'party'", "n:'amount'", "n:'date'", "n:'account'", "n:'currency'", "n:'category'", "n:'projectId'", "n:'note'"];
   let prev = -1;
   for (const tok of order) {

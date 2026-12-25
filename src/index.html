@@ -815,6 +815,22 @@ nav{padding:2px 8px}
   .m2-fixed-bar .fb-col{display:flex;flex-direction:column;align-items:center;flex:1;font-variant-numeric:tabular-nums}
   .m2-logout-btn{display:block;width:calc(100% - 24px);margin:14px 12px 18px;padding:11px;border-radius:10px;border:1px solid #fecaca;background:#fff;color:#dc2626;font-size:14px;font-weight:700;cursor:pointer;text-align:center}
   .m2-empty{padding:36px 16px;text-align:center;color:#94a3b8;font-size:13px}
+  /* Zhangwang mobile <=768px design polish (desktop completely untouched) */
+  body.mbh-active,body.m2-sub-active{background:#f5f6f8!important}
+  .mbh-hero,.m2-blue-hero{background:linear-gradient(180deg,#2f7de1 0%,#4590ec 100%)!important;box-shadow:0 2px 10px rgba(47,125,225,.22)}
+  .mbh-card,.m2-card,.m2-total-hero,.m2-ord-card{border-radius:12px!important;box-shadow:0 1px 4px rgba(15,23,42,.05)!important;border:1px solid #eef0f4!important}
+  .mbh-row,.m2-row{min-height:46px;font-size:14px}
+  .mbh-tab{min-height:44px}
+  .mbh-tab.active{color:#2f7de1!important;font-weight:700}
+  .zw-cico{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:14px;flex-shrink:0}
+  .zw-cico.g{background:#10b981}.zw-cico.r{background:#ef4444}.zw-cico.o{background:#f59e0b}.zw-cico.b{background:#2f7de1}.zw-cico.t{background:#0ea5e9}.zw-cico.p{background:#8b5cf6}.zw-cico.s{background:#64748b}
+  .pm-ie-row{grid-template-columns:1fr!important;gap:6px!important}
+  .pm-ie-row > div:last-child{text-align:left!important}
+  #modal .modal{width:100%!important;max-width:100vw!important;border-radius:14px 14px 0 0!important}
+  #modal .m-foot{flex-wrap:wrap!important;gap:8px!important}
+  #modal .m-foot .btn{min-height:40px;flex:1 1 auto}
+  #modal .table-wrap{overflow-x:auto!important;-webkit-overflow-scrolling:touch!important;max-width:100%}
+  .m2-subpage,.mbh-wrap{max-width:100vw;overflow-x:hidden}
 }
 #mform.form-grid{gap:10px 14px}#mform.form-grid .field{gap:3px}#mform.form-grid .field input,#mform.form-grid .field select{height:34px;padding:0 9px;font-size:13px}
 @media (max-width:640px){#mform.form-grid{grid-template-columns:1fr!important}}
@@ -6569,7 +6585,7 @@ async function pageProjectManagement() {
         const net = inc - exp;
         const iw = Math.min(100, Math.round(inc / maxBar * 100));
         const ew = Math.min(100, Math.round(exp / maxBar * 100));
-        return `<div style="padding:8px 0;border-bottom:1px solid var(--border);display:grid;grid-template-columns:160px 1fr 130px;gap:10px;align-items:center">
+        return `<div class="pm-ie-row" style="padding:8px 0;border-bottom:1px solid var(--border);display:grid;grid-template-columns:160px 1fr 130px;gap:10px;align-items:center">
           <button type="button" class="link" style="text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" data-pm-open="${esc(r.id || '')}"><b>${esc(r.name)}</b></button>
           <div style="display:flex;flex-direction:column;gap:3px">
             <div style="display:flex;align-items:center;gap:6px"><div style="height:8px;border-radius:4px;background:#16a34a;width:${iw}%;min-width:${inc>0?'4px':'0'}"></div><span class="sub-t">${bm(inc)}</span></div>
@@ -22624,8 +22640,8 @@ function renderMobileBookkeepingHome() {
       </div>
     </div>
     <div class="mbh-card">
-      <div class="mbh-row" id="mbhGoAcctMgr"><span>🏦</span><span class="mbh-row-lbl">${mbhTxt('账户管理', 'Account Management')}</span><span class="mbh-arr">›</span></div>
-      <div class="mbh-row" data-mbh-fin="flow"><span>📄</span><span class="mbh-row-lbl">${mbhTxt('账目明细', 'Transaction Details')}</span><span class="mbh-arr">›</span></div>
+      <div class="mbh-row" id="mbhGoAcctMgr"><span class="zw-cico b">🏦</span><span class="mbh-row-lbl">${mbhTxt('账户管理', 'Account Management')}</span><span class="mbh-arr">›</span></div>
+      <div class="mbh-row" data-mbh-fin="flow"><span class="zw-cico t">📄</span><span class="mbh-row-lbl">${mbhTxt('账目明细', 'Transaction Details')}</span><span class="mbh-arr">›</span></div>
     </div>
     <button type="button" class="mbh-pencil-fab" id="mbhPencilBtn" aria-label="Quick Add">✎</button>
     <div class="mbh-fab-pop" id="mbhFabPop">
@@ -23385,10 +23401,10 @@ function renderMobileSubpage(mode) {
         <div class="m2-hero-big">${hidden ? '***' : money(invVal)}</div>
       </div>
       <div class="m2-card">
-        <div class="m2-row" data-m2-ol="sales"><span>📤 ${mbhTxt('销售出货', 'Sales Out')}</span><button class="m2-plus" data-m2-new="sales">+</button></div>
-        <div class="m2-row" data-m2-ol="salesReturn"><span>↩️ ${mbhTxt('销售退货', 'Sales Return')}</span><button class="m2-plus" data-m2-new="salesReturn">+</button></div>
-        <div class="m2-row" data-m2-ol="purchase"><span>📥 ${mbhTxt('采购进货', 'Purchase In')}</span><button class="m2-plus" data-m2-new="purchase">+</button></div>
-        <div class="m2-row" data-m2-ol="purchaseReturn"><span>↪️ ${mbhTxt('采购退货', 'Purchase Return')}</span><button class="m2-plus" data-m2-new="purchaseReturn">+</button></div>
+        <div class="m2-row" data-m2-ol="sales"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico g">📤</span>${mbhTxt('销售出货', 'Sales Out')}</span><button class="m2-plus" data-m2-new="sales">+</button></div>
+        <div class="m2-row" data-m2-ol="salesReturn"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico o">↩</span>${mbhTxt('销售退货', 'Sales Return')}</span><button class="m2-plus" data-m2-new="salesReturn">+</button></div>
+        <div class="m2-row" data-m2-ol="purchase"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico b">📥</span>${mbhTxt('采购进货', 'Purchase In')}</span><button class="m2-plus" data-m2-new="purchase">+</button></div>
+        <div class="m2-row" data-m2-ol="purchaseReturn"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico r">↪</span>${mbhTxt('采购退货', 'Purchase Return')}</span><button class="m2-plus" data-m2-new="purchaseReturn">+</button></div>
       </div>
       <div class="m2-card">
         <div class="m2-row" id="m2GoLogs"><span>📋 ${mbhTxt('库存流水', 'Stock Logs')}</span><span>›</span></div>
@@ -23410,22 +23426,22 @@ function renderMobileSubpage(mode) {
   } else if (mode === 'more' || mode === 'settings') {
     root.innerHTML = `<div class="m2-blue-hero" style="padding:14px 16px"><div class="m2-hero-top" style="margin:0"><span>${mbhTxt(mode === 'more' ? '更多' : '设置', mode === 'more' ? 'More' : 'Settings')}</span><span></span></div></div>
       <div class="m2-card"><div class="m2-card-h">${mbhTxt('基础资料', 'Master Data')}</div>
-        <div class="m2-row" data-m2-jump="customers"><span>${mbhTxt('客户管理', 'Customers')}</span><span>›</span></div>
-        <div class="m2-row" data-m2-jump="products"><span>${mbhTxt('产品管理', 'Products')}</span><span>›</span></div>
-        <div class="m2-row" data-m2-jump="projects"><span>${mbhTxt('项目管理', 'Projects')}</span><span>›</span></div>
-        <div class="m2-row" onclick="openP1NotesModal()"><span>${mbhTxt('记事备忘', 'Notes')}</span><span>›</span></div>
+        <div class="m2-row" data-m2-jump="customers"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico g">👥</span>${mbhTxt('客户管理', 'Customers')}</span><span>›</span></div>
+        <div class="m2-row" data-m2-jump="products"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico b">📦</span>${mbhTxt('产品管理', 'Products')}</span><span>›</span></div>
+        <div class="m2-row" data-m2-jump="projects"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico p">📁</span>${mbhTxt('项目管理', 'Projects')}</span><span>›</span></div>
+        <div class="m2-row" onclick="openP1NotesModal()"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico o">📝</span>${mbhTxt('记事备忘', 'Notes')}</span><span>›</span></div>
       </div>
       <div class="m2-card"><div class="m2-card-h">${mbhTxt('账本管理', 'Ledger Management')}</div>
-        <div class="m2-row" onclick="openP1DeptsModal()"><span>${mbhTxt('部门管理', 'Departments')}</span><span>›</span></div>
-        <div class="m2-row" onclick="openZwPermTabsModal()"><span>${mbhTxt('用户权限', 'Permissions')}</span><span>›</span></div>
-        <div class="m2-row" onclick="renderMobileSubpage('networth')"><span>${mbhTxt('账户净资产', 'Account Net Worth')}</span><span>›</span></div>
-        <div class="m2-row" onclick="openP1PeriodLockModal()"><span>${mbhTxt('月结封账', 'Period Lock')}</span><span>›</span></div>
+        <div class="m2-row" onclick="openP1DeptsModal()"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico t">🏢</span>${mbhTxt('部门管理', 'Departments')}</span><span>›</span></div>
+        <div class="m2-row" onclick="openZwPermTabsModal()"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico p">🛡</span>${mbhTxt('用户权限', 'Permissions')}</span><span>›</span></div>
+        <div class="m2-row" onclick="renderMobileSubpage('networth')"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico b">🏦</span>${mbhTxt('账户净资产', 'Account Net Worth')}</span><span>›</span></div>
+        <div class="m2-row" onclick="openP1PeriodLockModal()"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico r">🔒</span>${mbhTxt('月结封账', 'Period Lock')}</span><span>›</span></div>
       </div>
       <div class="m2-card"><div class="m2-card-h">${mbhTxt('设置', 'Settings')}</div>
-        <div class="m2-row" onclick="openZwApprovalsModal()"><span>${mbhTxt('审批与摊销中心', 'Approvals & Amortization')}</span><span>›</span></div>
-        <div class="m2-row" onclick="openZwOpeningCheckModal()"><span>${mbhTxt('期初核对与导入', 'Opening Check & Import')}</span><span>›</span></div>
-        <div class="m2-row" data-m2-jump="settings"><span>${mbhTxt('汇率 / 语言 / 账号安全', 'Rates / Language / Security')}</span><span>›</span></div>
-        <div class="m2-row" data-m2-jump="feedback"><span>${mbhTxt('关于我们', 'About Us')}</span><span>›</span></div>
+        <div class="m2-row" onclick="openZwApprovalsModal()"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico o">✓</span>${mbhTxt('审批与摊销中心', 'Approvals & Amortization')}</span><span>›</span></div>
+        <div class="m2-row" onclick="openZwOpeningCheckModal()"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico t">⚖</span>${mbhTxt('期初核对与导入', 'Opening Check & Import')}</span><span>›</span></div>
+        <div class="m2-row" data-m2-jump="settings"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico s">⚙</span>${mbhTxt('汇率 / 语言 / 账号安全', 'Rates / Language / Security')}</span><span>›</span></div>
+        <div class="m2-row" data-m2-jump="feedback"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico b">ℹ</span>${mbhTxt('关于我们', 'About Us')}</span><span>›</span></div>
       </div>
       <button type="button" class="m2-logout-btn" id="m2LogoutBtn">${mbhTxt('退出登录', 'Log Out')}</button>`;
     root.querySelectorAll('[data-m2-jump]').forEach(el => el.onclick = () => { document.body.classList.remove('m2-sub-active'); go(el.dataset.m2Jump); });
