@@ -544,10 +544,13 @@ function registerP1Routes(ctxApi) {
     return rec;
   }));
 
-  // WhatsApp statement wa.me link generator (manual send only)
+  // WhatsApp statement wa.me link generator (manual send only) with Kenya +254 normalization
   route('POST', '/api/statements/whatsapp-link', ctx => {
     const b = ctx.body || {};
-    const digits = String(b.phone || '').replace(/[^\d]/g, '');
+    let digits = String(b.phone || '').replace(/[^\d]/g, '');
+    if (digits.startsWith('2540') && digits.length === 13) digits = '254' + digits.slice(4);
+    else if (digits.startsWith('0') && digits.length === 10) digits = '254' + digits.slice(1);
+    else if (/^[17]\d{8}$/.test(digits)) digits = '254' + digits;
     if (digits.length < 7) fail('请提供有效电话号码');
     const partyName = str(b.partyName, 100) || 'Customer';
     const balance = round2(num(b.balance));

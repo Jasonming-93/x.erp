@@ -2454,7 +2454,7 @@ const ENT = {
     {n:'defaultBin', l:'默认货位（房间-货架-货位，选填）', type:'combo', opts:() => (db.warehouseBins || []).map(b => b.code), ph:'例如 A区-01架-02位'},
     {n:'remark', l:'备注', type:'textarea', span:1}]},
   customers: {title:'客户', fields:[
-    {n:'name', l:'客户名称', req:1, span:1}, {n:'contact', l:'联系人', req:1}, {n:'phone', l:'联系电话', req:1}, {n:'email', l:'邮箱'},
+    {n:'name', l:'客户名称', req:1, span:1}, {n:'contact', l:'联系人', req:1}, {n:'whatsapp', l:'WhatsApp（+254）', ph:'如 +254712345678'}, {n:'phone', l:'联系电话', req:1}, {n:'email', l:'邮箱'},
     {n:'paymentDays',l:'约定账期（天，0 为现结）',type:'number'},{n:'creditLimit',l:'信用额度（元，0 为不限制；需财务权限修改）',type:'number',money:1},
     {n:'level', l:'客户等级（可选择或直接输入）', type:'combo', opts:() => custLevels(), ph:'如：VIP、批发、零售'}, {n:'openingBalance', l:'期初应收（元，选填）', type:'number', money:1, ph:'接管旧账时填写客户还欠多少'}, {n:'address', l:'地址', span:1},
     {n:'invoiceTitle', l:'开票抬头（选填，留空默认用客户名称）'}, {n:'taxId', l:'纳税人识别号 / 税号（选填）'}, {n:'bankName', l:'开户银行（选填）'}, {n:'bankAccount', l:'银行账号（选填）'}, {n:'regAddress', l:'开票注册地址（选填）'}, {n:'regPhone', l:'开票注册电话（选填）'},
@@ -2462,7 +2462,7 @@ const ENT = {
     {n:'bizLicense', l:'营业执照号（选填）', med:1}, {n:'licenseNo', l:'经营许可证 / 备案号（选填）', span:1, med:1}, {n:'licenseExp', l:'许可证有效期至（选填）', type:'date', med:1},
     {n:'firstStatus', l:'首营企业状态', type:'select', opts:[['', '不标记'], ['待审核', '首营待审核'], ['已通过', '首营已审核']], med:1}]},
   suppliers: {title:'供应商', fields:[
-    {n:'name', l:'供应商名称', req:1, span:1}, {n:'contact', l:'联系人', req:1}, {n:'phone', l:'联系电话', req:1}, {n:'email', l:'邮箱'},
+    {n:'name', l:'供应商名称', req:1, span:1}, {n:'contact', l:'联系人', req:1}, {n:'whatsapp', l:'WhatsApp（+254）', ph:'如 +254712345678'}, {n:'phone', l:'联系电话', req:1}, {n:'email', l:'邮箱'},
     {n:'paymentDays',l:'约定账期（天）',type:'number'},
     {n:'category', l:'主营类目（可选择或直接输入）', type:'combo', opts:() => supCats(), ph:'如：钢材、五金、包装材料'}, {n:'openingBalance', l:'期初应付（元，选填）', type:'number', money:1, ph:'接管旧账时填写还欠供应商多少'}, {n:'address', l:'地址', span:1},
     {n:'invoiceTitle', l:'开票抬头（选填，留空默认用供应商名称）'}, {n:'taxId', l:'纳税人识别号 / 税号（选填）'}, {n:'bankName', l:'开户银行（选填）'}, {n:'bankAccount', l:'银行账号（选填）'}, {n:'regAddress', l:'开票注册地址（选填）'}, {n:'regPhone', l:'开票注册电话（选填）'},
@@ -22600,6 +22600,7 @@ function openPartyDetailDrawer(type, id) {
     </div>
     <div class="detail-drawer-kv">
       <span>联系人</span><div>${esc(r.contact || '-')}</div>
+      <span>WhatsApp</span><div>${esc(r.whatsapp || r.phone || '-')}</div>
       <span>联系电话</span><div>${esc(r.phone || '-')}</div>
       <span>邮箱</span><div>${esc(r.email || '-')}</div>
       <span>${isC ? '等级' : '主营类目'}</span><div>${esc((isC ? r.level : r.category) || '-')}</div>
@@ -22609,15 +22610,16 @@ function openPartyDetailDrawer(type, id) {
     </div>
     <h4 style="margin:10px 0 6px;font-size:13px">最近单据（${ords.length}）</h4>
     <div class="table-wrap"><table class="tbl compact"><thead><tr><th>单号</th><th>日期</th><th class="num">金额</th><th>状态</th></tr></thead><tbody>${ordRows}</tbody></table></div>`;
-  const waBtn = r.phone ? `<button type="button" class="btn" id="p1DrWa">WhatsApp 对账</button>` : '';
+  const waNum = String(r.whatsapp || r.phone || '').trim();
+  const waBtn = `<button type="button" class="btn" id="p1DrWa"${waNum ? '' : ' disabled title="无号码，请先填写 WhatsApp 或电话"'}>WhatsApp 对账</button>`;
   const foot = `${waBtn}<button type="button" class="btn primary" id="p1DrEdit">编辑</button>`;
   openDetailDrawer((isC ? '客户 · ' : '供应商 · ') + r.name, body, foot);
   const ed = document.getElementById('p1DrEdit');
   if (ed) ed.onclick = () => { document.getElementById('p1DetailDrawer')?.remove(); editEntity(type, id); };
   const wa = document.getElementById('p1DrWa');
-  if (wa) wa.onclick = async () => {
+  if (wa && waNum) wa.onclick = async () => {
     try {
-      const res = await api('POST', '/api/statements/whatsapp-link', { phone: r.phone, partyName: r.name, balance: dueAmt, currency: baseCurrency() });
+      const res = await api('POST', '/api/statements/whatsapp-link', { phone: waNum, partyName: r.name, balance: dueAmt, currency: baseCurrency() });
       window.open(res.url, '_blank', 'noopener');
     } catch (e) { toast(e.message, 'error'); }
   };
