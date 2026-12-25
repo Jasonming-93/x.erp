@@ -16028,7 +16028,7 @@ function pageContracts() {
   }
   const f = [{key:'kind', label:'全部类型', options:['销售合同', '采购合同', '通用合同'], test:(r, v) => r.kind === v}, {key:'st', label:'全部状态', options:['草稿', '进行中', '执行中', '已完成', '已终止', '已作废'], test:(r, v) => r.status === v}];
   ctBody.innerHTML = `<div class="card">${toolbar('ctList', {placeholder:'搜索合同编号 / 标题 / 对方单位 / 关联单号', filters:f, buttons:`<button class="btn primary" id="ctAddBtn">${ic('plus')}新建合同</button>`})}<div id="list-ctList"></div></div>`;
-  mountList('ctList', {rows:() => rows, search:r => r.no + r.title + r.partyName + (r.orderNo || ''), filters:f, empty:'暂无合同记录，点击右上角「新建合同」创建', columns:[
+  mountList('ctList', {rows:() => rows, search:r => r.no + r.title + r.partyName + (r.orderNo || ''), filters:f, empty:'暂无合同记录，点击右上角「新建合同」创建', footer:(pageRows, allRows) => { const pTot = sum(pageRows, r => +r.amount || 0); const aTot = sum(allRows, r => +r.amount || 0); return `<span><b>本页（${pageRows.length} 份）：</b>${money(pTot)}</span><span style="margin-left:auto"><b>筛选合计（${allRows.length} 份）：</b>${money(aTot)}</span>`; }, columns:[
     {t:'合同编号', r:r => `<b>${esc(r.no)}</b>`, s:r => r.no},
     {t:'合同标题', r:r => `<b>${esc(r.title)}</b><div class="sub-t">${esc(r.category || r.kind)}${r.sourceSnapshot&&byId(db.sales,r.orderId)?.version!==r.sourceVersion?' · 来源已变化':''}</div>`},
     {t:'对方单位', r:r => esc(r.partyName)},
@@ -22364,7 +22364,7 @@ async function hydrateDashboardP1() {
       <div class="p1-ring-row">
         <div class="p1-ring-card">${svgRing(colPct, '#2563eb')}<div class="rk-meta"><div class="rk-title">回款进度 · ${esc(sumD.modeLabel)}</div><div class="rk-val">${colPct.toFixed(1)}%</div><div class="rk-sub">已回 ${money(sumD.receivedAmount)} / ${money(sumD.salesAmount)}</div></div></div>
         <div class="p1-ring-card">${svgRing(mb.usedPct, mb.overBudget ? '#dc2626' : '#16a34a')}<div class="rk-meta"><div class="rk-title">本月费用预算 <a class="link" style="font-size:11px;margin-left:4px" onclick="openP1BudgetModal()">设置</a></div><div class="rk-val ${mb.overBudget?'neg':''}">${(mb.usedPct||0).toFixed(1)}%</div><div class="rk-sub">${money(mb.spentTotal)} / ${money(mb.budgetTotal)}</div></div></div>
-        <div class="p1-ring-card" style="flex-direction:column;align-items:flex-start;justify-content:center;gap:6px"><div class="rk-title">经营口径与快捷分析</div><div class="ops" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm ${mode==='order'?'primary':''}" data-p1-m="order">按订单</button><button type="button" class="btn sm ${mode==='occurred'?'primary':''}" data-p1-m="occurred">按发生</button><button type="button" class="btn sm" onclick="openP1AgingModal('customer')">账龄分析</button></div></div>
+        <div class="p1-ring-card" style="flex-direction:column;align-items:flex-start;justify-content:center;gap:6px"><div class="rk-title">经营口径与快捷分析</div><div class="ops" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm ${mode==='order'?'primary':''}" data-p1-m="order">按订单</button><button type="button" class="btn sm ${mode==='occurred'?'primary':''}" data-p1-m="occurred">按发生</button><button type="button" class="btn sm" onclick="openP1AgingModal('customer')">账龄分析</button><button type="button" class="btn sm" onclick="openP1AgentsModal()">代理分成</button><button type="button" class="btn sm" onclick="openP1AttrsModal()">属性字典</button><button type="button" class="btn sm" onclick="openP1OpeningImportModal()">期初导入</button><button type="button" class="btn sm" onclick="openP1PrintTplModal()">打印模板</button></div></div>
       </div>
       <div class="p1-alert-strip" id="p1AlertStrip"><b>预警（${alD.count || 0}）：</b>${alD.count ? alChips : '<span class="p1-alert-chip empty">✓ 暂无预警</span>'}</div>`;
     mount.querySelectorAll('[data-p1-m]').forEach(b => b.onclick = () => { ui.p1DashMode = b.dataset.p1M; mount.remove(); hydrateDashboardP1(); });
@@ -22569,6 +22569,118 @@ document.addEventListener('click', e => {
     }
   }
 });
+
+async function openP1AgentsModal() {
+  const list = await api('GET', '/api/agents').catch(() => []);
+  const rowsHtml = (list || []).map(a => `<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.phone || '-')}</td><td class="num">${a.commissionRate || 0}%</td><td>${a.invoiceIssuer === 'agent' ? '代理商' : '我司'}</td></tr>`).join('') || '<tr><td colspan="4"><div class="empty">暂无代理商</div></td></tr>';
+  openModal(`${modalHead('代理商与分成比例')}<div class="m-body">
+    <div class="form-grid" style="margin-bottom:10px">
+      <label class="field"><span>代理商名称 <i>*</i></span><input id="p1AgName" placeholder="例如：Agent Moses"></label>
+      <label class="field"><span>联系电话</span><input id="p1AgPhone" placeholder="+254..."></label>
+      <label class="field"><span>分成比例（%）</span><input id="p1AgRate" type="number" min="0" max="100" step="0.1" value="5"></label>
+      <label class="field"><span>开票方</span><select id="p1AgIssuer"><option value="company">我司</option><option value="agent">代理商</option></select></label>
+    </div>
+    <div style="text-align:right;margin-bottom:10px"><button type="button" class="btn primary sm" id="p1AgAdd">新增代理商</button></div>
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>名称</th><th>电话</th><th class="num">分成比例</th><th>开票方</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
+  </div><div class="m-foot"><button class="btn primary" data-act="closeModal">关闭</button></div>`, 'lg');
+  $('#p1AgAdd').onclick = async () => {
+    try {
+      await api('POST', '/api/agents', { name: $('#p1AgName').value.trim(), phone: $('#p1AgPhone').value.trim(), commissionRate: +$('#p1AgRate').value || 0, invoiceIssuer: $('#p1AgIssuer').value });
+      toast('代理商已新增', 'success');
+      openP1AgentsModal();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+}
+async function openP1AttrsModal() {
+  const list = await api('GET', '/api/product-attributes').catch(() => []);
+  const txt = (list || []).map(a => `${a.name}: ${(a.values || []).join(', ')}`).join('\n');
+  openModal(`${modalHead('产品属性字典')}<div class="m-body">
+    <p class="sub-t" style="margin:0 0 8px">每行一个属性，格式：<code>属性名: 值1, 值2, 值3</code></p>
+    <textarea id="p1AttrText" rows="8" style="width:100%;font-family:monospace" placeholder="Color: Black, White, Blue&#10;Size: S, M, L, XL">${esc(txt)}</textarea>
+  </div><div class="m-foot"><button class="btn" data-act="closeModal">取消</button><button class="btn primary" id="p1AttrSave">保存字典</button></div>`);
+  $('#p1AttrSave').onclick = async () => {
+    try {
+      const attributes = $('#p1AttrText').value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+        const [n, rest] = line.split(/[:：]/);
+        return { name: (n || '').trim(), values: (rest || '').split(/[,，]/).map(x => x.trim()).filter(Boolean) };
+      }).filter(a => a.name);
+      await api('PUT', '/api/product-attributes', { attributes });
+      toast('属性字典已保存', 'success');
+      closeModal();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+}
+function openP1OpeningImportModal() {
+  const tpl = {
+    openingAR: 'partyName,amount,currency,dueDate\nNairobi Mart,5000,KES,2026-12-31',
+    openingAP: 'partyName,amount,currency,dueDate\nShenzhen Supplier,2000,USD,2026-12-31',
+    openingStock: 'sku,name,qty,unitCost\nSKU-01,Solar Lamp,20,500',
+    openingCash: 'accountName,amount,currency\nM-Pesa,15000,KES',
+    products: 'sku,name,unit,cost,price,stock\nP001,Demo Item,pcs,100,180,10',
+    customers: 'name,contact,phone,openingBalance\nClient A,Alice,+254700000001,0',
+    suppliers: 'name,contact,phone,openingBalance\nSupplier A,Bob,+254700000002,0'
+  };
+  let parsedRows = [];
+  const parseCsvText = txt => {
+    const lines = String(txt || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length < 2) return [];
+    const headers = lines[0].split(',').map(h => h.trim());
+    return lines.slice(1).map(l => {
+      const vals = l.split(',').map(v => v.trim());
+      return Object.fromEntries(headers.map((h, i) => [h, vals[i] ?? '']));
+    });
+  };
+  openModal(`${modalHead('期初 / Excel 四步导入向导')}<div class="m-body">
+    <div class="form-grid" style="margin-bottom:8px">
+      <label class="field"><span>导入类型</span><select id="p1ImpType">
+        <option value="openingAR">期初应收</option><option value="openingAP">期初应付</option>
+        <option value="openingStock">期初库存</option><option value="openingCash">期初资金余额</option>
+        <option value="products">商品档案</option><option value="customers">客户档案</option><option value="suppliers">供应商档案</option>
+      </select></label>
+      <label class="field"><span>上传 CSV 文件（选填）</span><input type="file" id="p1ImpFile" accept=".csv,text/csv"></label>
+    </div>
+    <textarea id="p1ImpText" rows="6" style="width:100%;font-family:monospace">${esc(tpl.openingAR)}</textarea>
+    <div id="p1ImpReport" class="sub-t" style="margin-top:8px">步骤：1. 选择类型/粘贴数据 → 2. 校验预览 → 3. 确认导入</div>
+  </div><div class="m-foot"><button class="btn" data-act="closeModal">关闭</button><button class="btn" id="p1ImpVal">校验预览</button><button class="btn primary" id="p1ImpGo">确认导入</button></div>`, 'lg');
+  $('#p1ImpType').onchange = () => { $('#p1ImpText').value = tpl[$('#p1ImpType').value] || ''; };
+  $('#p1ImpFile').onchange = async e => { const f = e.target.files?.[0]; if (f) $('#p1ImpText').value = await f.text(); };
+  $('#p1ImpVal').onclick = async () => {
+    try {
+      parsedRows = parseCsvText($('#p1ImpText').value);
+      const r = await api('POST', '/api/opening-import/validate', { type: $('#p1ImpType').value, rows: parsedRows });
+      $('#p1ImpReport').innerHTML = `共 <b>${r.total}</b> 行 · 通过 <b class="pos">${r.validCount}</b> · 报错 <b class="${r.errorCount?'neg':''}">${r.errorCount}</b>` + (r.errorRows.length ? '<br>' + r.errorRows.map(e => `第 ${e.row} 行：${esc(e.reasons.join('；'))}`).join('<br>') : '');
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  $('#p1ImpGo').onclick = async () => {
+    try {
+      parsedRows = parseCsvText($('#p1ImpText').value);
+      const r = await api('POST', '/api/opening-import/commit', { type: $('#p1ImpType').value, rows: parsedRows });
+      toast(`已导入 ${r.imported} 行，失败 ${r.errorCount} 行`, r.errorCount ? 'info' : 'success');
+      if (typeof reload === 'function') await reload();
+      $('#p1ImpReport').innerHTML = `导入完成：成功 <b class="pos">${r.imported}</b>，失败 <b class="${r.errorCount?'neg':''}">${r.errorCount}</b>（${esc(r.policy || '')}）`;
+    } catch (e) { toast(e.message, 'error'); }
+  };
+}
+async function openP1PrintTplModal() {
+  const cur = await api('GET', '/api/print-templates/custom').catch(() => ({ showLogo: true, showKraPin: true, showVatNo: true, showMpesa: true, showRemarks: true, footerText: 'Thank you for your business.' }));
+  openModal(`${modalHead('打印模板配置')}<div class="m-body">
+    <div style="display:flex;flex-wrap:wrap;gap:10px 18px;margin-bottom:10px">
+      <label class="chk"><input type="checkbox" id="p1PtLogo" ${cur.showLogo!==false?'checked':''}>显示 Logo</label>
+      <label class="chk"><input type="checkbox" id="p1PtKra" ${cur.showKraPin!==false?'checked':''}>显示 KRA PIN</label>
+      <label class="chk"><input type="checkbox" id="p1PtVat" ${cur.showVatNo!==false?'checked':''}>显示 VAT 税号</label>
+      <label class="chk"><input type="checkbox" id="p1PtMpesa" ${cur.showMpesa!==false?'checked':''}>显示 M-Pesa</label>
+      <label class="chk"><input type="checkbox" id="p1PtRem" ${cur.showRemarks!==false?'checked':''}>显示备注</label>
+    </div>
+    <label class="field"><span>页脚文字</span><input id="p1PtFoot" value="${esc(cur.footerText || '')}" placeholder="Thank you for your business."></label>
+  </div><div class="m-foot"><button class="btn" data-act="closeModal">取消</button><button class="btn primary" id="p1PtSave">保存模板</button></div>`);
+  $('#p1PtSave').onclick = async () => {
+    try {
+      await api('PUT', '/api/print-templates/custom', { showLogo: $('#p1PtLogo').checked, showKraPin: $('#p1PtKra').checked, showVatNo: $('#p1PtVat').checked, showMpesa: $('#p1PtMpesa').checked, showRemarks: $('#p1PtRem').checked, footerText: $('#p1PtFoot').value.trim() });
+      toast('打印模板配置已保存', 'success');
+      closeModal();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+}
 </script>
 </body>
 </html>
