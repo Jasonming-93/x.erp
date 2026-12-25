@@ -16650,22 +16650,43 @@ function finAdd(id) {
   const curOpts = isMultiCurrency()
     ? Object.entries(CURRENCIES).map(([c, v]) => [c, `${v[0]} (${c} ${v[1]})`])
     : (() => { const sc = salesCurrency(); const list = [['CNY', '人民币 (CNY ¥)']]; if (sc && sc !== 'CNY' && CURRENCIES[sc]) list.push([sc, `${CURRENCIES[sc][0]} (${sc} ${CURRENCIES[sc][1]})`]); return list; })();
-  formModal({title:f ? '修改记账' : '记一笔', fields:[
+  const submitFin = async (v, keepOpen = false) => {
+    if (!String(v.category || '').trim()) return toast('请填写科目', 'error');
+    if (AUTO_CATS.includes(v.category.trim())) return toast(`「${v.category}」由单据自动生成，请到对应单据里登记`, 'error');
+    if (v.amount <= 0) return toast('金额必须大于 0', 'error');
+    if (v.fxRate === '' || v.fxRate == null || v.currency === baseCurrency()) delete v.fxRate;
+    const ok = await mutate(f ? 'PUT' : 'POST', '/api/finance' + (f ? '/' + f.id : ''), v, f ? '已修改' : '已记账');
+    if (ok !== false && keepOpen && !f) setTimeout(() => finAdd(), 80);
+    return ok;
+  };
+  formModal({title:f ? '修改记账' : '记一笔', okText:f ? '保存' : '保存', fields:[
     {n:'type', l:'收支类型', type:'select', opts:[['expense', '支出'], ['income', '收入']]},
-    {n:'category', l:'科目（可选择或直接输入新科目）', type:'combo', opts:() => finCats(f ? f.type : 'expense'), ph:'如：房租、物流费'},
+    {n:'amount', l:'金额', type:'number', req:1},
+    {n:'date', l:'日期', type:'date', req:1},
+    {n:'account', l:'资金账户', type:'select', opts:acctOpts(f && f.account)},
     {n:'currency', l:'币种', type:'select', opts:curOpts},
     ...(isMultiCurrency() ? [{n:'fxRate', l:`汇率（1 所选币种 = ? ${baseCurrency()}，本位币留空或填 1）`, type:'number', ph:'留空默认使用最新汇率'}] : []),
-    {n:'amount', l:'金额', type:'number', req:1}, {n:'date', l:'日期', type:'date', req:1},
-    {n:'account', l:'资金账户', type:'select', opts:acctOpts(f && f.account)},
+    {n:'category', l:'科目（可选择或直接输入新科目）', type:'combo', opts:() => finCats(f ? f.type : 'expense'), ph:'如：房租、物流费'},
     {n:'projectId', l:'关联项目（选填）', type:'select', opts:[['', '不关联项目'], ...(db.projects || []).map(p => [p.id, p.name])]},
     {n:'note', l:'备注'}],
-    data:f ? {...f, currency:defCur, fxRate:f.currency&&f.currency!==baseCurrency()?f.fxRate:'', projectId:f.projectId||''} : {date:today(), currency:defCur, fxRate:'', account:acctDefault(), projectId:''}, onSubmit:v => {
-      if (!String(v.category || '').trim()) return toast('请填写科目', 'error');
-      if (AUTO_CATS.includes(v.category.trim())) return toast(`「${v.category}」由单据自动生成，请到对应单据里登记`, 'error');
-      if (v.amount <= 0) return toast('金额必须大于 0', 'error');
-      if (v.fxRate === '' || v.fxRate == null || v.currency === baseCurrency()) delete v.fxRate;
-      return mutate(f ? 'PUT' : 'POST', '/api/finance' + (f ? '/' + f.id : ''), v, f ? '已修改' : '已记账');
-    }});
+    data:f ? {...f, currency:defCur, fxRate:f.currency&&f.currency!==baseCurrency()?f.fxRate:'', projectId:f.projectId||''} : {date:today(), currency:defCur, fxRate:'', account:acctDefault(), projectId:''},
+    onSubmit:v => submitFin(v, false)});
+  if (!f) {
+    const foot = document.querySelector('#modal .m-foot');
+    const okBtn = foot?.querySelector('.btn.primary');
+    if (foot && okBtn && !foot.querySelector('#zwSaveAndNew')) {
+      const sn = document.createElement('button');
+      sn.type = 'button'; sn.id = 'zwSaveAndNew'; sn.className = 'btn'; sn.textContent = '保存再记';
+      sn.onclick = () => {
+        const form = document.getElementById('mform');
+        if (!form || !form.reportValidity()) return;
+        const fd = new FormData(form);
+        const v = {}; fd.forEach((val, k) => v[k] = val); v.amount = +v.amount;
+        submitFin(v, true);
+      };
+      foot.insertBefore(sn, okBtn);
+    }
+  }
   const typeSel = $('#mform [name=type]');
   typeSel.onchange = () => { $('#dl-category').innerHTML = finCats(typeSel.value).map(c => `<option value="${esc(c)}">`).join(''); };
 }
@@ -22463,7 +22484,7 @@ async function hydrateDashboardP1() {
       <div class="p1-ring-row">
         <div class="p1-ring-card">${svgRing(colPct, '#2563eb')}<div class="rk-meta"><div class="rk-title">回款进度 · ${esc(sumD.modeLabel)}</div><div class="rk-val">${colPct.toFixed(1)}%</div><div class="rk-sub">已回 ${money(sumD.receivedAmount)} / ${money(sumD.salesAmount)}</div></div></div>
         <div class="p1-ring-card">${svgRing(mb.usedPct, mb.overBudget ? '#dc2626' : '#16a34a')}<div class="rk-meta"><div class="rk-title">本月费用预算 <a class="link" style="font-size:11px;margin-left:4px" onclick="openP1BudgetModal()">设置</a></div><div class="rk-val ${mb.overBudget?'neg':''}">${(mb.usedPct||0).toFixed(1)}%</div><div class="rk-sub">${money(mb.spentTotal)} / ${money(mb.budgetTotal)}</div></div></div>
-        <div class="p1-ring-card" style="flex-direction:column;align-items:flex-start;justify-content:center;gap:6px"><div class="rk-title">经营口径与快捷分析</div><div class="ops" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm ${mode==='order'?'primary':''}" data-p1-m="order">按订单</button><button type="button" class="btn sm ${mode==='occurred'?'primary':''}" data-p1-m="occurred">按发生</button><button type="button" class="btn sm" onclick="openP1AgingModal('customer')">账龄分析</button><button type="button" class="btn sm" onclick="openNetWorthModal()">账户净资产</button><button type="button" class="btn sm" onclick="openZwApprovalsModal()">审批摊销</button><button type="button" class="btn sm" onclick="openZwOpeningCheckModal()">期初核对</button><button type="button" class="btn sm" onclick="openZwPermTabsModal()">权限总览</button><button type="button" class="btn sm" onclick="openP1PeriodLockModal()">月结封账</button><button type="button" class="btn sm" onclick="openP1NotesModal()">记事备忘</button><button type="button" class="btn sm" onclick="openP1DeptsModal()">部门管理</button></div></div>
+        <div class="p1-ring-card" style="flex-direction:column;align-items:flex-start;justify-content:center;gap:6px"><div class="rk-title">经营口径与快捷分析</div><div class="ops" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm ${mode==='order'?'primary':''}" data-p1-m="order">按订单</button><button type="button" class="btn sm ${mode==='occurred'?'primary':''}" data-p1-m="occurred">按发生</button><button type="button" class="btn sm" onclick="openP1AgingModal('customer')">账龄分析</button><button type="button" class="btn sm" onclick="openZwPartialWriteOffModal('customer')">选单收款核销</button><button type="button" class="btn sm" onclick="openNetWorthModal()">账户净资产</button><button type="button" class="btn sm" onclick="openZwApprovalsModal()">审批摊销</button><button type="button" class="btn sm" onclick="openZwOpeningCheckModal()">期初核对</button><button type="button" class="btn sm" onclick="openZwPermTabsModal()">权限总览</button><button type="button" class="btn sm" onclick="openP1PeriodLockModal()">月结封账</button><button type="button" class="btn sm" onclick="openP1NotesModal()">记事备忘</button><button type="button" class="btn sm" onclick="openP1DeptsModal()">部门管理</button></div></div>
       </div>
       <div class="p1-alert-strip" id="p1AlertStrip"><b>预警（${alD.count || 0}）：</b>${alD.count ? alChips : '<span class="p1-alert-chip empty">✓ 暂无预警</span>'}</div>`;
     mount.querySelectorAll('[data-p1-m]').forEach(b => b.onclick = () => { ui.p1DashMode = b.dataset.p1M; mount.remove(); hydrateDashboardP1(); });
@@ -22862,6 +22883,82 @@ async function openP1DeptsModal() {
   });
 }
 
+function openZwPartialWriteOffModal(partyType = 'customer', selectedPartyId = '') {
+  const isCust = partyType === 'customer';
+  const kind = isCust ? 'sales' : 'purchase';
+  const C = ORD[kind];
+  const parties = (isCust ? db.customers : db.suppliers) || [];
+  const partyId = selectedPartyId || (parties[0]?.id || '');
+  const openOrders = (db[C.db] || []).filter(o => o[C.partyKey] === partyId && o.status !== '已作废').map(o => {
+    const tot = orderTotal(o), paid = +(o[C.paidKey] || 0), due = +(Math.max(0, tot - paid).toFixed(2));
+    return { o, tot, paid, due };
+  }).filter(x => x.due > 0.001);
+  const hist = (db.partyPayments || []).filter(p => p.partyType === partyType && p.partyId === partyId).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 8);
+  const title = isCust ? '选单收款核销（部分核销）' : '选单付款核销（部分核销）';
+  openModal(`${modalHead(title)}<div class="m-body">
+    <div class="form-grid" style="margin-bottom:10px">
+      <label class="field"><span>${isCust ? '客户' : '供应商'}</span><select id="zwWoParty">${parties.map(p => `<option value="${esc(p.id)}" ${p.id === partyId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+      <label class="field"><span>${isCust ? '收款账户' : '付款账户'}</span><select id="zwWoAcct">${acctOpts().map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label>
+      <label class="field"><span>日期</span><input type="date" id="zwWoDate" value="${today()}"></label>
+      <label class="field"><span>备注（选填）</span><input id="zwWoNote" placeholder="${isCust ? '如：M-Pesa 部分回款' : '如：部分货款结算'}"></label>
+    </div>
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>选</th><th>单号</th><th>日期</th><th class="num">未结余额</th><th class="num">本次核销金额</th></tr></thead><tbody>
+      ${openOrders.length ? openOrders.map(x => `<tr>
+        <td><input type="checkbox" class="zw-wo-chk" data-oid="${esc(x.o.id)}" data-due="${x.due}" checked></td>
+        <td><b>${esc(x.o.no)}</b></td>
+        <td>${esc(x.o.date || '')}</td>
+        <td class="num neg">${money(x.due)}</td>
+        <td class="num"><input type="number" class="zw-wo-amt select" data-oid="${esc(x.o.id)}" data-due="${x.due}" min="0" max="${x.due}" step="0.01" value="${x.due}" style="width:120px;text-align:right"></td>
+      </tr>`).join('') : `<tr><td colspan="5"><div class="empty">${mbhTxt('该往来单位暂无未结单据', 'No open orders for this party')}</div></td></tr>`}
+    </tbody></table></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-weight:700">
+      <span class="sub-t">${mbhTxt('提示：核销金额不得为负，且不得超过单据未结余额', 'Amount must be non-negative and cannot exceed open balance.')}</span>
+      <span>${mbhTxt('本次合计', 'Total')}: <b id="zwWoSum" class="pos">${money(sum(openOrders, x => x.due))}</b></span>
+    </div>
+    ${hist.length ? `<h4 style="margin:12px 0 6px;font-size:12.5px">${mbhTxt('核销历史（最近 8 笔）', 'Write-off History (Last 8)')}</h4>
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>日期</th><th class="num">金额</th><th>关联单号</th><th>备注</th></tr></thead><tbody>
+      ${hist.map(h => `<tr><td>${esc((h.date || '').slice(0, 10))}</td><td class="num pos">${money(h.amount)}</td><td class="sub-t">${esc((h.appliedOrders || []).map(a => a.no).join(', ') || h.appliedOrderNo || '-')}</td><td class="sub-t">${esc(h.note || '-')}</td></tr>`).join('')}
+    </tbody></table></div>` : ''}
+  </div><div class="m-foot">
+    <button type="button" class="btn" onclick="openZwPartialWriteOffModal('${isCust ? 'supplier' : 'customer'}')">${isCust ? '切换到还欠款' : '切换到收欠款'}</button>
+    <button type="button" class="btn" data-act="closeModal">取消</button>
+    <button type="button" class="btn primary" id="zwWoSave"${openOrders.length ? '' : ' disabled'}>确认核销</button>
+  </div>`, 'lg');
+  const recalc = () => {
+    let tot = 0;
+    document.querySelectorAll('.zw-wo-chk').forEach(chk => {
+      if (!chk.checked) return;
+      const inp = document.querySelector(`.zw-wo-amt[data-oid="${chk.dataset.oid}"]`);
+      tot += Math.max(0, +(inp?.value || 0));
+    });
+    const el = document.getElementById('zwWoSum');
+    if (el) el.textContent = money(tot);
+  };
+  document.querySelectorAll('.zw-wo-chk, .zw-wo-amt').forEach(el => el.addEventListener('input', recalc));
+  document.getElementById('zwWoParty').onchange = e => openZwPartialWriteOffModal(partyType, e.target.value);
+  const saveBtn = document.getElementById('zwWoSave');
+  if (saveBtn) saveBtn.onclick = async () => {
+    const picked = [];
+    for (const chk of document.querySelectorAll('.zw-wo-chk')) {
+      if (!chk.checked) continue;
+      const oid = chk.dataset.oid, due = +chk.dataset.due || 0;
+      const amt = +(document.querySelector(`.zw-wo-amt[data-oid="${oid}"]`)?.value || 0);
+      if (amt < 0) return toast(mbhTxt('核销金额不能为负数', 'Write-off amount cannot be negative'), 'error');
+      if (amt > due + 0.001) return toast(mbhTxt(`核销金额不能超过未结余额 ${due}`, `Write-off amount cannot exceed open balance ${due}`), 'error');
+      if (amt > 0) picked.push({ orderId: oid, amount: +amt.toFixed(2) });
+    }
+    if (!picked.length) return toast(mbhTxt('请至少勾选一张单据并填写核销金额', 'Select at least one order with amount > 0'), 'error');
+    const totalAmt = +picked.reduce((s, x) => s + x.amount, 0).toFixed(2);
+    const common = { partyType, partyId, amount: totalAmt, date: document.getElementById('zwWoDate').value, account: document.getElementById('zwWoAcct').value, note: document.getElementById('zwWoNote').value.trim() };
+    try {
+      if (picked.length === 1) await api('POST', '/api/party-payments', { ...common, orderId: picked[0].orderId });
+      else await api('POST', '/api/party-payments/batch', { ...common, orderIds: picked.map(x => x.orderId), allocations: picked });
+      toast(mbhTxt('核销成功：' + money(totalAmt), 'Write-off saved: ' + money(totalAmt)), 'success');
+      if (typeof reload === 'function') await reload();
+      openZwPartialWriteOffModal(partyType, partyId);
+    } catch (e) { toast(e.message, 'error'); }
+  };
+}
 async function openZwApprovalsModal(tab = 'approvals', statusFilter = 'pending') {
   const stLbl = { pending: '待审核', approved: '已通过', rejected: '已驳回' };
   const stClr = { pending: 'amber', approved: 'green', rejected: 'red' };
@@ -23343,8 +23440,8 @@ function ensureM2FabStack() {
     close();
     const k = b.dataset.m2f;
     if (k === 'income' || k === 'expense') { go('finance'); setTimeout(() => finAdd(), 80); }
-    else if (k === 'recv') { ui.finTab = 'recv'; go('finance'); }
-    else if (k === 'pay') { ui.finTab = 'pay'; go('finance'); }
+    else if (k === 'recv') { openZwPartialWriteOffModal('customer'); }
+    else if (k === 'pay') { openZwPartialWriteOffModal('supplier'); }
     else { go('sales'); setTimeout(() => orderModal('sales'), 80); }
   };
 }
