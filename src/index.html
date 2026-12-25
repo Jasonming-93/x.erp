@@ -6540,13 +6540,57 @@ async function pageProjectManagement() {
   try {
     const rows = await api('GET', '/api/projects');
     if (epoch !== pmPageEpoch || token !== LS.get('token') || current() !== 'projects') return;
+    const pmTab = ui.pmStatusTab || 'active';
+    const isDoneProj = p => ['已完成', '已结项', '已关闭', '已归档'].includes(String(p.status || ''));
+    const activeRows = rows.filter(p => !isDoneProj(p));
+    const doneRows = rows.filter(p => isDoneProj(p));
+    const shownRows = pmTab === 'done' ? doneRows : pmTab === 'all' ? rows : activeRows;
     $('#pmRoot').innerHTML =
-      `<div class="toolbar"><button class="btn primary" id="pmNew" ${can('project.create') ? '' : 'disabled'}>新建项目</button><span class="sub-t">按项目成员及业务权限查看</span></div><div class="table-wrap"><table class="tbl"><thead><tr><th>编号 / 名称</th><th>负责人</th><th>状态</th><th>计划</th><th>进度</th></tr></thead><tbody>${rows.map((p) => `<tr><td><button class="link" data-pm-open="${esc(p.id)}">${esc(p.no || '历史项目')} · ${esc(p.name)}</button></td><td>${esc(p.manager || '')}</td><td>${esc(p.status)}</td><td>${esc(p.startDate)} ~ ${esc(p.endDate)}</td><td>${p.progress.percent}% / 延期 ${p.progress.overdue}</td></tr>`).join('')}</tbody></table></div><div id="pmPnlWrap" style="margin-top:16px"></div><div id="pmDetail"></div>`;
+      `<div class="toolbar" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="pmNew" ${can('project.create') ? '' : 'disabled'}>新建项目</button>
+      <div class="tabs" style="margin:0;display:inline-flex;gap:4px">
+        <button type="button" class="tab ${pmTab==='active'?'on':''}" data-pm-tab="active">进行中（${activeRows.length}）</button>
+        <button type="button" class="tab ${pmTab==='done'?'on':''}" data-pm-tab="done">已完成（${doneRows.length}）</button>
+        <button type="button" class="tab ${pmTab==='all'?'on':''}" data-pm-tab="all">全部（${rows.length}）</button>
+      </div>
+      <span class="sub-t" style="margin-left:auto">按项目成员及业务权限查看</span></div>
+      <div class="table-wrap"><table class="tbl"><thead><tr><th>编号 / 名称</th><th>负责人</th><th>状态</th><th>计划</th><th>进度</th></tr></thead><tbody>${shownRows.length ? shownRows.map((p) => `<tr><td><button class="link" data-pm-open="${esc(p.id)}">${esc(p.no || '历史项目')} · ${esc(p.name)}</button></td><td>${esc(p.manager || '')}</td><td>${badge(esc(p.status || '进行中'), isDoneProj(p) ? 'green' : 'blue')}</td><td>${esc(p.startDate)} ~ ${esc(p.endDate)}</td><td>${p.progress.percent}% / 延期 ${p.progress.overdue}</td></tr>`).join('') : '<tr><td colspan="5"><div class="empty">当前页签暂无项目</div></td></tr>'}</tbody></table></div><div id="pmPnlWrap" style="margin-top:16px"></div><div id="pmDetail"></div>`;
     api('GET', '/api/projects/pnl').then(pnl => {
       const box = $('#pmPnlWrap'); if (!box || !pnl || !pnl.rows?.length) return;
       const bm = currencyMoney('sales', null, pnl.baseCurrency);
-      box.innerHTML = `<div class="card-head" style="padding:8px 0"><h3>项目盈亏汇总（${esc(pnl.baseCurrency)}）</h3></div><div class="table-wrap"><table class="tbl compact"><thead><tr><th>项目</th><th class="num">预算</th><th class="num">应收</th><th class="num">实收</th><th class="num">未收</th><th class="num">成本</th><th class="num">费用</th><th class="num">利润</th><th class="num">回款率</th></tr></thead><tbody>${pnl.rows.map(r => `<tr><td><b>${esc(r.name)}</b>${r.overBudget ? ' ' + badge('超预算', 'red plain') : ''}</td><td class="num">${bm(r.budgetAmount)}</td><td class="num">${bm(r.receivable)}</td><td class="num pos">${bm(r.received)}</td><td class="num ${r.unpaid>0?'neg':''}">${bm(r.unpaid)}</td><td class="num">${bm(r.cost)}</td><td class="num">${bm(r.expense)}</td><td class="num ${r.profit>=0?'pos':'neg'}"><b>${bm(r.profit)}</b></td><td class="num">${r.collectionRatePct.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`;
+      const pmMode = ui.pmIeMode || 'profit';
+      const maxBar = Math.max(1, ...pnl.rows.map(r => {
+        const inc = pmMode === 'cash' ? (+r.received || 0) : (+r.receivable || 0);
+        const exp = pmMode === 'cash' ? (+r.expense || 0) : ((+r.cost || 0) + (+r.expense || 0));
+        return Math.max(inc, exp);
+      }));
+      const barsHtml = pnl.rows.map(r => {
+        const inc = pmMode === 'cash' ? (+r.received || 0) : (+r.receivable || 0);
+        const exp = pmMode === 'cash' ? (+r.expense || 0) : ((+r.cost || 0) + (+r.expense || 0));
+        const net = inc - exp;
+        const iw = Math.min(100, Math.round(inc / maxBar * 100));
+        const ew = Math.min(100, Math.round(exp / maxBar * 100));
+        return `<div style="padding:8px 0;border-bottom:1px solid var(--border);display:grid;grid-template-columns:160px 1fr 130px;gap:10px;align-items:center">
+          <button type="button" class="link" style="text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" data-pm-open="${esc(r.id || '')}"><b>${esc(r.name)}</b></button>
+          <div style="display:flex;flex-direction:column;gap:3px">
+            <div style="display:flex;align-items:center;gap:6px"><div style="height:8px;border-radius:4px;background:#16a34a;width:${iw}%;min-width:${inc>0?'4px':'0'}"></div><span class="sub-t">${bm(inc)}</span></div>
+            <div style="display:flex;align-items:center;gap:6px"><div style="height:8px;border-radius:4px;background:#dc2626;width:${ew}%;min-width:${exp>0?'4px':'0'}"></div><span class="sub-t">${bm(exp)}</span></div>
+          </div>
+          <div style="text-align:right;font-variant-numeric:tabular-nums" class="${net>=0?'pos':'neg'}"><b>${bm(net)}</b></div>
+        </div>`;
+      }).join('');
+      box.innerHTML = `<div class="card-head" style="padding:8px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <h3 style="margin:0">项目收支与盈亏汇总（${esc(pnl.baseCurrency)}）</h3>
+        <div class="ops" style="margin-left:auto;gap:4px">
+          <button type="button" class="btn sm ${pmMode==='profit'?'primary':''}" data-pm-mode="profit">按利润</button>
+          <button type="button" class="btn sm ${pmMode==='cash'?'primary':''}" data-pm-mode="cash">按收付款</button>
+        </div>
+      </div>
+      <div class="card" style="padding:8px 12px;margin-bottom:10px">${barsHtml}</div>
+      <div class="table-wrap"><table class="tbl compact"><thead><tr><th>项目</th><th class="num">预算</th><th class="num">应收</th><th class="num">实收</th><th class="num">未收</th><th class="num">成本</th><th class="num">费用</th><th class="num">利润</th><th class="num">回款率</th></tr></thead><tbody>${pnl.rows.map(r => `<tr><td><b>${esc(r.name)}</b>${r.overBudget ? ' ' + badge('超预算', 'red plain') : ''}</td><td class="num">${bm(r.budgetAmount)}</td><td class="num">${bm(r.receivable)}</td><td class="num pos">${bm(r.received)}</td><td class="num ${r.unpaid>0?'neg':''}">${bm(r.unpaid)}</td><td class="num">${bm(r.cost)}</td><td class="num">${bm(r.expense)}</td><td class="num ${r.profit>=0?'pos':'neg'}"><b>${bm(r.profit)}</b></td><td class="num">${r.collectionRatePct.toFixed(1)}%</td></tr>`).join('')}</tbody></table></div>`;
+      box.querySelectorAll('[data-pm-mode]').forEach(b => b.onclick = () => { ui.pmIeMode = b.dataset.pmMode; pageProjectManagement(); });
+      box.querySelectorAll('[data-pm-open]').forEach(b => b.onclick = () => { if (b.dataset.pmOpen) pmShow(b.dataset.pmOpen); });
     }).catch(() => {});
+    $('#pmRoot').querySelectorAll('[data-pm-tab]').forEach(b => b.onclick = () => { ui.pmStatusTab = b.dataset.pmTab; pageProjectManagement(); });
     $('#pmNew').onclick = () => pmProjectForm();
     $('#pmRoot').onclick = (e) => {
       const b = e.target.closest('[data-pm-open]');
