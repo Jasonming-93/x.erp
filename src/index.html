@@ -2440,7 +2440,8 @@ const ENT = {
   products: {title:'商品', fields:[
     {n:'sku', l:'商品编码', ph:'留空自动生成，例如 P20261114-001'}, {n:'name', l:'商品名称', req:1, span:1}, {n:'spec', l:'规格型号', span:1}, {n:'color', l:'颜色（选填）', ph:'例如 黑色、白色、深蓝'}, {n:'brand', l:'品牌（选填）', ph:'例如 华为、得力'},
     {n:'category', l:'商品分类', type:'combo', opts:cats, ph:'可选择或直接输入'}, {n:'unit', l:'基本单位（库存、成本按它核算）', req:1, type:'combo', opts:units, def:defaultProdUnit},
-    {n:'cost', l:'成本价（CNY）', type:'number', costOnly:1, ph:'选填，不填按 0'}, {n:'price', l:'销售价（销售币种）', type:'number', money:1, ph:'选填，不填按 0'},
+    {n:'cost', l:'成本价（本位币）', type:'number', costOnly:1, ph:'选填，不填按 0'}, {n:'price', l:'销售价（销售币种）', type:'number', money:1, ph:'选填，不填按 0'},
+    {n:'incomeCategory', l:'收入类别（选填）', ph:'例如：商品销售收入'}, {n:'costCategory', l:'成本类别（选填）', ph:'例如：主营业务成本'},
     {n:'stock', l:'期初库存', type:'number', def:0, lockOnEdit:1}, {n:'safety', l:'安全库存', type:'number', def:10},
     {n:'batch', l:'批次 / 保质期管理', type:'select', opts:[['', '不启用'], ['1', '启用（入库记批次，出库先到期先出）']]}, {n:'dec', l:'允许小数数量（按重量 / 长度卖的商品）', type:'select', opts:[['', '否（只能整数）'], ['1', '是（最多四位小数）']]}, {n:'shelfDays', l:'保质期（天，选填）', type:'number', ph:'填了可按生产日期自动算有效期'},
     {n:'serial', l:'序列号管理', type:'select', opts:[['', '不启用'], ['1', '启用（一件一个号，出入库逐件登记）']]},
@@ -22948,7 +22949,7 @@ const RPT12_GROUPS = [
     ['staff_ie', '👤', '职员收支表', 'Staff I/E', () => openEntityIeModal('staff')],
     ['party_ie', '🤝', '往来单位收支表', 'Partner I/E', () => openEntityIeModal('party')],
   ]},
-  { group: ['经营分析', 'Business Analytics'], items: [
+  { group: ['经营分析', 'Business Analysis'], items: [
     ['p_rank', '🏆', '产品销售排行', 'Top Products', () => go('reports')],
     ['c_rank', '⭐', '客户贡献排行', 'Top Customers', () => go('customers')],
     ['s_rank', '🎯', '职员业绩排行', 'Staff Ranking', () => openEntityIeModal('staff')],
