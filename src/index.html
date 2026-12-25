@@ -16844,6 +16844,18 @@ function finAdd(id) {
   const typeSel = $('#mform [name=type]');
   typeSel.onchange = () => { $('#dl-category').innerHTML = finCats(typeSel.value).map(c => `<option value="${esc(c)}">`).join(''); };
   if (typeof attachMobileCalcKeypad === 'function') attachMobileCalcKeypad();
+  // Desktop calc button next to amount input
+  if (!isMobileHomeViewport()) {
+    const amtIn = document.querySelector('#mform [name=amount]');
+    if (amtIn && !document.getElementById('zwDeskCalcInline')) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.id = 'zwDeskCalcInline'; btn.className = 'btn sm';
+      btn.style.marginTop = '4px';
+      btn.textContent = '± ' + mbhTxt('计算器键盘', 'Calc Keypad', 'Kibodi ya Kikokotoo');
+      btn.onclick = () => openZwDesktopCalcModal();
+      amtIn.parentElement.appendChild(btn);
+    }
+  }
 }
 function searchableSelect(id, ph, requireMatch=false, source=null) {
   const select=document.getElementById(id), input=document.createElement('input');
@@ -24383,6 +24395,106 @@ function refreshShell6Header() {
     remDot.textContent = ui.zwReminderCount > 99 ? '99+' : String(ui.zwReminderCount);
     remDot.style.display = 'inline-block';
   }
+}
+
+/* === shell6 Batch 2: Unified Right Drawer, Filter Drawer, Segmented Form, Desktop Calc === */
+function ensureShDrawer() {
+  let mask = document.getElementById('shDrawerMask');
+  let dr = document.getElementById('shDrawer');
+  if (!mask) {
+    mask = document.createElement('div');
+    mask.id = 'shDrawerMask';
+    mask.className = 'sh-drawer-mask';
+    mask.onclick = () => closeShRightDrawer();
+    document.body.appendChild(mask);
+  }
+  if (!dr) {
+    dr = document.createElement('div');
+    dr.id = 'shDrawer';
+    dr.className = 'sh-drawer';
+    document.body.appendChild(dr);
+  }
+  return { mask, dr };
+}
+function closeShRightDrawer() {
+  document.getElementById('shDrawerMask')?.classList.remove('open');
+  document.getElementById('shDrawer')?.classList.remove('open');
+}
+function openShRightDrawer({ title, bodyHtml, footHtml }) {
+  const { mask, dr } = ensureShDrawer();
+  dr.innerHTML = `<div class="sh-drawer-h"><span>${esc(title || '')}</span><button type="button" class="icon-btn sm" onclick="closeShRightDrawer()" aria-label="Close">×</button></div>
+    <div class="sh-drawer-b">${bodyHtml || ''}</div>
+    ${footHtml ? `<div class="sh-drawer-f">${footHtml}</div>` : ''}`;
+  mask.classList.add('open');
+  dr.classList.add('open');
+}
+function openShFilterDrawer(title, fieldsHtml, onApply, onReset) {
+  openShRightDrawer({
+    title: title || mbhTxt('筛选条件', 'Filters', 'Chuja'),
+    bodyHtml: fieldsHtml,
+    footHtml: `<button type="button" class="btn" id="shFiltReset">${mbhTxt('清除', 'Clear', 'Futa')}</button>
+      <button type="button" class="btn" onclick="closeShRightDrawer()">${mbhTxt('取消', 'Cancel', 'Ghairi')}</button>
+      <button type="button" class="btn primary" id="shFiltApply">${mbhTxt('查询', 'Search', 'Tafuta')}</button>`
+  });
+  document.getElementById('shFiltReset')?.addEventListener('click', () => { if (onReset) onReset(); closeShRightDrawer(); });
+  document.getElementById('shFiltApply')?.addEventListener('click', () => { if (onApply) onApply(); closeShRightDrawer(); });
+}
+function openZwDesktopCalcModal() {
+  let expr = '';
+  const amtIn = document.querySelector('#mform [name=amount]');
+  if (amtIn?.value) expr = String(amtIn.value);
+  openModal(`${modalHead(mbhTxt('记账计算器', 'Calc Keypad', 'Kibodi ya Kikokotoo'))}<div class="m-body">
+    <div class="zw-calc-pad" style="display:grid">
+      <div class="zw-calc-expr"><span id="zwDeskCalcText">${esc(expr || '0')}</span><small id="zwDeskCalcRes" style="color:#2f7de1;font-weight:700"></small></div>
+      <div class="zw-calc-grid">
+        ${['C','÷','×','⌫','7','8','9','-','4','5','6','+','1','2','3','=','0','.','00','OK'].map(k => {
+          const cls = k === '=' || k === 'OK' ? 'eq' : (['÷','×','-','+'].includes(k) ? 'op' : (k === 'C' ? 'clr' : ''));
+          return `<button type="button" class="zw-calc-btn ${cls}" data-dck="${k}">${k}</button>`;
+        }).join('')}
+      </div>
+    </div>
+  </div>`, 'sm');
+  const txt = document.getElementById('zwDeskCalcText');
+  const resEl = document.getElementById('zwDeskCalcRes');
+  const upd = () => {
+    txt.textContent = expr || '0';
+    const r = expr ? zwEvalCalcExpr(expr) : null;
+    resEl.textContent = r !== null ? ('= ' + r) : '';
+  };
+  document.querySelectorAll('[data-dck]').forEach(b => b.onclick = () => {
+    const k = b.dataset.dck;
+    if (k === 'C') expr = '';
+    else if (k === '⌫') expr = expr.slice(0, -1);
+    else if (k === '=' || k === 'OK') {
+      const r = zwEvalCalcExpr(expr);
+      if (r !== null && r >= 0) {
+        expr = String(r);
+        if (amtIn) { amtIn.value = String(r); amtIn.dispatchEvent(new Event('input', { bubbles: true })); }
+        if (k === 'OK') { closeModal(); toast(mbhTxt('金额已回填：', 'Amount filled: ', 'Kiasi kimejazwa: ') + r, 'success'); }
+      }
+    } else expr += k;
+    upd();
+  });
+  upd();
+}
+function openZwNetWorthModal() {
+  api('GET', '/api/accounts/net-worth').then(d => {
+    const bm = v => money(v, d?.baseCurrency || baseCurrency());
+    const accts = [...(d?.accounts || [])].sort((a, b) => zwAcctSortRank(a) - zwAcctSortRank(b));
+    openModal(`${modalHead(mbhTxt('账户净资产', 'Account Net Assets', 'Thamani Halisi ya Akaunti'))}<div class="m-body">
+      <div class="sh-db-grid3" style="margin-bottom:10px">
+        <div class="todo" style="cursor:default"><div><small>${mbhTxt('净资产', 'Net Assets', 'Thamani Halisi')}</small><b style="color:#2f7de1">${bm(d.netWorth)}</b></div></div>
+        <div class="todo" style="cursor:default"><div><small>${mbhTxt('资产合计', 'Total Assets', 'Jumla ya Mali')}</small><b>${bm(d.assetsTotal)}</b></div></div>
+        <div class="todo" style="cursor:default"><div><small>${mbhTxt('负债合计', 'Total Liabilities', 'Jumla ya Madeni')}</small><b class="neg">${bm(d.liabilitiesTotal)}</b></div></div>
+      </div>
+      <div class="table-wrap"><table class="tbl compact"><thead><tr><th>${mbhTxt('账户', 'Account', 'Akaunti')}</th><th class="num">${mbhTxt('余额', 'Balance', 'Salio')}</th></tr></thead><tbody>
+      ${accts.map(a => `<tr><td>${zwFmtAcctLabel(a)}</td><td class="num"><b>${bm(a.balance)}</b></td></tr>`).join('')}
+      <tr><td>${mbhTxt('应收账款', 'Receivables', 'AR')}</td><td class="num">${bm(d.receivable)}</td></tr>
+      <tr><td>${mbhTxt('库存商品', 'Inventory Value', 'Hisa')}</td><td class="num">${bm(d.inventoryValue)}</td></tr>
+      <tr><td>${mbhTxt('应付账款', 'Payables', 'AP')}</td><td class="num neg">-${bm(d.payable)}</td></tr>
+      </tbody></table></div>
+    </div><div class="m-foot"><button class="btn" data-act="closeModal">${mbhTxt('关闭', 'Close', 'Funga')}</button></div>`, 'md');
+  }).catch(() => toast(mbhTxt('加载净资产失败', 'Failed to load net assets'), 'error'));
 }
 
 const _origEnsureMbhTab = typeof ensureMbhTabBar === 'function' ? ensureMbhTabBar : null;
