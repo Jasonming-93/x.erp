@@ -18363,6 +18363,7 @@ route('PUT', '/api/ledgers/:id', ctx => tx(() => {
   const rec = get('ledgers', ctx.params.id) || fail('Ledger not found', 404);
   if (ctx.body?.name) rec.name = str(ctx.body.name, 60);
   if (ctx.body?.remark !== undefined) rec.remark = str(ctx.body.remark, 200);
+  if (ctx.body?.disabled !== undefined && !rec.isDefault) rec.disabled = !!ctx.body.disabled;
   put('ledgers', rec);
   audit(ctx, '修改账本', rec.name);
   return { ...rec, summary: ledgerSummary(rec.id) };

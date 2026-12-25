@@ -24613,6 +24613,64 @@ function ensureInventoryNotBlank() {
   }
 }
 
+/* === shell6 Batch 4: Ledger Management Rework (Active/Disabled Tabs, Create Form, Explicit Isolation Notice) === */
+async function openZwLedgersManagerModal(tab = 'active') {
+  const d = await api('GET', '/api/ledgers').catch(() => ({ activeLedgerId: 'default', items: [] }));
+  ui.zwLedgers = d.items || [];
+  const rows = ui.zwLedgers.filter(l => tab === 'disabled' ? !!l.disabled : !l.disabled);
+  const trs = rows.map(l => `<tr>
+    <td><b>${esc(l.name)}</b> ${l.id === d.activeLedgerId ? badge(mbhTxt('当前', 'Active', 'Sasa'), 'blue') : ''}</td>
+    <td>${esc(l.currency || baseCurrency())}</td>
+    <td>${esc(l.createdAt || '-')}</td>
+    <td class="num">${l.summary?.entryCount || 0}</td>
+    <td>
+      <button type="button" class="btn sm primary" data-lg-enter="${esc(l.id)}">${mbhTxt('进入', 'Enter', 'Ingia')}</button>
+      <button type="button" class="btn sm" data-lg-edit="${esc(l.id)}" data-lg-name="${esc(l.name)}">${mbhTxt('编辑', 'Edit', 'Hariri')}</button>
+      ${!l.isDefault ? `<button type="button" class="btn sm" data-lg-toggle="${esc(l.id)}" data-lg-dis="${l.disabled ? '0' : '1'}">${l.disabled ? mbhTxt('启用', 'Enable', 'Washa') : mbhTxt('停用', 'Disable', 'Zima')}</button>` : ''}
+    </td>
+  </tr>`).join('') || `<tr><td colspan="5"><div class="empty">${mbhTxt('暂无账本', 'No ledgers', 'Hakuna daftari')}</div></td></tr>`;
+  openModal(`${modalHead(mbhTxt('账本管理 / 公司管理', 'Ledger & Company Management', 'Usimamizi wa Daftari'))}<div class="m-body">
+    <div style="background:#fff7e6;border:1px solid #fde68a;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;color:#92400e">
+      ${mbhTxt('隔离范围说明：财务手工流水（finance）与手机/桌面看板首页汇总已按账本隔离；销售/采购订单级暂未全模块隔离，请勿误判为全账套物理隔离。', 'Isolation notice: Manual finance entries and home cash-flow summaries are isolated per ledger. Sales/purchase orders are NOT yet fully isolated across ledgers.', 'Tahadhari: Miamala ya fedha na muhtasari wa nyumbani zimetengwa kwa daftari. Oda za mauzo/ununuzi hazijatengwa kikamilifu bado.')}
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
+      <div class="ops" style="gap:6px">
+        <button type="button" class="btn sm ${tab === 'active' ? 'primary' : ''}" onclick="openZwLedgersManagerModal('active')">${mbhTxt('正常', 'Active', 'Hai')}</button>
+        <button type="button" class="btn sm ${tab === 'disabled' ? 'primary' : ''}" onclick="openZwLedgersManagerModal('disabled')">${mbhTxt('停用', 'Disabled', 'Imezimwa')}</button>
+      </div>
+      <button type="button" class="btn primary sm" id="shLgCreateBtn">＋ ${mbhTxt('创建账本', 'Create Ledger', 'Unda Daftari')}</button>
+    </div>
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>${mbhTxt('账套名', 'Ledger Name', 'Jina')}</th><th>${mbhTxt('本币', 'Currency', 'Sarafu')}</th><th>${mbhTxt('初始日期', 'Start Date', 'Tarehe')}</th><th class="num">${mbhTxt('流水笔数', 'Entries', 'Miamala')}</th><th>${mbhTxt('操作', 'Actions', 'Vitendo')}</th></tr></thead><tbody>${trs}</tbody></table></div>
+  </div><div class="m-foot"><button class="btn" data-act="closeModal">${mbhTxt('关闭', 'Close', 'Funga')}</button></div>`, 'lg');
+  document.getElementById('shLgCreateBtn')?.addEventListener('click', () => {
+    const name = prompt(mbhTxt('输入新账本名称（默认本币 KES，初始日期创建后不可改）：', 'New ledger name (default KES, start date immutable):', 'Jina la daftari jipya:'));
+    if (!name || !name.trim()) return;
+    api('POST', '/api/ledgers', { name: name.trim(), currency: baseCurrency() || 'KES' })
+      .then(() => { toast(mbhTxt('已创建账本', 'Ledger created', 'Daftari limeundwa'), 'success'); openZwLedgersManagerModal('active'); })
+      .catch(e => toast(e.message, 'error'));
+  });
+  document.querySelectorAll('[data-lg-enter]').forEach(b => b.onclick = async () => {
+    await zwSelectLedger(b.dataset.lgEnter);
+    refreshShell6Header();
+    closeModal();
+    if (typeof render === 'function') render();
+  });
+  document.querySelectorAll('[data-lg-edit]').forEach(b => b.onclick = () => {
+    const nn = prompt(mbhTxt('修改账本名称：', 'Rename ledger:', 'Badili jina:'), b.dataset.lgName);
+    if (!nn || !nn.trim()) return;
+    api('PUT', '/api/ledgers/' + b.dataset.lgEdit, { name: nn.trim() })
+      .then(() => { toast(mbhTxt('已更新', 'Updated', 'Imesasishwa'), 'success'); openZwLedgersManagerModal(tab); })
+      .catch(e => toast(e.message, 'error'));
+  });
+  document.querySelectorAll('[data-lg-toggle]').forEach(b => b.onclick = () => {
+    const dis = b.dataset.lgDis === '1';
+    if (dis && !confirm(mbhTxt('确认停用该账本？（有数据时不删除历史流水）', 'Disable this ledger? Existing entries will be preserved.', 'Zima daftari hili?'))) return;
+    api('PUT', '/api/ledgers/' + b.dataset.lgToggle, { disabled: dis })
+      .then(() => { toast(mbhTxt('状态已更新', 'Status updated', 'Hali imesasishwa'), 'success'); openZwLedgersManagerModal(tab); })
+      .catch(e => toast(e.message, 'error'));
+  });
+}
+
 const _origEnsureMbhTab = typeof ensureMbhTabBar === 'function' ? ensureMbhTabBar : null;
 window.addEventListener('hashchange', () => setTimeout(() => {
   injectDesktopRpt12Grid();
