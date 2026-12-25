@@ -763,6 +763,44 @@ nav{padding:2px 8px}
   .mbh-tab.active{color:#2563eb;font-weight:700}
   body:not(.mbh-active) #mobileTabBar{display:none!important}
 }
+
+/* === mobile2-20261225: Desktop 12-Report Grid & Mobile Batch 2 Views === */
+.rpt12-wrap{margin:0 0 14px}
+.rpt12-grp{background:var(--panel,#fff);border:1px solid var(--border,#e2e8f0);border-radius:10px;margin-bottom:10px;overflow:hidden}
+.rpt12-grp-h{padding:8px 14px;font-size:12.5px;font-weight:700;color:var(--muted,#475569);background:var(--panel2,#f8fafc);border-bottom:1px solid var(--border,#e2e8f0)}
+.rpt12-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--border,#e2e8f0)}
+.rpt12-item{background:var(--panel,#fff);padding:12px 14px;cursor:pointer;display:flex;align-items:center;gap:10px;border:0;text-align:left;width:100%}
+.rpt12-item:hover{background:var(--panel2,#f8fafc)}
+.rpt12-item .ri-ico{font-size:18px;flex-shrink:0}
+.rpt12-item .ri-lbl{font-size:13px;font-weight:600;color:var(--text,#0f172a)}
+.m2-subpage{display:none}
+@media (max-width:900px){.rpt12-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:768px){
+  body.m2-sub-active .topbar,body.m2-sub-active #mobileTabBar,body.m2-sub-active .mob-fab-wrap{display:none!important}
+  body.m2-sub-active #view{padding:0 0 74px!important}
+  body.m2-sub-active #view > :not(.m2-subpage){display:none!important}
+  .m2-subpage{display:block;background:#f4f6f9;min-height:100vh}
+  .m2-blue-hero{background:linear-gradient(155deg,#2563eb 0%,#3b82f6 70%,#60a5fa 100%);color:#fff;padding:14px 16px 22px}
+  .m2-hero-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-weight:700}
+  .m2-hero-big{font-size:26px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+  .m2-hero-sub{font-size:12px;opacity:.9;text-align:center}
+  .m2-hero-cols{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;text-align:center}
+  .m2-card{background:#fff;border-radius:12px;margin:10px 12px;overflow:hidden;border:1px solid #e5e7eb}
+  .m2-card-h{padding:9px 14px;font-size:12.5px;font-weight:700;color:#64748b;background:#f8fafc;border-bottom:1px solid #f1f5f9}
+  .m2-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid #f1f5f9;cursor:pointer;background:#fff;font-size:13.5px}
+  .m2-row:last-child{border-bottom:0}
+  .m2-plus{width:24px;height:24px;border-radius:50%;background:#eff6ff;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;font-weight:700;border:0}
+  .m2-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#f1f5f9}
+  .m2-gcell{background:#fff;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;text-align:center;border:0;cursor:pointer}
+  .m2-gcell .g-ico{font-size:22px}
+  .m2-whbar{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#fff;border-bottom:1px solid #e5e7eb;gap:8px}
+  .m2-fab-backdrop{display:none;position:fixed;inset:0;background:rgba(15,23,42,.38);backdrop-filter:blur(4px);z-index:82}
+  .m2-fab-backdrop.open{display:block}
+  .m2-fab-stack{display:none;position:fixed;right:18px;bottom:140px;flex-direction:column;gap:10px;align-items:flex-end;z-index:83}
+  .m2-fab-stack.open{display:flex}
+  .m2-fab-item{display:flex;align-items:center;gap:8px;background:#fff;padding:6px 12px 6px 8px;border-radius:999px;box-shadow:0 4px 12px rgba(15,23,42,.16);border:0;font-size:13px;font-weight:600;cursor:pointer}
+  .m2-fab-dot{width:28px;height:28px;border-radius:50%;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
+}
 #mform.form-grid{gap:10px 14px}#mform.form-grid .field{gap:3px}#mform.form-grid .field input,#mform.form-grid .field select{height:34px;padding:0 9px;font-size:13px}
 @media (max-width:640px){#mform.form-grid{grid-template-columns:1fr!important}}
 .more-menu{position:relative;display:inline-block}
@@ -22424,7 +22462,7 @@ function ensureMbhTabBar() {
   bar.onclick = e => {
     const b = e.target.closest('[data-mbhtab]'); if (!b) return;
     const k = b.dataset.mbhtab;
-    if (k === 'more') { document.querySelector('.topbar .icon-btn, #menuBtn')?.click(); if (document.querySelector('.sidebar')) document.querySelector('.sidebar').classList.toggle('open'); return; }
+    if (k === 'more') { renderMobileSubpage('more'); return; }
     go(k);
   };
 }
@@ -22497,7 +22535,7 @@ function renderMobileBookkeepingHome() {
   view.prepend(wrap);
   wrap.querySelector('#mbhMenuBtn').onclick = () => document.querySelector('.sidebar')?.classList.toggle('open');
   wrap.querySelector('#mbhBellBtn').onclick = () => go('reports');
-  wrap.querySelector('#mbhPencilBtn').onclick = () => wrap.querySelector('#mbhFabPop').classList.toggle('open');
+  wrap.querySelector('#mbhPencilBtn').onclick = () => { ensureM2FabStack(); document.getElementById('m2FabBackdrop')?.classList.toggle('open'); document.getElementById('m2FabStack')?.classList.toggle('open'); };
   wrap.querySelectorAll('[data-mbh-go]').forEach(el => el.onclick = () => go(el.dataset.mbhGo));
   wrap.querySelectorAll('[data-mbh-fin]').forEach(el => el.onclick = () => { ui.finTab = el.dataset.mbhFin; go('finance'); });
   wrap.querySelectorAll('[data-mbh-new]').forEach(el => el.onclick = () => {
@@ -22745,6 +22783,186 @@ async function openP1DeptsModal() {
     try { await api('DELETE', '/api/departments/' + b.dataset.dpDel); openP1DeptsModal(); } catch (e) { toast(e.message, 'error'); }
   });
 }
+
+/* === mobile2-20261225: Desktop 12-Report Grid & Mobile Batch 2 === */
+const RPT12_GROUPS = [
+  { group: ['资产负债', 'Balance Sheet'], items: [
+    ['bs', '🏦', '资产负债表', 'Balance Sheet', () => openNetWorthModal()],
+    ['ab', '💰', '账户余额表', 'Account Balances', () => openNetWorthModal()],
+    ['ar_age', '📅', '应收账龄表', 'AR Aging', () => openP1AgingModal('customer')],
+    ['ap_age', '🗓️', '应付账龄表', 'AP Aging', () => openP1AgingModal('supplier')],
+  ]},
+  { group: ['收支利润', 'Income & Profit'], items: [
+    ['pl', '📈', '利润表', 'Profit & Loss', () => openProfitPeriodsModal('month')],
+    ['cf', '💧', '现金流量表', 'Cash Flow', () => { ui.finTab = 'flow'; go('finance'); }],
+    ['prj_ie', '📁', '项目收支表', 'Project I/E', () => go('projects')],
+    ['dept_ie', '🏢', '部门收支表', 'Department I/E', () => openEntityIeModal('department')],
+    ['staff_ie', '👤', '职员收支表', 'Staff I/E', () => openEntityIeModal('staff')],
+    ['party_ie', '🤝', '往来单位收支表', 'Partner I/E', () => openEntityIeModal('party')],
+  ]},
+  { group: ['经营分析', 'Business Analytics'], items: [
+    ['p_rank', '🏆', '产品销售排行', 'Top Products', () => go('reports')],
+    ['c_rank', '⭐', '客户贡献排行', 'Top Customers', () => go('customers')],
+    ['s_rank', '🎯', '职员业绩排行', 'Staff Ranking', () => openEntityIeModal('staff')],
+    ['so_det', '🧾', '销售产品明细', 'Sales Details', () => go('sales')],
+    ['po_det', '🛒', '采购产品明细', 'Purchase Details', () => go('purchase')],
+    ['so_gp', '📊', '销售订单毛利', 'Order Gross Profit', () => go('reports')],
+  ]},
+];
+async function openProfitPeriodsModal(gran = 'month') {
+  const d = await api('GET', '/api/reports/profit-periods?granularity=' + gran).catch(() => ({ rows: [], baseCurrency: baseCurrency() }));
+  const bm = v => money(v, d.baseCurrency);
+  openModal(`${modalHead('利润表（月度 / 季度）')}<div class="m-body">
+    <div class="ops" style="margin-bottom:10px;gap:6px">
+      <button class="btn sm ${gran==='month'?'primary':''}" onclick="openProfitPeriodsModal('month')">月度</button>
+      <button class="btn sm ${gran==='quarter'?'primary':''}" onclick="openProfitPeriodsModal('quarter')">季度</button>
+    </div>
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>期间</th><th class="num">收入</th><th class="num">支出</th><th class="num">利润</th></tr></thead><tbody>
+      ${(d.rows || []).map(r => `<tr><td><b>${esc(r.period)}</b></td><td class="num">${bm(r.revenue)}</td><td class="num neg">${bm(r.expense)}</td><td class="num ${r.profit>=0?'pos':'neg'}"><b>${bm(r.profit)}</b></td></tr>`).join('') || '<tr><td colspan="4"><div class="empty">暂无数据</div></td></tr>'}
+    </tbody></table></div>
+  </div><div class="m-foot"><button class="btn primary" data-act="closeModal">关闭</button></div>`, 'lg');
+}
+async function openEntityIeModal(dim = 'party') {
+  const d = await api('GET', '/api/reports/entity-ie?dim=' + dim).catch(() => ({ rows: [], baseCurrency: baseCurrency() }));
+  const bm = v => money(v, d.baseCurrency);
+  const titleMap = { department: '部门收支表', staff: '职员收支表', party: '往来单位收支表' };
+  openModal(`${modalHead(titleMap[dim] || '收支汇总')}<div class="m-body">
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>名称</th><th class="num">收入</th><th class="num">支出</th><th class="num">净额</th><th class="num">笔数</th></tr></thead><tbody>
+      ${(d.rows || []).map(r => `<tr><td><b>${esc(r.name)}</b></td><td class="num pos">${bm(r.income)}</td><td class="num neg">${bm(r.expense)}</td><td class="num ${r.net>=0?'pos':'neg'}"><b>${bm(r.net)}</b></td><td class="num">${r.count}</td></tr>`).join('') || '<tr><td colspan="5"><div class="empty">暂无数据</div></td></tr>'}
+    </tbody></table></div>
+  </div><div class="m-foot"><button class="btn primary" data-act="closeModal">关闭</button></div>`, 'lg');
+}
+async function openNetWorthModal() {
+  const d = await api('GET', '/api/accounts/net-worth').catch(() => null);
+  if (!d) return toast('加载净资产失败', 'error');
+  const bm = v => money(v, d.baseCurrency);
+  openModal(`${modalHead('账户净资产 · 资产负债表')}<div class="m-body">
+    <div class="grid g3" style="gap:8px;margin-bottom:10px">
+      <div class="todo" style="cursor:default"><div><small>净资产</small><b>${bm(d.netWorth)}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>总资产</small><b class="pos">${bm(d.assetsTotal)}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>总负债</small><b class="neg">${bm(d.liabilitiesTotal)}</b></div></div>
+    </div>
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>项目</th><th class="num">余额</th></tr></thead><tbody>
+      ${(d.accounts || []).map(a => `<tr><td>${esc(a.name)} <span class="sub-t">${esc(a.kind)}</span></td><td class="num">${bm(a.balance)}</td></tr>`).join('')}
+      <tr><td>应收账款</td><td class="num">${bm(d.receivable)}</td></tr>
+      <tr><td>库存商品</td><td class="num">${bm(d.inventoryValue)}</td></tr>
+      <tr><td><b>应付账款（负债）</b></td><td class="num neg">-${bm(d.payable)}</td></tr>
+    </tbody></table></div>
+  </div><div class="m-foot"><button class="btn" onclick="closeModal();ui.finTab='acct';go('finance')">添加 / 管理账户</button><button class="btn primary" data-act="closeModal">关闭</button></div>`, 'lg');
+}
+function injectDesktopRpt12Grid() {
+  if (isMobileHomeViewport() || current() !== 'reports') return;
+  const view = document.getElementById('view');
+  if (!view || document.getElementById('rpt12Wrap')) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'rpt12Wrap';
+  wrap.className = 'rpt12-wrap';
+  wrap.innerHTML = RPT12_GROUPS.map((g, gi) => `<div class="rpt12-grp"><div class="rpt12-grp-h">${esc(mbhTxt(g.group[0], g.group[1]))}</div><div class="rpt12-grid">${g.items.map((it, ii) => `<button type="button" class="rpt12-item" data-r12="${gi}|${ii}"><span class="ri-ico">${it[1]}</span><span class="ri-lbl">${esc(mbhTxt(it[2], it[3]))}</span></button>`).join('')}</div></div>`).join('');
+  const tabsEl = view.querySelector('.tabs') || view.querySelector('.page-head');
+  if (tabsEl) tabsEl.after(wrap); else view.prepend(wrap);
+  wrap.querySelectorAll('[data-r12]').forEach(b => b.onclick = () => {
+    const [gi, ii] = b.dataset.r12.split('|').map(Number);
+    RPT12_GROUPS[gi].items[ii][4]();
+  });
+}
+function renderMobileSubpage(mode) {
+  const view = document.getElementById('view');
+  if (!view || !isMobileHomeViewport()) { document.body.classList.remove('m2-sub-active'); return; }
+  document.body.classList.remove('mbh-active');
+  document.body.classList.add('m2-sub-active');
+  ensureMbhTabBar();
+  document.getElementById('m2SubRoot')?.remove();
+  const root = document.createElement('div');
+  root.id = 'm2SubRoot';
+  root.className = 'm2-subpage';
+
+  if (mode === 'inventory') {
+    const invVal = sum(db.products || [], p => Math.max(0, +p.stock || 0) * Math.max(0, +p.cost || 0));
+    const hidden = !!ui.m2HideInv;
+    root.innerHTML = `
+      <div class="m2-blue-hero">
+        <div class="m2-hero-top"><span>${mbhTxt('库存', 'Inventory')}</span><button type="button" class="mbh-top-btn" id="m2InvEye">${hidden ? '👁' : '🙈'}</button></div>
+        <div class="m2-hero-sub">${mbhTxt('库存余额', 'Inventory Value')}</div>
+        <div class="m2-hero-big">${hidden ? '***' : money(invVal)}</div>
+      </div>
+      <div class="m2-card">
+        <div class="m2-row" data-m2-go="sales"><span>📤 ${mbhTxt('销售出货', 'Sales Out')}</span><button class="m2-plus" data-m2-new="sales">+</button></div>
+        <div class="m2-row" data-m2-go="sales"><span>↩️ ${mbhTxt('销售退货', 'Sales Return')}</span><button class="m2-plus" data-m2-new="salesReturn">+</button></div>
+        <div class="m2-row" data-m2-go="purchase"><span>📥 ${mbhTxt('采购进货', 'Purchase In')}</span><button class="m2-plus" data-m2-new="purchase">+</button></div>
+        <div class="m2-row" data-m2-go="purchase"><span>↪️ ${mbhTxt('采购退货', 'Purchase Return')}</span><button class="m2-plus" data-m2-new="purchaseReturn">+</button></div>
+      </div>
+      <div class="m2-card">
+        <div class="m2-card-h">${mbhTxt('库存管理', 'Inventory Management')}</div>
+        ${[['other_in','其他入库','Other In'],['other_out','其他出库','Other Out'],['transfer','调拨','Transfer'],['check','盘点','Stocktake'],['assemble','组装','Assemble'],['disassemble','拆分','Disassemble'],['cost','库存成本调整','Cost Adjust']].map(([k,z,e]) => `<div class="m2-row" data-m2-inv="${k}"><span>${mbhTxt(z,e)}</span><button class="m2-plus">+</button></div>`).join('')}
+      </div>`;
+    root.querySelector('#m2InvEye').onclick = () => { ui.m2HideInv = !ui.m2HideInv; renderMobileSubpage('inventory'); };
+    root.querySelectorAll('[data-m2-new]').forEach(b => b.onclick = ev => { ev.stopPropagation(); document.body.classList.remove('m2-sub-active'); go(b.dataset.m2New.includes('sales') ? 'sales' : 'purchase'); setTimeout(() => orderModal(b.dataset.m2New), 80); });
+    root.querySelectorAll('[data-m2-go]').forEach(el => el.onclick = () => { document.body.classList.remove('m2-sub-active'); go(el.dataset.m2Go); });
+    root.querySelectorAll('[data-m2-inv]').forEach(el => el.onclick = () => { document.body.classList.remove('m2-sub-active'); go('inventory'); });
+  } else if (mode === 'reports') {
+    root.innerHTML = `<div class="m2-blue-hero" style="padding:14px 16px"><div class="m2-hero-top" style="margin:0"><span>${mbhTxt('报表', 'Reports')}</span><span></span></div></div>`
+      + RPT12_GROUPS.map((g, gi) => `<div class="m2-card"><div class="m2-card-h">${esc(mbhTxt(g.group[0], g.group[1]))}</div><div class="m2-grid3">${g.items.map((it, ii) => `<button type="button" class="m2-gcell" data-mr12="${gi}|${ii}"><span class="g-ico">${it[1]}</span><span>${esc(mbhTxt(it[2], it[3]))}</span></button>`).join('')}</div></div>`).join('');
+    root.querySelectorAll('[data-mr12]').forEach(b => b.onclick = () => { const [gi, ii] = b.dataset.mr12.split('|').map(Number); RPT12_GROUPS[gi].items[ii][4](); });
+  } else if (mode === 'more' || mode === 'settings') {
+    root.innerHTML = `<div class="m2-blue-hero" style="padding:14px 16px"><div class="m2-hero-top" style="margin:0"><span>${mbhTxt(mode === 'more' ? '更多' : '设置', mode === 'more' ? 'More' : 'Settings')}</span><span></span></div></div>
+      <div class="m2-card"><div class="m2-card-h">${mbhTxt('基础资料', 'Master Data')}</div>
+        <div class="m2-row" data-m2-jump="customers"><span>${mbhTxt('客户管理', 'Customers')}</span><span>›</span></div>
+        <div class="m2-row" data-m2-jump="products"><span>${mbhTxt('产品管理', 'Products')}</span><span>›</span></div>
+        <div class="m2-row" data-m2-jump="projects"><span>${mbhTxt('项目管理', 'Projects')}</span><span>›</span></div>
+        <div class="m2-row" onclick="openP1NotesModal()"><span>${mbhTxt('记事备忘', 'Notes')}</span><span>›</span></div>
+      </div>
+      <div class="m2-card"><div class="m2-card-h">${mbhTxt('账本管理', 'Ledger Management')}</div>
+        <div class="m2-row" onclick="openP1DeptsModal()"><span>${mbhTxt('部门管理', 'Departments')}</span><span>›</span></div>
+        <div class="m2-row" onclick="openNetWorthModal()"><span>${mbhTxt('账户净资产', 'Account Net Worth')}</span><span>›</span></div>
+        <div class="m2-row" onclick="openP1PeriodLockModal()"><span>${mbhTxt('月结封账', 'Period Lock')}</span><span>›</span></div>
+      </div>
+      <div class="m2-card"><div class="m2-card-h">${mbhTxt('设置', 'Settings')}</div>
+        <div class="m2-row" data-m2-jump="settings"><span>${mbhTxt('汇率 / 语言 / 账号安全', 'Rates / Language / Security')}</span><span>›</span></div>
+        <div class="m2-row" data-m2-jump="contact"><span>${mbhTxt('关于我们', 'About Us')}</span><span>›</span></div>
+      </div>`;
+    root.querySelectorAll('[data-m2-jump]').forEach(el => el.onclick = () => { document.body.classList.remove('m2-sub-active'); go(el.dataset.m2Jump); });
+  }
+  view.prepend(root);
+}
+function ensureM2FabStack() {
+  if (document.getElementById('m2FabBackdrop')) return;
+  const bd = document.createElement('div');
+  bd.id = 'm2FabBackdrop'; bd.className = 'm2-fab-backdrop';
+  const st = document.createElement('div');
+  st.id = 'm2FabStack'; st.className = 'm2-fab-stack';
+  st.innerHTML = [
+    ['income', '#16a34a', '＋', mbhTxt('收入', 'Income')],
+    ['expense', '#ef4444', '－', mbhTxt('支出', 'Expense')],
+    ['recv', '#f97316', '↙', mbhTxt('收欠款', 'Collect')],
+    ['pay', '#2563eb', '↗', mbhTxt('还欠款', 'Pay')],
+    ['more', '#64748b', '…', mbhTxt('更多记账', 'More')],
+  ].map(([k, bg, icn, lbl]) => `<button type="button" class="m2-fab-item" data-m2f="${k}"><span class="m2-fab-dot" style="background:${bg}">${icn}</span><span>${esc(lbl)}</span></button>`).join('');
+  document.body.appendChild(bd); document.body.appendChild(st);
+  const close = () => { bd.classList.remove('open'); st.classList.remove('open'); };
+  bd.onclick = close;
+  st.onclick = e => {
+    const b = e.target.closest('[data-m2f]'); if (!b) return;
+    close();
+    const k = b.dataset.m2f;
+    if (k === 'income' || k === 'expense') { go('finance'); setTimeout(() => finAdd(), 80); }
+    else if (k === 'recv') { ui.finTab = 'recv'; go('finance'); }
+    else if (k === 'pay') { ui.finTab = 'pay'; go('finance'); }
+    else { go('sales'); setTimeout(() => orderModal('sales'), 80); }
+  };
+}
+const _origEnsureMbhTab = typeof ensureMbhTabBar === 'function' ? ensureMbhTabBar : null;
+window.addEventListener('hashchange', () => setTimeout(() => {
+  injectDesktopRpt12Grid();
+  if (isMobileHomeViewport()) {
+    const p = current();
+    if (['inventory', 'reports', 'settings'].includes(p)) renderMobileSubpage(p);
+    else if (p === 'dashboard') { document.body.classList.remove('m2-sub-active'); renderMobileBookkeepingHome(); }
+    else document.body.classList.remove('m2-sub-active');
+  } else {
+    document.body.classList.remove('m2-sub-active');
+  }
+}, 280));
+document.addEventListener('DOMContentLoaded', () => { ensureM2FabStack(); setTimeout(injectDesktopRpt12Grid, 900); });
 </script>
 </body>
 </html>
