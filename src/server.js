@@ -6235,6 +6235,19 @@ function cleanFinance(b, keep, previousCurrency) {
     if (prj) projectId = prj.id;
   }
   const projFields = project || projectId ? { projectId, project } : { projectId: '', project: '' };
+  const finParty = str(b.party, 120);
+  const rawTags = Array.isArray(b.tags) ? b.tags : String(b.tags || '').split(/[,，]/);
+  const finTags = [...new Set(rawTags.map(t => str(t, 30)).filter(Boolean))].slice(0, 10);
+  const finProduct = str(b.product, 120);
+  const finDept = str(b.department, 80);
+  const finStaff = str(b.staff, 80);
+  const extraFin = {
+    ...(finParty ? { party: finParty } : {}),
+    ...(finTags.length ? { tags: finTags } : {}),
+    ...(finProduct ? { product: finProduct } : {}),
+    ...(finDept ? { department: finDept } : {}),
+    ...(finStaff ? { staff: finStaff } : {}),
+  };
   if (FX.isMulti(s)) {
     const base = FX.base(s);
     if (!FX.currencies[cur]) fail('不支持的币种：' + cur);
@@ -6247,13 +6260,13 @@ function cleanFinance(b, keep, previousCurrency) {
         if (!(fxRate > 0)) fail(`请填写 ${cur} → ${base} 汇率`);
       }
     }
-    return { date: b.date, type, category, amount, currency: cur, fxRate, baseCurrency: base, account: a.id, method: a.kind, ...projFields, note: str(b.note) };
+    return { date: b.date, type, category, amount, currency: cur, fxRate, baseCurrency: base, account: a.id, method: a.kind, ...projFields, ...extraFin, note: str(b.note) };
   }
   const activeSalesCur = s.currency?.sales || '';
   const allowedCurs = [...new Set(['CNY', ...(activeSalesCur && activeSalesCur !== 'CNY' ? [activeSalesCur] : []), ...(previousCurrency && previousCurrency !== 'CNY' ? [previousCurrency] : [])])];
   if (!allowedCurs.includes(cur)) fail(`暂仅支持 ${allowedCurs.join(' / ')} 币种`);
   if (cur !== 'CNY' && !((s.currency?.rate ?? s.currency?.cnyToPhp) > 0 && activeSalesCur === cur)) fail(`请先在系统设置中开启多币种并配置人民币与 ${cur} 汇率`);
-  return { date: b.date, type, category, amount, currency: cur, account: a.id, method: a.kind, ...projFields, note: str(b.note) };
+  return { date: b.date, type, category, amount, currency: cur, account: a.id, method: a.kind, ...projFields, ...extraFin, note: str(b.note) };
 }
 function addFinance(ctx) {
   return tx(() => {

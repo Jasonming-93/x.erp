@@ -16669,8 +16669,12 @@ function finAdd(id) {
     ...(isMultiCurrency() ? [{n:'fxRate', l:`汇率（1 所选币种 = ? ${baseCurrency()}，本位币留空或填 1）`, type:'number', ph:'留空默认使用最新汇率'}] : []),
     {n:'category', l:'科目（可选择或直接输入新科目）', type:'combo', opts:() => finCats(f ? f.type : 'expense'), ph:'如：房租、物流费'},
     {n:'projectId', l:'关联项目（选填）', type:'select', opts:[['', '不关联项目'], ...(db.projects || []).map(p => [p.id, p.name])]},
+    {n:'tags', l:'标签（选填，逗号分隔）', ph:'如：差旅, 急件'},
+    {n:'product', l:'关联产品（选填）', type:'combo', opts:() => (db.products || []).map(p => p.name), ph:'可选择或输入'},
+    {n:'department', l:'部门（选填）', type:'combo', opts:() => [...new Set([...(db.departments || []).map(d => d.name), ...(db.employees || []).map(e => e.dept).filter(Boolean)])], ph:'如：销售部'},
+    {n:'staff', l:'职员（选填）', type:'combo', opts:() => (db.employees || []).map(e => e.name), ph:'经办人'},
     {n:'note', l:'备注'}],
-    data:f ? {...f, party:f.party||'', currency:defCur, fxRate:f.currency&&f.currency!==baseCurrency()?f.fxRate:'', projectId:f.projectId||''} : {party:'', date:today(), currency:defCur, fxRate:'', account:acctDefault(), projectId:''},
+    data:f ? {...f, party:f.party||'', tags:Array.isArray(f.tags)?f.tags.join(', '):(f.tags||''), product:f.product||'', department:f.department||'', staff:f.staff||'', currency:defCur, fxRate:f.currency&&f.currency!==baseCurrency()?f.fxRate:'', projectId:f.projectId||''} : {party:'', tags:'', product:'', department:'', staff:'', date:today(), currency:defCur, fxRate:'', account:acctDefault(), projectId:''},
     onSubmit:v => submitFin(v, false)});
   if (!f) {
     const foot = document.querySelector('#modal .m-foot');
