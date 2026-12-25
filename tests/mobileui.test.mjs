@@ -47,4 +47,7 @@ test('mobileui: EN catalog has Budget and new finAdd labels', () => {
   assert.equal(en['如：差旅, 急件'], 'e.g. travel, urgent');
   assert.equal(en['可选择或输入'], 'Select or type');
   assert.equal(en['添加账户'], 'Add Account');
+  assert.equal(en['收欠款'], 'Collect Debt');
+  assert.equal(en['还欠款'], 'Pay Debt');
+  assert.equal(en['更多记账'], 'More Bookkeeping');
 });
