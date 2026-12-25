@@ -18428,6 +18428,7 @@ function ensureSelfSubscription() {
   return rows;
 }
 function subStatusOf(sub, reminderDays) {
+  if (sub.suspended) return 'suspended';
   const t = today();
   if (!sub.endDate) return 'active';
   if (sub.endDate < t) return 'expired';
@@ -18436,14 +18437,18 @@ function subStatusOf(sub, reminderDays) {
 }
 route('GET', '/api/subscriptions', () => {
   const cfg = getSubConfig();
+  const mk = today().slice(0, 7);
   const rows = ensureSelfSubscription()
-    .sort((a, b) => (a.customerNo || 9999) - (b.customerNo || 9999))
+    .sort((a, b) => (a.isSelf ? -1 : b.isSelf ? 1 : (a.customerNo || 9999) - (b.customerNo || 9999)))
     .map(r => ({ ...r, status: subStatusOf(r, cfg.reminderDays) }));
+  const monthRenewalIncome = round2(rows.reduce((s, r) => s + (Array.isArray(r.payments) ? r.payments.filter(p => String(p.date || '').slice(0, 7) === mk).reduce((ps, p) => ps + (Number(p.amount) || 0), 0) : 0), 0));
   return {
     config: cfg,
     items: rows,
+    activeCount: rows.filter(r => r.status === 'active').length,
     dueSoonCount: rows.filter(r => r.status === 'due_soon').length,
-    expiredCount: rows.filter(r => r.status === 'expired').length,
+    expiredCount: rows.filter(r => r.status === 'expired' || r.status === 'suspended').length,
+    monthRenewalIncome,
   };
 }, { admin: true });
 route('PUT', '/api/subscriptions/config', ctx => tx(() => {
@@ -18502,6 +18507,10 @@ route('PUT', '/api/subscriptions/:id', ctx => tx(() => {
   if (isDate(ctx.body?.startDate)) rec.startDate = ctx.body.startDate;
   if (isDate(ctx.body?.endDate)) rec.endDate = ctx.body.endDate;
   if (ctx.body?.note !== undefined) rec.note = str(ctx.body.note, 200);
+  if (ctx.body?.email !== undefined) rec.email = str(ctx.body.email, 80);
+  if (ctx.body?.subdomain !== undefined) rec.subdomain = str(ctx.body.subdomain, 60);
+  if (ctx.body?.ledgerId !== undefined) rec.ledgerId = str(ctx.body.ledgerId, 64);
+  if (ctx.body?.suspended !== undefined && !rec.isSelf) rec.suspended = !!ctx.body.suspended;
   put('subscriptions', rec);
   audit(ctx, '修改订阅客户', `#${rec.customerNo || ''} ${rec.companyName}`);
   return { ...rec, status: subStatusOf(rec, cfg.reminderDays) };

@@ -24116,45 +24116,61 @@ async function openZwBankReconcileModal(activeId = '') {
   });
 }
 
-async function openZwSubscriptionModal() {
+async function openZwSubscriptionModal(filter = 'all') {
   const d = await api('GET', '/api/subscriptions').catch(() => null);
   if (!d) return toast(mbhTxt('无权访问订阅管理', 'Permission denied', 'Huna ruhusa'), 'error');
-  const stBadge = s => s === 'expired' ? badge(mbhTxt('已逾期', 'Expired', 'Imeisha'), 'red') : s === 'due_soon' ? badge(mbhTxt('即将到期', 'Due Soon', 'Inakaribia'), 'amber') : badge(mbhTxt('正常', 'Active', 'Hai'), 'green');
+  const stBadge = s => s === 'suspended' ? badge(mbhTxt('已停服', 'Suspended', 'Imesitishwa'), 'red') : s === 'expired' ? badge(mbhTxt('已逾期', 'Expired', 'Imeisha'), 'red') : s === 'due_soon' ? badge(mbhTxt('即将到期', 'Due Soon', 'Inakaribia'), 'amber') : badge(mbhTxt('正常', 'Active', 'Hai'), 'green');
   const planOpts = (d.config?.plans || []).map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.currency)} ${p.price} / ${p.cycleDays}d)</option>`).join('');
-  const rows = (d.items || []).map(it => `<tr>
-    <td>#${it.customerNo} ${esc(it.companyName)} ${it.isSelf ? badge(mbhTxt('自己公司', 'Own Co.', 'Kampuni Yetu'), 'blue') : ''}</td>
+  const filtered = (d.items || []).filter(it => filter === 'all' ? true : (filter === 'expired' ? (it.status === 'expired' || it.status === 'suspended') : it.status === filter));
+  const daysLeft = end => {
+    if (!end) return '-';
+    const diff = Math.ceil((new Date(end + 'T00:00:00Z') - new Date(today() + 'T00:00:00Z')) / 86400000);
+    return diff >= 0 ? diff + 'd' : diff + 'd';
+  };
+  const rows = filtered.map(it => `<tr>
+    <td>#${it.customerNo} <b>${esc(it.companyName)}</b> ${it.isSelf ? badge(mbhTxt('自己公司', 'Own Co.', 'Kampuni Yetu'), 'blue') : ''}${it.phone ? `<div class="sub-t">${esc(it.phone)}</div>` : ''}</td>
     <td>${esc(it.planName)}</td>
     <td class="num">${esc(it.currency)} ${it.price}</td>
-    <td>${esc(it.endDate)}</td>
+    <td>${esc(it.endDate)}<div class="sub-t">${daysLeft(it.endDate)}</div></td>
     <td>${stBadge(it.status)}</td>
-    <td><button type="button" class="btn sm" data-sub-pay="${esc(it.id)}" data-sub-cur="${esc(it.currency)}" data-sub-price="${it.price}">${mbhTxt('登记收款', 'Log Payment', 'Rekodi Malipo')}</button></td>
-  </tr>`).join('');
-  openModal(`${modalHead(mbhTxt('订阅与到期管理（v1 骨架）', 'Subscriptions & Expiry (v1)', 'Usajili na Muda wa Mwisho (v1)'))}<div class="m-body">
-    <div class="grid g3" style="gap:8px;margin-bottom:10px">
-      <div class="todo" style="cursor:default"><div><small>${mbhTxt('客户数', 'Customers', 'Wateja')}</small><b>${d.items.length}</b></div></div>
-      <div class="todo" style="cursor:default"><div><small>${mbhTxt('即将到期', 'Due Soon', 'Inakaribia')}</small><b class="neg">${d.dueSoonCount}</b></div></div>
-      <div class="todo" style="cursor:default"><div><small>${mbhTxt('已逾期', 'Expired', 'Imeisha')}</small><b class="neg">${d.expiredCount}</b></div></div>
+    <td style="white-space:nowrap">
+      <button type="button" class="btn sm primary" data-sub-pay="${esc(it.id)}" data-sub-cur="${esc(it.currency)}" data-sub-price="${it.price}">${mbhTxt('登记续费', 'Renew', 'Rekodi Malipo')}</button>
+      ${!it.isSelf ? `<button type="button" class="btn sm" data-sub-susp="${esc(it.id)}" data-sub-sval="${it.suspended ? '0' : '1'}">${it.suspended ? mbhTxt('恢复', 'Restore', 'Rejesha') : mbhTxt('停服', 'Suspend', 'Sitisha')}</button>` : ''}
+    </td>
+  </tr>`).join('') || `<tr><td colspan="6"><div class="empty">${mbhTxt('暂无匹配客户', 'No matching subscribers', 'Hakuna wateja')}</div></td></tr>`;
+  openModal(`${modalHead(mbhTxt('订阅与到期管理', 'Subscriptions & Expiry', 'Usajili na Muda wa Mwisho'))}<div class="m-body">
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px">
+      <div class="todo" style="cursor:default"><div><small>${mbhTxt('客户数', 'Total', 'Wateja')}</small><b>${d.items.length}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>${mbhTxt('正常', 'Active', 'Hai')}</small><b style="color:#2eab66">${d.activeCount ?? d.items.filter(x=>x.status==='active').length}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>${mbhTxt('即将到期', 'Due Soon', 'Inakaribia')}</small><b style="color:#f5a623">${d.dueSoonCount}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>${mbhTxt('逾期/停服', 'Expired/Susp', 'Imeisha')}</small><b style="color:#f0544f">${d.expiredCount}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>${mbhTxt('本月续费', 'Renewals', 'Mapato')}</small><b style="color:#2f7de1">${d.monthRenewalIncome || 0}</b></div></div>
+    </div>
+    <div class="ops" style="gap:6px;margin-bottom:8px">
+      ${[['all','全部','All'],['active','正常','Active'],['due_soon','即将到期','Due Soon'],['expired','逾期/停服','Expired']].map(([k,z,e]) => `<button type="button" class="btn sm ${filter===k?'primary':''}" onclick="openZwSubscriptionModal('${k}')">${mbhTxt(z,e)}</button>`).join('')}
     </div>
     <div class="table-wrap"><table class="tbl compact"><thead><tr><th>${mbhTxt('客户', 'Customer', 'Mteja')}</th><th>${mbhTxt('套餐', 'Plan', 'Mpango')}</th><th class="num">${mbhTxt('定价', 'Price', 'Bei')}</th><th>${mbhTxt('到期日', 'Expiry', 'Mwisho')}</th><th>${mbhTxt('状态', 'Status', 'Hali')}</th><th>${mbhTxt('操作', 'Action', 'Vitendo')}</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div style="border-top:1px solid #e5e7eb;margin-top:12px;padding-top:10px">
-      <div style="font-weight:600;margin-bottom:6px">${mbhTxt('新增订阅客户（定价在配置中调整，不写死）', 'Add Subscriber (Configurable Pricing)', 'Ongeza Mteja wa Usajili')}</div>
+      <div style="font-weight:600;margin-bottom:6px">${mbhTxt('新增订阅客户（无支付入口，定价配置化）', 'Add Subscriber (Manual Billing, Configurable Plans)', 'Ongeza Mteja wa Usajili')}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <input id="zwSubCo" class="inp" placeholder="${mbhTxt('客户公司名', 'Company name', 'Jina la kampuni')}" style="flex:1;min-width:140px">
+        <input id="zwSubCo" class="inp" placeholder="${mbhTxt('客户公司名', 'Company name', 'Jina la kampuni')}" style="flex:1;min-width:130px">
+        <input id="zwSubPhone" class="inp" placeholder="WhatsApp / Phone" style="width:130px">
         <select id="zwSubPlan" class="inp">${planOpts}</select>
-        <input id="zwSubPrice" type="number" class="inp" placeholder="${mbhTxt('金额(可选)', 'Price (opt)', 'Bei')}" style="width:110px">
+        <input id="zwSubPrice" type="number" class="inp" placeholder="${mbhTxt('金额(可选)', 'Price (opt)', 'Bei')}" style="width:100px">
         <button type="button" class="btn primary sm" id="zwSubAddBtn">${mbhTxt('新增客户', 'Add', 'Ongeza')}</button>
       </div>
     </div>
-  </div><div class="m-foot"><button class="btn" data-act="closeModal">${mbhTxt('关闭', 'Close', 'Funga')}</button></div>`, 'lg');
+  </div><div class="m-foot"><button class="btn" data-act="closeModal">${mbhTxt('关闭', 'Close', 'Funga')}</button></div>`, 'xl');
   document.getElementById('zwSubAddBtn')?.addEventListener('click', async () => {
     const companyName = document.getElementById('zwSubCo')?.value.trim();
     if (!companyName) return toast(mbhTxt('请输入客户公司名', 'Enter company name', 'Weka jina la kampuni'), 'error');
+    const phone = document.getElementById('zwSubPhone')?.value.trim() || '';
     const planId = document.getElementById('zwSubPlan')?.value;
     const price = document.getElementById('zwSubPrice')?.value;
     try {
-      await api('POST', '/api/subscriptions', { companyName, planId, ...(price !== '' ? { price: Number(price) } : {}) });
+      await api('POST', '/api/subscriptions', { companyName, phone, planId, ...(price !== '' ? { price: Number(price) } : {}) });
       toast(mbhTxt('已新增订阅客户', 'Subscriber added', 'Mteja ameongezwa'), 'success');
-      openZwSubscriptionModal();
+      openZwSubscriptionModal(filter);
     } catch (e) { toast(e.message, 'error'); }
   });
   document.querySelectorAll('[data-sub-pay]').forEach(btn => btn.onclick = async () => {
@@ -24166,7 +24182,16 @@ async function openZwSubscriptionModal() {
     try {
       await api('POST', `/api/subscriptions/${btn.dataset.subPay}/payments`, { amount, currency: btn.dataset.subCur, extendDays: Number(extStr) || 0, method: 'M-Pesa' });
       toast(mbhTxt('已登记手动收款', 'Manual payment recorded', 'Malipo yamerekodiwa'), 'success');
-      openZwSubscriptionModal();
+      openZwSubscriptionModal(filter);
+    } catch (e) { toast(e.message, 'error'); }
+  });
+  document.querySelectorAll('[data-sub-susp]').forEach(btn => btn.onclick = async () => {
+    const susp = btn.dataset.subSval === '1';
+    if (susp && !confirm(mbhTxt('确认停服该客户？（状态会留痕，可随时恢复）', 'Suspend this subscriber? You can restore anytime.', 'Sitisha mteja huyu?'))) return;
+    try {
+      await api('PUT', `/api/subscriptions/${btn.dataset.subSusp}`, { suspended: susp });
+      toast(susp ? mbhTxt('已停服', 'Suspended') : mbhTxt('已恢复服务', 'Restored'), 'success');
+      openZwSubscriptionModal(filter);
     } catch (e) { toast(e.message, 'error'); }
   });
 }
@@ -24674,6 +24699,11 @@ async function openZwLedgersManagerModal(tab = 'active') {
 const _origEnsureMbhTab = typeof ensureMbhTabBar === 'function' ? ensureMbhTabBar : null;
 window.addEventListener('hashchange', () => setTimeout(() => {
   injectDesktopRpt12Grid();
+  ensureShell6Desktop();
+  refreshShell6Header();
+  renderShDesktopDashboard();
+  renderShFinanceHomeStrip();
+  ensureInventoryNotBlank();
   if (isMobileHomeViewport()) {
     const p = current();
     if (['inventory', 'reports', 'settings'].includes(p)) renderMobileSubpage(p);
@@ -24684,7 +24714,18 @@ window.addEventListener('hashchange', () => setTimeout(() => {
     document.body.classList.remove('m2-sub-active');
   }
 }, 280));
-document.addEventListener('DOMContentLoaded', () => { ensureM2FabStack(); setTimeout(injectDesktopRpt12Grid, 900); });
+document.addEventListener('DOMContentLoaded', () => {
+  ensureM2FabStack();
+  setTimeout(() => {
+    injectDesktopRpt12Grid();
+    ensureShell6Desktop();
+    refreshShell6Header();
+    renderShDesktopDashboard();
+    renderShFinanceHomeStrip();
+    ensureInventoryNotBlank();
+    refreshZwReminderBadge();
+  }, 900);
+});
 </script>
 </body>
 </html>
