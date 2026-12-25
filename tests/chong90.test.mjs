@@ -12,7 +12,7 @@ test('chong90: finAdd field order aligns with Zhangwang and includes 保存再�
   const start = html.indexOf('function finAdd(id)');
   assert.ok(start > 0);
   const block = html.slice(start, start + 3400);
-  const order = ["n:'type'", "n:'amount'", "n:'date'", "n:'account'", "n:'currency'", "n:'category'", "n:'projectId'", "n:'note'"];
+  const order = ["n:'type'", "n:'party'", "n:'amount'", "n:'date'", "n:'account'", "n:'currency'", "n:'category'", "n:'projectId'", "n:'note'"];
   let prev = -1;
   for (const tok of order) {
     const idx = block.indexOf(tok);
@@ -53,11 +53,21 @@ test('chong90: project page has active/done tabs, dual-caliber bars, and metric 
   assert.ok(html.includes(metricHeader));
 });
 
-test('chong90: English catalog includes new labels', () => {
+test('chong90: English catalog includes new labels and fixes fragment strings', () => {
   assert.equal(en['保存再记'], 'Save & New');
   assert.equal(en['选单收款核销'], 'Partial Write-Off');
   assert.equal(en['确认核销'], 'Confirm Write-Off');
   assert.equal(en['按利润'], 'By Profit');
   assert.equal(en['按收付款'], 'By Cash');
   assert.equal(en['WhatsApp 对账'], 'WhatsApp Statement');
+  assert.equal(en['提示：核销金额不得为负，且不得超过单据未结余额'], 'Notice: Write-off amount cannot be negative or exceed the open balance.');
+  assert.equal(en['留空默认使用最新汇率'], 'Leave blank for latest FX rate');
+  assert.equal(en['收款核销'], 'Collect Payment');
+  assert.equal(en['核销历史'], 'Write-off History');
+});
+
+test('chong90: AR/AP detail drawer shows write-off history and collect/pay action', () => {
+  assert.match(html, /id="p1DrWo"/);
+  assert.match(html, /核销历史（\$\{woHist\.length\}）/);
+  assert.match(html, /openZwPartialWriteOffModal\(isC \? 'customer' : 'supplier', id\)/);
 });

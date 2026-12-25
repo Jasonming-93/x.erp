@@ -76,6 +76,12 @@ test('Invoice, Delivery Note and Receipt render required fields and dynamic curr
   assert.ok(rc.includes('M-Pesa'));
   assert.ok(rc.includes('KSh500.00'));
 
+  // Receipt with paid=0 MUST show actual KSh0.00 received and full balance (not paid || total)
+  const rcZero = ctx.enDocHtml('receipt', 'sales', { ...o, received: 0 });
+  assert.ok(rcZero.includes('Amount Received: <b>KSh0.00</b>'));
+  assert.ok(rcZero.includes('Balance: <b>KSh1234.56</b>'));
+  assert.ok(rcZero.includes('Kenyan Shillings Zero Only'));
+
   // USD & CNY currency symbol switching
   const usdInv = ctx.enDocHtml('invoice', 'sales', { ...o, currency: 'USD' });
   assert.ok(usdInv.includes('US$1234.56'));
