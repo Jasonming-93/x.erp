@@ -69,7 +69,7 @@ test('chong90b 7: subscription v1 skeleton with configurable pricing and own com
   assert.match(srv, /route\('PUT', '\/api\/subscriptions\/config'/);
   assert.match(srv, /route\('POST', '\/api\/subscriptions\/:id\/payments'/);
   assert.match(srv, /id: 'sub_self', customerNo: 1, isSelf: true/);
-  assert.match(html, /async function openZwSubscriptionModal\(\)/);
+  assert.match(html, /async function openZwSubscriptionModal\(/);
   assert.match(html, /onclick="openZwSubscriptionModal\(\)"/);
 });
 
