@@ -55,3 +55,12 @@ test('shell6-b6: medical/agri remain hidden and no Zhangwang brand leaks', () =>
   assert.match(html, /const ZW_HIDDEN_MODS = new Set\(\['medical', 'agri'\]\);/);
   assert.doesNotMatch(html, /账王/);
 });
+
+test('shell6b: dashboard single-layer, list filter wiring, ledger form no prompt in override', () => {
+    assert.match(html, /shbHideOldDashboard/);
+  assert.match(html, /shListBar/);
+  assert.match(html, /openShFilterDrawer\(mbhTxt/);
+  assert.match(html, /lgCo/);
+  assert.match(html, /copyFrom/);
+  assert.match(srv, /companyName: str\(ctx\.body\?\.companyName/);
+});

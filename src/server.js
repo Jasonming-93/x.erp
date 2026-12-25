@@ -18353,7 +18353,8 @@ route('POST', '/api/ledgers', ctx => tx(() => {
   ensureDefaultLedger();
   const name = str(ctx.body?.name, 60) || fail('Please enter a ledger name');
   const currency = str(ctx.body?.currency, 10) || fxBase();
-  const rec = { id: 'lg_' + uid(), name, currency, isDefault: false, remark: str(ctx.body?.remark, 200), createdAt: today() };
+  const srcLedger = ctx.body?.copyFrom ? get('ledgers', str(ctx.body.copyFrom, 64)) : null;
+  const rec = { id: 'lg_' + uid(), name, companyName: str(ctx.body?.companyName, 80), currency, startDate: isDate(ctx.body?.startDate) ? ctx.body.startDate : today(), copyFrom: srcLedger ? srcLedger.id : '', isDefault: false, remark: str(ctx.body?.remark, 200), createdAt: today() };
   put('ledgers', rec);
   audit(ctx, '新建账本', name);
   return { ...rec, summary: ledgerSummary(rec.id) };
@@ -18364,6 +18365,8 @@ route('PUT', '/api/ledgers/:id', ctx => tx(() => {
   if (ctx.body?.name) rec.name = str(ctx.body.name, 60);
   if (ctx.body?.remark !== undefined) rec.remark = str(ctx.body.remark, 200);
   if (ctx.body?.disabled !== undefined && !rec.isDefault) rec.disabled = !!ctx.body.disabled;
+  if (ctx.body?.companyName !== undefined) rec.companyName = str(ctx.body.companyName, 80);
+  if (ctx.body?.currency) rec.currency = str(ctx.body.currency, 10);
   put('ledgers', rec);
   audit(ctx, '修改账本', rec.name);
   return { ...rec, summary: ledgerSummary(rec.id) };
