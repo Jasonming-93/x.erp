@@ -788,6 +788,151 @@ function registerP1Routes(ctxApi) {
     audit(ctx, '执行周期记账', `${mk} 生成 ${created.length} 笔`);
     return { month: mk, createdCount: created.length, createdIds: created };
   }), { perm: 'finance' });
+
+  // ---------------- Mobile2: Amortization (支出摊销) ----------------
+  function getAmorts() { return safeArr(getMeta('amortizations')); }
+  function addMonths(ym, n) {
+    const [y, m] = ym.split('-').map(Number);
+    const d = new Date(y, m - 1 + n, 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  route('GET', '/api/amortizations', () => ({ baseCurrency: baseCurOf(), rows: getAmorts() }));
+  route('POST', '/api/amortizations', ctx => tx(() => {
+    const b = ctx.body || {};
+    const title = str(b.title, 100) || fail('请填写摊销名称');
+    const amount = round2(num(b.amount));
+    const months = Math.max(1, Math.min(120, Math.floor(num(b.months, 12))));
+    if (amount <= 0) fail('摊销金额必须大于 0');
+    const startMonth = /^\d{4}-\d{2}$/.test(String(b.startMonth || '')) ? b.startMonth : today().slice(0, 7);
+    const cur = ['KES', 'USD', 'CNY'].includes(b.currency) ? b.currency : baseCurOf();
+    const key = str(b.idempotencyKey, 80);
+    const all = getAmorts();
+    if (key && all.some(x => x.idempotencyKey === key)) return all.find(x => x.idempotencyKey === key);
+    const basePer = Math.floor((amount / months) * 100) / 100;
+    const schedule = [];
+    let rem = amount;
+    for (let i = 0; i < months; i++) {
+      const mAmt = i === months - 1 ? round2(rem) : basePer;
+      rem = round2(rem - mAmt);
+      const mk = addMonths(startMonth, i);
+      const finId = uid();
+      put('finance', { id: finId, date: mk + '-01', type: 'expense', category: '费用摊销', amount: mAmt, currency: cur, ref: 'AM-' + startMonth, note: `[摊销 ${i + 1}/${months}] ${title}`, operator: ctx.user.name, isAmortization: true, nonCash: true });
+      schedule.push({ month: mk, amount: mAmt, financeId: finId, status: 'posted' });
+    }
+    const rec = { id: uid(), title, category: str(b.category, 40) || '费用摊销', currency: cur, amount, months, startMonth, status: 'active', schedule, ...(key ? { idempotencyKey: key } : {}), createdBy: ctx.user.name, createdAt: new Date().toISOString() };
+    all.push(rec); setMeta('amortizations', all);
+    audit(ctx, '创建支出摊销', `${title} ${amount} / ${months}月`);
+    return rec;
+  }), { perm: 'finance' });
+  route('POST', '/api/amortizations/:id/cancel', ctx => tx(() => {
+    const all = getAmorts();
+    const rec = all.find(x => x.id === ctx.params.id) || fail('摊销记录不存在', 404);
+    const cutoff = /^\d{4}-\d{2}$/.test(String(ctx.body?.fromMonth || '')) ? ctx.body.fromMonth : today().slice(0, 7);
+    let cancelled = 0;
+    for (const s of rec.schedule || []) {
+      if (s.status === 'posted' && s.month > cutoff) {
+        s.status = 'cancelled';
+        const f = get('finance', s.financeId);
+        if (f) { f.cancelled = true; f.nonCash = true; f.note = (f.note || '') + ' [已取消摊销]'; put('finance', f); }
+        cancelled++;
+      }
+    }
+    rec.status = cancelled > 0 && rec.schedule.every(s => s.status === 'cancelled') ? 'cancelled' : 'partial_cancelled';
+    setMeta('amortizations', all);
+    audit(ctx, '取消未摊销部分', `${rec.title} 取消 ${cancelled} 期`);
+    return { id: rec.id, cancelledCount: cancelled, status: rec.status, schedule: rec.schedule };
+  }), { perm: 'finance' });
+
+  // ---------------- Mobile2: Finance Approval Flow (待审核/已通过/已驳回) ----------------
+  route('GET', '/api/settings/finance-approval', () => getMeta('financeApprovalCfg') || { autoApprove: true });
+  route('PUT', '/api/settings/finance-approval', ctx => tx(() => {
+    const cfg = { autoApprove: ctx.body?.autoApprove !== false };
+    setMeta('financeApprovalCfg', cfg);
+    return cfg;
+  }), { admin: true });
+  route('GET', '/api/finance/approvals', ctx => {
+    const st = qGet(ctx, 'status');
+    const rows = list('finance').map(f => ({ id: f.id, date: f.date, type: f.type, category: f.category, amount: f.amount, currency: f.currency || baseCurOf(), note: f.note || '', approvalStatus: f.approvalStatus || 'pending', rejectReason: f.rejectReason || '', approvedBy: f.approvedBy || '' }))
+      .filter(r => !st || r.approvalStatus === st);
+    return { rows };
+  }, { perm: 'finance' });
+  route('POST', '/api/finance/:id/approval', ctx => tx(() => {
+    const f = get('finance', ctx.params.id) || fail('流水不存在', 404);
+    const action = str(ctx.body?.action, 20);
+    if (action === 'approve') {
+      f.approvalStatus = 'approved';
+      f.approvedBy = ctx.user.name;
+      f.approvedAt = new Date().toISOString();
+      f.rejectReason = '';
+    } else if (action === 'reject') {
+      if (f.approvalStatus === 'approved') fail('已通过的流水不可直接驳回，请管理员先撤回', 409);
+      f.approvalStatus = 'rejected';
+      f.rejectReason = str(ctx.body?.reason, 200) || fail('请填写驳回原因');
+      f.approvedBy = ctx.user.name;
+    } else if (action === 'withdraw') {
+      if (ctx.user.role !== 'admin') fail('仅管理员可撤回已审核流水', 403);
+      f.approvalStatus = 'pending';
+      f.approvedBy = '';
+      f.approvedAt = '';
+    } else fail('无效操作：approve / reject / withdraw');
+    put('finance', f);
+    audit(ctx, '账目审批-' + action, `${f.id} ${f.approvalStatus}`);
+    return { id: f.id, approvalStatus: f.approvalStatus, rejectReason: f.rejectReason || '', approvedBy: f.approvedBy || '' };
+  }), { perm: 'finance' });
+
+  // ---------------- Mobile2: Minimal Assembly / Disassembly / Cost Adjust ----------------
+  route('POST', '/api/inventory/assembly', ctx => tx(() => {
+    const b = ctx.body || {};
+    const mode = b.mode === 'disassemble' ? 'disassemble' : 'assemble';
+    const finished = get('products', str(b.finishedProductId, 64)) || fail('成品不存在', 404);
+    const qty = round2(num(b.qty));
+    if (qty <= 0) fail('数量必须大于 0');
+    const parts = safeArr(b.parts).filter(p => p && p.productId && num(p.qty) > 0);
+    if (!parts.length) fail('请至少添加一项原料明细');
+    const sign = mode === 'assemble' ? 1 : -1;
+    for (const pt of parts) {
+      const rp = get('products', str(pt.productId, 64)) || fail('原料不存在', 404);
+      rp.stock = round2(num(rp.stock) - sign * num(pt.qty));
+      put('products', rp);
+    }
+    finished.stock = round2(num(finished.stock) + sign * qty);
+    put('products', finished);
+    const doc = { id: uid(), mode, finishedProductId: finished.id, qty, parts, date: today(), operator: ctx.user.name, ref: (mode === 'assemble' ? 'ZZ-' : 'CF-') + uid().slice(-5).toUpperCase() };
+    put('stockLogs', { id: uid(), date: today(), productId: finished.id, kind: mode === 'assemble' ? '组装入库' : '拆分出库', qty: sign * qty, ref: doc.ref, note: doc.ref, operator: ctx.user.name });
+    audit(ctx, mode === 'assemble' ? '商品组装' : '商品拆分', `${doc.ref} ${finished.name} ×${qty}`);
+    return doc;
+  }), { perm: 'inv.in' });
+
+  route('POST', '/api/inventory/cost-adjust', ctx => tx(() => {
+    const b = ctx.body || {};
+    const p = get('products', str(b.productId, 64)) || fail('商品不存在', 404);
+    const newCost = round2(num(b.newCost));
+    if (newCost < 0) fail('成本价不能为负');
+    const oldCost = round2(num(p.cost));
+    p.cost = newCost;
+    put('products', p);
+    put('stockLogs', { id: uid(), date: today(), productId: p.id, kind: '成本调整', qty: 0, ref: 'CB-' + uid().slice(-4).toUpperCase(), note: `${oldCost} -> ${newCost}`, operator: ctx.user.name });
+    audit(ctx, '库存成本调整', `${p.name}: ${oldCost} -> ${newCost}`);
+    return { productId: p.id, oldCost, newCost };
+  }), { perm: 'inv.in' });
+
+  // ---------------- Mobile2: Account Net Worth (净资产) ----------------
+  route('GET', '/api/accounts/net-worth', () => {
+    const accts = list('accounts').filter(a => !a.off);
+    const base = baseCurOf();
+    const acctRows = accts.map(a => {
+      const fs = list('finance').filter(f => f.account === a.id && !f.nonCash && !f.cancelled);
+      const bal = round2(num(a.opening) + sum(fs, f => (f.type === 'income' ? 1 : -1) * toBase(f.amount, f.currency, f.exchangeRate)));
+      return { id: a.id, name: a.name, kind: a.kind, balance: bal };
+    });
+    const ar = round2(sum(list('sales').filter(o => o.status !== '已作废'), o => toBase(Math.max(0, orderTotal(o) - num(o.received)), o.currency, o.exchangeRate)));
+    const ap = round2(sum(list('purchases').filter(o => o.status !== '已作废'), o => toBase(Math.max(0, orderTotal(o) - num(o.paid)), o.currency, o.exchangeRate)));
+    const invVal = round2(sum(list('products'), p => Math.max(0, num(p.stock)) * Math.max(0, num(p.cost))));
+    const cashTotal = round2(sum(acctRows, r => r.balance));
+    const assetsTotal = round2(cashTotal + ar + invVal);
+    const liabilitiesTotal = round2(ap);
+    return { baseCurrency: base, netWorth: round2(assetsTotal - liabilitiesTotal), assetsTotal, liabilitiesTotal, cashTotal, accounts: acctRows, receivable: ar, payable: ap, inventoryValue: invVal };
+  });
 }
 
 module.exports = { registerP1Routes };
