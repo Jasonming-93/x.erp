@@ -17,6 +17,7 @@ test('mobileui: Zhangwang blue/card/circle-icon CSS is scoped inside <=768px', (
   assert.match(html, /\.zw-cico\.b\{background:#2f7de1\}/);
   assert.match(html, /\.pm-ie-row\{grid-template-columns:1fr!important/);
   assert.match(html, /#modal \.table-wrap\{overflow-x:auto!important/);
+  assert.match(html, /\.card\.kpi \.v\{font-size:13px!important;line-height:1\.25!important;white-space:normal!important;overflow-wrap:anywhere!important/);
 });
 
 test('mobileui: orderModal has 保存再记 left of 保存 and preserves context on re-open', () => {
