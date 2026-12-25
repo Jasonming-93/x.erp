@@ -16056,7 +16056,7 @@ function contractSignBankBlock(r) {
 function pageContracts() {
   if (!ui.ctTab) ui.ctTab = 'list';
   const rows = db.contracts || [], tpls = db.contractTpls || [];
-  $('#view').innerHTML = pageHead('合同管理', '销售、采购与粮食购销合同台账，支持自定义合同模板与一键打印') + `
+  $('#view').innerHTML = pageHead('合同管理', '销售与采购合同台账，支持自定义合同模板与一键打印') + `
   ${tabs('ctTab', [['list', '合同台账'], ['tpl', '自定义合同模板']])}
   <div id="ctBody"></div>`;
   const ctBody = $('#ctBody');
@@ -16068,7 +16068,7 @@ function pageContracts() {
       title: t ? '编辑合同模板' : '新建合同模板',
       data: t ? {...t} : { kind:'通用合同', body:'甲方：{{company}}\n乙方：{{party}}\n合同编号：{{no}}   签订日期：{{date}}\n关联单据：{{orderNo}}\n合同金额：人民币 {{amount}} 元\n\n一、甲乙双方本着平等互利原则签订本合同……' },
       fields:[
-        {n:'name', l:'模板名称', req:1}, {n:'kind', l:'合同类型', type:'select', opts:['销售合同', '采购合同', '粮食购销合同', '通用合同']},
+        {n:'name', l:'模板名称', req:1}, {n:'kind', l:'合同类型', type:'select', opts:['销售合同', '采购合同', '通用合同']},
         {n:'body', l:'合同正文模板（支持 {{company}} / {{party}} / {{amount}} / {{date}} / {{no}} / {{orderNo}}）', type:'textarea', span:1}
       ],
       onSubmit: v => mutate(t ? 'PUT' : 'POST', '/api/contract-tpls' + (t ? '/' + t.id : ''), v, t ? '模板已更新' : '合同模板已创建')
@@ -16105,7 +16105,7 @@ function pageContracts() {
     }
     openModal(`${modalHead(c ? '编辑合同 · ' + c.no : '新建合同')}<div class="m-body"><div class="form-grid">
       <label class="field"><span>合同标题 <i>*</i></span><input id="ctTitle" value="${esc(c ? c.title : '')}" placeholder="如：2026 年度玉米购销合同"></label>
-      <label class="field"><span>合同类型</span><select id="ctKind">${['销售合同', '采购合同', '粮食购销合同', '通用合同'].map(k => `<option ${c && c.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+      <label class="field"><span>合同类型</span><select id="ctKind">${[...['销售合同', '采购合同', '通用合同'], ...(c && c.kind && !['销售合同','采购合同','通用合同'].includes(c.kind) ? [c.kind] : [])].map(k => `<option ${c && c.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
       <label class="field"><span>自定义分类（选填）</span><input id="ctCat" value="${esc(c ? (c.category || '') : '')}" placeholder="如：土地流转、农资采购、年度框架"></label>
       <label class="field"><span>关联往来档案（预签合同可先选客户／供应商）</span><select id="ctPartyRef"><option value="">不关联档案／手填</option>${[['customer',db.customers],['supplier',db.suppliers]].flatMap(([type,rs])=>(rs||[]).map(p=>`<option value="${type}|${p.id}" ${c?.partyType===type&&c?.partyId===p.id?'selected':''}>${type==='customer'?'客户':'供应商'} · ${esc(p.name)}</option>`)).join('')}</select></label><label class="field"><span>对方单位 / 姓名 <i>*</i></span><input id="ctParty" value="${esc(c ? c.partyName : '')}"></label>
       <label class="field"><span>合同编号（留空自动生成）</span><input id="ctNo" value="${esc(c ? c.no : '')}" placeholder="自动生成"></label>
@@ -16116,7 +16116,7 @@ function pageContracts() {
       <label class="field"><span>经办人</span><input id="ctHandler" value="${esc(c?.handler || ME?.name || '')}"></label>
       <label class="field"><span>附件名称（选填）</span><input id="ctAttName" value="${esc(c?.attachmentName || '')}" placeholder="例如：contract-signed.pdf"></label>
       <label class="field"><span>附件链接（选填）</span><input id="ctAttUrl" value="${esc(c?.attachmentUrl || '')}" placeholder="https://..."></label>
-      <label class="field"><span>关联单据（销售/采购/粮食）</span><select id="ctOrd">${orderOpts.map(([v, l]) => `<option value="${esc(v)}" ${c && c.orderId && (c.orderKind + '|' + c.orderId) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <label class="field"><span>关联单据（销售/采购）</span><select id="ctOrd">${orderOpts.map(([v, l]) => `<option value="${esc(v)}" ${c && c.orderId && (c.orderKind + '|' + c.orderId) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
       <label class="field"><span>签订方式</span><select id="ctTiming"><option value="before" ${c?.timing==='before'?'selected':''}>提前签订，后续关联实际业务</option><option value="after" ${c?.timing==='after'?'selected':''}>业务发生后补签</option><option value="external" ${c?.timing==='external'?'selected':''}>系统外往来合同</option></select></label><label class="field"><span>套用合同模板</span><select id="ctTpl"><option value="">-- 不套用 / 手写 --</option>${tpls.map(t => `<option value="${t.id}" ${c && c.tplId === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
       <label class="field"><span>签订日期</span><input type="date" id="ctDate" value="${c ? c.date : today()}"></label>
       <label class="field"><span>状态</span><select id="ctSt">${['草稿', '进行中', '执行中', '已完成', '已终止', '已作废'].filter(s=>s!=='草稿'||!c?.sourceSnapshot||c.status==='草稿').map(s => `<option ${c && c.status === s ? 'selected' : ( !c && s === '进行中' ? 'selected' : '' )}>${s}</option>`).join('')}</select></label>

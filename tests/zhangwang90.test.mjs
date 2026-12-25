@@ -14,6 +14,9 @@ test('zhangwang90: medical and agri/grain modules are hidden in UI while keeping
   assert.match(html, /Object\.entries\(groups\)\.filter\(\(\[m\]\) => !ZW_HIDDEN_MODS\.has\(m\)\)/);
   assert.doesNotMatch(html, /id="dUdiIn"/);
   assert.doesNotMatch(html, /中国农业银行XX支行/);
+  assert.doesNotMatch(html, /销售、采购与粮食购销合同台账/);
+  assert.doesNotMatch(html, /关联单据（销售\/采购\/粮食）/);
+  assert.doesNotMatch(html, /opts:\['销售合同', '采购合同', '粮食购销合同', '通用合同'\]/);
 });
 
 test('zhangwang90: net-worth dedupe, mobile 4-order lists, stock logs, and home rows exist', () => {
