@@ -23577,8 +23577,13 @@ function renderMobileSubpage(mode) {
     root.querySelectorAll('[data-m2-new]').forEach(b => b.onclick = ev => { ev.stopPropagation(); document.body.classList.remove('m2-sub-active'); go(b.dataset.m2New.includes('sales') ? 'sales' : 'purchase'); setTimeout(() => orderModal(b.dataset.m2New), 80); });
     root.querySelectorAll('[data-m2-inv]').forEach(el => el.onclick = () => { document.body.classList.remove('m2-sub-active'); go('inventory'); });
   } else if (mode === 'reports') {
+    const rptMobIco = {
+      bs: ['b', 'B'], ab: ['g', '$'], ar_age: ['o', 'R'], ap_age: ['r', 'P'],
+      pl: ['g', '%'], cf: ['t', '≈'], prj_ie: ['p', 'F'], dept_ie: ['b', 'D'], staff_ie: ['s', 'U'], party_ie: ['o', 'H'],
+      p_rank: ['o', '★'], c_rank: ['g', 'C'], s_rank: ['r', '◎'], so_det: ['b', '↗'], po_det: ['t', '↙'], so_gp: ['p', '▲'],
+    };
     root.innerHTML = `<div class="m2-blue-hero" style="padding:14px 16px"><div class="m2-hero-top" style="margin:0"><span>${mbhTxt('报表', 'Reports')}</span><span></span></div></div>`
-      + RPT12_GROUPS.map((g, gi) => `<div class="m2-card"><div class="m2-card-h">${esc(mbhTxt(g.group[0], g.group[1]))}</div><div class="m2-grid3">${g.items.map((it, ii) => `<button type="button" class="m2-gcell" data-mr12="${gi}|${ii}"><span class="g-ico">${it[1]}</span><span>${esc(mbhTxt(it[2], it[3]))}</span></button>`).join('')}</div></div>`).join('');
+      + RPT12_GROUPS.map((g, gi) => `<div class="m2-card"><div class="m2-card-h">${esc(mbhTxt(g.group[0], g.group[1]))}</div><div class="m2-grid3">${g.items.map((it, ii) => { const [clr, gl] = rptMobIco[it[0]] || ['b', '•']; return `<button type="button" class="m2-gcell" data-mr12="${gi}|${ii}"><span class="zw-cico ${clr}" style="width:38px;height:38px;font-size:16px">${gl}</span><span>${esc(mbhTxt(it[2], it[3]))}</span></button>`; }).join('')}</div></div>`).join('');
     root.querySelectorAll('[data-mr12]').forEach(b => b.onclick = () => { const [gi, ii] = b.dataset.mr12.split('|').map(Number); RPT12_GROUPS[gi].items[ii][4](); });
   } else if (mode === 'more' || mode === 'settings') {
     root.innerHTML = `<div class="m2-blue-hero" style="padding:14px 16px"><div class="m2-hero-top" style="margin:0"><span>${mbhTxt(mode === 'more' ? '更多' : '设置', mode === 'more' ? 'More' : 'Settings')}</span><span></span></div></div>

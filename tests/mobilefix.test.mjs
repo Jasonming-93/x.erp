@@ -50,4 +50,6 @@ test('mobilefix: Inventory and More mobile rows use geometric circle icons inste
   assert.doesNotMatch(html, /id="mbhBellBtn"[^>]*>🔔</);
   assert.match(html, /const ZW_EYE_ON = '<svg/);
   assert.match(html, /margin-bottom:136px/);
+  assert.match(html, /const rptMobIco = \{/);
+  assert.match(html, /style="width:38px;height:38px;font-size:16px"/);
 });
