@@ -22684,8 +22684,8 @@ function renderMobileBookkeepingHome() {
       </div>
     </div>
     <div class="mbh-card">
-      <div class="mbh-row" id="mbhGoAcctMgr"><span class="zw-cico b">🏦</span><span class="mbh-row-lbl">${mbhTxt('账户管理', 'Account Management')}</span><span class="mbh-arr">›</span></div>
-      <div class="mbh-row" data-mbh-fin="flow"><span class="zw-cico t">📄</span><span class="mbh-row-lbl">${mbhTxt('账目明细', 'Transaction Details')}</span><span class="mbh-arr">›</span></div>
+      <div class="mbh-row" id="mbhGoAcctMgr"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('b', 'B')}<span class="mbh-row-lbl">${mbhTxt('账户管理', 'Account Management')}</span></span><span class="mbh-arr">›</span></div>
+      <div class="mbh-row" data-mbh-fin="flow"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('t', '≡')}<span class="mbh-row-lbl">${mbhTxt('账目明细', 'Transaction Details')}</span></span><span class="mbh-arr">›</span></div>
     </div>
     <button type="button" class="mbh-pencil-fab" id="mbhPencilBtn" aria-label="Quick Add">✎</button>
     <div class="mbh-fab-pop" id="mbhFabPop">
@@ -22700,7 +22700,7 @@ function renderMobileBookkeepingHome() {
   wrap.querySelector('#mbhGoAcctMgr').onclick = () => renderMobileSubpage('networth');
   wrap.querySelector('#mbhPencilBtn').onclick = () => { ensureM2FabStack(); document.getElementById('m2FabBackdrop')?.classList.toggle('open'); document.getElementById('m2FabStack')?.classList.toggle('open'); };
   wrap.querySelectorAll('[data-mbh-go]').forEach(el => el.onclick = () => go(el.dataset.mbhGo));
-  wrap.querySelectorAll('[data-mbh-fin]').forEach(el => el.onclick = () => { ui.finTab = el.dataset.mbhFin; go('finance'); });
+  wrap.querySelectorAll('[data-mbh-fin]').forEach(el => el.onclick = () => { ui.finTab = el.dataset.mbhFin; ui.m2FinForceDesk = false; go('finance'); setTimeout(() => { if (isMobileHomeViewport()) renderMobileFinancePage(); }, 50); });
   wrap.querySelectorAll('[data-mbh-new]').forEach(el => el.onclick = () => {
     wrap.querySelector('#mbhFabPop').classList.remove('open');
     if (el.dataset.mbhNew === 'sales') { go('sales'); setTimeout(() => orderModal('sales'), 80); }
@@ -23432,6 +23432,105 @@ async function renderMobileNetWorthPage() {
   root.querySelectorAll('[data-m2-nw-acct]').forEach(el => el.onclick = () => renderMobileFinancePage());
   root.querySelectorAll('[data-m2-nw-go]').forEach(el => el.onclick = () => { document.body.classList.remove('m2-sub-active'); go(el.dataset.m2NwGo); });
 }
+function renderMobileFinancePage() {
+  const view = document.getElementById('view');
+  if (!view || !isMobileHomeViewport() || ui.m2FinForceDesk) return;
+  document.body.classList.remove('mbh-active');
+  document.body.classList.add('m2-sub-active');
+  ui.m2ActiveTab = 'dashboard';
+  ensureMbhTabBar('dashboard');
+  const mk = ui.m2FinMonth || today().slice(0, 7);
+  const fType = ui.m2FinType || 'all';
+  const fQ = String(ui.m2FinQ || '').trim().toLowerCase();
+  const fAcct = ui.m2FinAcct || '';
+  const allFin = (db.finance || []).filter(f => !f.nonCash);
+  const monthFin = allFin.filter(f => String(f.date || '').slice(0, 7) === mk);
+  const mIn = sum(monthFin.filter(f => f.type === 'income'), f => financeBase(f));
+  const mOut = sum(monthFin.filter(f => f.type === 'expense'), f => financeBase(f));
+  const acctTotal = sum((db.accounts || []).filter(a => !a.off), a => typeof acctBal === 'function' ? acctBal(a.id) : (+a.opening || 0));
+  const recv = typeof partyDue === 'function' ? partyDue('sales') : 0;
+  const pay = typeof partyDue === 'function' ? partyDue('purchase') : 0;
+  const rows = allFin.filter(f => {
+    if (fType !== 'all' && f.type !== fType) return false;
+    if (mk && String(f.date || '').slice(0, 7) !== mk) return false;
+    if (fAcct && f.account !== fAcct) return false;
+    if (fQ && !`${f.category || ''} ${f.party || ''} ${f.note || ''} ${f.ref || ''}`.toLowerCase().includes(fQ)) return false;
+    return true;
+  }).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  document.getElementById('m2SubRoot')?.remove();
+  const root = document.createElement('div');
+  root.id = 'm2SubRoot';
+  root.className = 'm2-subpage';
+  root.innerHTML = `
+    <div class="m2-blue-hero">
+      <div class="m2-hero-top">
+        <button type="button" class="mbh-top-btn" id="m2FinBack" aria-label="Back">‹</button>
+        <span>${mbhTxt('财务管理', 'Finance')}</span>
+        <button type="button" class="mbh-top-btn" id="m2FinNewTop" aria-label="New">＋</button>
+      </div>
+      <div class="m2-hero-sub">${mbhTxt('资金余额', 'Cash Balance')}</div>
+      <div class="m2-hero-big">${money(acctTotal)}</div>
+      <div class="m2-hero-cols">
+        <div><small>${mbhTxt('本月收入', 'Income')}</small><div style="font-weight:700">${money(mIn)}</div></div>
+        <div><small>${mbhTxt('本月支出', 'Expense')}</small><div style="font-weight:700">${money(mOut)}</div></div>
+      </div>
+    </div>
+    <div class="m2-card">
+      <div class="m2-row" id="m2FinRecv"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('o', '↙')}<span>${mbhTxt('应收账款', 'Receivables')}</span></span><span style="display:flex;align-items:center;gap:6px"><b>${money(recv)}</b><span class="mbh-arr">›</span></span></div>
+      <div class="m2-row" id="m2FinPay"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('r', '↗')}<span>${mbhTxt('应付账款', 'Payables')}</span></span><span style="display:flex;align-items:center;gap:6px"><b class="m2-neg-blue">${money(pay)}</b><span class="mbh-arr">›</span></span></div>
+    </div>
+    <div class="m2-tab-pills">
+      <button type="button" class="m2-pill ${fType==='all'?'on':''}" data-mf-type="all">${mbhTxt('全部', 'All')}</button>
+      <button type="button" class="m2-pill ${fType==='income'?'on':''}" data-mf-type="income">${mbhTxt('收入', 'Income')}</button>
+      <button type="button" class="m2-pill ${fType==='expense'?'on':''}" data-mf-type="expense">${mbhTxt('支出', 'Expense')}</button>
+      <button type="button" class="m2-pill" id="m2FinFiltBtn">${mbhTxt('筛选', 'Filter')}</button>
+      <button type="button" class="m2-pill" id="m2FinAcctsBtn">${mbhTxt('账户', 'Accounts')}</button>
+      <button type="button" class="m2-pill" id="m2FinDeskBtn">${mbhTxt('完整表格', 'Full View')}</button>
+    </div>
+    <div style="padding:0 12px 8px;display:flex;gap:6px">
+      <input id="m2FinQIn" class="select" style="flex:1;height:36px;border-radius:10px;background:#fff" value="${esc(ui.m2FinQ || '')}" placeholder="${mbhTxt('搜索单号 / 类别 / 备注', 'Search no. / category / note')}">
+      <button type="button" class="btn m2-fin-blue" id="m2FinSearchGo" style="min-height:36px">${mbhTxt('搜', 'Go')}</button>
+    </div>
+    <div id="m2FinFilterBox" style="display:${ui.m2FinShowFilt ? 'flex' : 'none'};gap:6px;padding:0 12px 8px;flex-wrap:wrap">
+      <input type="month" id="m2FinMoIn" class="select" style="flex:1;min-width:130px;height:34px;background:#fff" value="${esc(mk)}">
+      <select id="m2FinAcctIn" class="select" style="flex:1;min-width:130px;height:34px;background:#fff">
+        <option value="">${mbhTxt('全部账户', 'All Accounts')}</option>
+        ${(db.accounts || []).map(a => `<option value="${esc(a.id)}" ${fAcct === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="m2-card" style="margin-bottom:84px">
+      <div class="m2-card-h">${mbhTxt('收支明细', 'Transactions')}（${rows.length}）</div>
+      ${rows.length ? rows.slice(0, 60).map(f => {
+        const isInc = f.type === 'income';
+        return `<div class="m2-row" style="cursor:default">
+          <span style="display:flex;align-items:center;gap:10px;min-width:0">
+            ${ZW_ICO(isInc ? 'g' : 'r', isInc ? '+' : '−')}
+            <span style="min-width:0">
+              <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.category || '-')}${f.party ? ' · ' + esc(f.party) : ''}</div>
+              <div class="sub-t">${esc((f.date || '').slice(0, 10))}${f.note ? ' · ' + esc(f.note) : ''}</div>
+            </span>
+          </span>
+          <b class="${isInc ? 'pos' : 'neg'}" style="font-variant-numeric:tabular-nums;white-space:nowrap">${isInc ? '+' : '-'}${money(financeBase(f))}</b>
+        </div>`;
+      }).join('') : `<div class="m2-empty">${mbhTxt('本月暂无收支流水', 'No transactions this month')}</div>`}
+    </div>
+    <div class="m2-fixed-bar" style="justify-content:center">
+      <button type="button" class="btn m2-fin-blue" id="m2FinAddBtn" style="width:100%;min-height:42px;font-weight:700">＋ ${mbhTxt('记一笔', 'New Entry')}</button>
+    </div>`;
+  view.prepend(root);
+  root.querySelector('#m2FinBack').onclick = () => { document.body.classList.remove('m2-sub-active'); go('dashboard'); };
+  root.querySelector('#m2FinNewTop').onclick = () => finAdd();
+  root.querySelector('#m2FinAddBtn').onclick = () => finAdd();
+  root.querySelector('#m2FinRecv').onclick = () => openZwPartialWriteOffModal('customer');
+  root.querySelector('#m2FinPay').onclick = () => openZwPartialWriteOffModal('supplier');
+  root.querySelector('#m2FinAcctsBtn').onclick = () => renderMobileNetWorthPage();
+  root.querySelector('#m2FinDeskBtn').onclick = () => { ui.m2FinForceDesk = true; document.body.classList.remove('m2-sub-active'); go('finance'); };
+  root.querySelector('#m2FinFiltBtn').onclick = () => { ui.m2FinShowFilt = !ui.m2FinShowFilt; renderMobileFinancePage(); };
+  root.querySelector('#m2FinSearchGo').onclick = () => { ui.m2FinQ = root.querySelector('#m2FinQIn').value.trim(); renderMobileFinancePage(); };
+  root.querySelector('#m2FinMoIn').onchange = e => { ui.m2FinMonth = e.target.value; renderMobileFinancePage(); };
+  root.querySelector('#m2FinAcctIn').onchange = e => { ui.m2FinAcct = e.target.value; renderMobileFinancePage(); };
+  root.querySelectorAll('[data-mf-type]').forEach(b => b.onclick = () => { ui.m2FinType = b.dataset.mfType; renderMobileFinancePage(); });
+}
 function renderMobileSubpage(mode) {
   if (mode === 'networth') { renderMobileNetWorthPage(); return; }
   if (mode === 'stockLogs') { renderMobileStockLogs(); return; }
@@ -23456,18 +23555,18 @@ function renderMobileSubpage(mode) {
         <div class="m2-hero-big">${hidden ? '***' : money(invVal)}</div>
       </div>
       <div class="m2-card">
-        <div class="m2-row" data-m2-ol="sales"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico g">📤</span>${mbhTxt('销售出货', 'Sales Out')}</span><button class="m2-plus" data-m2-new="sales">+</button></div>
-        <div class="m2-row" data-m2-ol="salesReturn"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico o">↩</span>${mbhTxt('销售退货', 'Sales Return')}</span><button class="m2-plus" data-m2-new="salesReturn">+</button></div>
-        <div class="m2-row" data-m2-ol="purchase"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico b">📥</span>${mbhTxt('采购进货', 'Purchase In')}</span><button class="m2-plus" data-m2-new="purchase">+</button></div>
-        <div class="m2-row" data-m2-ol="purchaseReturn"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico r">↪</span>${mbhTxt('采购退货', 'Purchase Return')}</span><button class="m2-plus" data-m2-new="purchaseReturn">+</button></div>
+        <div class="m2-row" data-m2-ol="sales"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('g', '↗')}<span>${mbhTxt('销售出货', 'Sales Out')}</span></span><button class="m2-plus" data-m2-new="sales">+</button></div>
+        <div class="m2-row" data-m2-ol="salesReturn"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('o', '↩')}<span>${mbhTxt('销售退货', 'Sales Return')}</span></span><button class="m2-plus" data-m2-new="salesReturn">+</button></div>
+        <div class="m2-row" data-m2-ol="purchase"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('b', '↙')}<span>${mbhTxt('采购进货', 'Purchase In')}</span></span><button class="m2-plus" data-m2-new="purchase">+</button></div>
+        <div class="m2-row" data-m2-ol="purchaseReturn"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('r', '↪')}<span>${mbhTxt('采购退货', 'Purchase Return')}</span></span><button class="m2-plus" data-m2-new="purchaseReturn">+</button></div>
       </div>
       <div class="m2-card">
-        <div class="m2-row" id="m2GoLogs"><span>📋 ${mbhTxt('库存流水', 'Stock Logs')}</span><span>›</span></div>
-        <div class="m2-row" data-m2-inv="warn"><span>⚠️ ${mbhTxt('库存预警', 'Low Stock Alerts')}</span><span>${typeof lowStock === 'function' ? lowStock().length : 0} ›</span></div>
+        <div class="m2-row" id="m2GoLogs"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('t', '≡')}<span>${mbhTxt('库存流水', 'Stock Logs')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" data-m2-inv="warn"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('o', '!')}<span>${mbhTxt('库存预警', 'Low Stock Alerts')}</span></span><span>${typeof lowStock === 'function' ? lowStock().length : 0} ›</span></div>
       </div>
       <div class="m2-card">
         <div class="m2-card-h">${mbhTxt('库存管理', 'Inventory Management')}</div>
-        ${[['other_in','其他入库','Other In'],['other_out','其他出库','Other Out'],['transfer','调拨','Transfer'],['check','盘点','Stocktake'],['assemble','组装','Assemble'],['disassemble','拆分','Disassemble'],['cost','库存成本调整','Cost Adjust']].map(([k,z,e]) => `<div class="m2-row" data-m2-inv="${k}"><span>${mbhTxt(z,e)}</span><button class="m2-plus">+</button></div>`).join('')}
+        ${[['other_in','g','+','其他入库','Other In'],['other_out','r','−','其他出库','Other Out'],['transfer','b','⇄','调拨','Transfer'],['check','o','✓','盘点','Stocktake'],['assemble','t','⊞','组装','Assemble'],['disassemble','p','⊟','拆分','Disassemble'],['cost','s','¥','库存成本调整','Cost Adjust']].map(([k,c,g,z,e]) => `<div class="m2-row" data-m2-inv="${k}"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO(c, g)}<span>${mbhTxt(z,e)}</span></span><button class="m2-plus">+</button></div>`).join('')}
       </div>`;
     root.querySelector('#m2InvEye').onclick = () => { ui.m2HideInv = !ui.m2HideInv; renderMobileSubpage('inventory'); };
     root.querySelector('#m2GoLogs').onclick = () => renderMobileStockLogs();
@@ -23481,22 +23580,22 @@ function renderMobileSubpage(mode) {
   } else if (mode === 'more' || mode === 'settings') {
     root.innerHTML = `<div class="m2-blue-hero" style="padding:14px 16px"><div class="m2-hero-top" style="margin:0"><span>${mbhTxt(mode === 'more' ? '更多' : '设置', mode === 'more' ? 'More' : 'Settings')}</span><span></span></div></div>
       <div class="m2-card"><div class="m2-card-h">${mbhTxt('基础资料', 'Master Data')}</div>
-        <div class="m2-row" data-m2-jump="customers"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico g">👥</span>${mbhTxt('客户管理', 'Customers')}</span><span>›</span></div>
-        <div class="m2-row" data-m2-jump="products"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico b">📦</span>${mbhTxt('产品管理', 'Products')}</span><span>›</span></div>
-        <div class="m2-row" data-m2-jump="projects"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico p">📁</span>${mbhTxt('项目管理', 'Projects')}</span><span>›</span></div>
-        <div class="m2-row" onclick="openP1NotesModal()"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico o">📝</span>${mbhTxt('记事备忘', 'Notes')}</span><span>›</span></div>
+        <div class="m2-row" data-m2-jump="customers"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('g', 'C')}<span>${mbhTxt('客户管理', 'Customers')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" data-m2-jump="products"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('b', 'P')}<span>${mbhTxt('产品管理', 'Products')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" data-m2-jump="projects"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('p', 'F')}<span>${mbhTxt('项目管理', 'Projects')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" onclick="openP1NotesModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('o', 'N')}<span>${mbhTxt('记事备忘', 'Notes')}</span></span><span class="mbh-arr">›</span></div>
       </div>
       <div class="m2-card"><div class="m2-card-h">${mbhTxt('账本管理', 'Ledger Management')}</div>
-        <div class="m2-row" onclick="openP1DeptsModal()"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico t">🏢</span>${mbhTxt('部门管理', 'Departments')}</span><span>›</span></div>
-        <div class="m2-row" onclick="openZwPermTabsModal()"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico p">🛡</span>${mbhTxt('用户权限', 'Permissions')}</span><span>›</span></div>
-        <div class="m2-row" onclick="renderMobileSubpage('networth')"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico b">🏦</span>${mbhTxt('账户净资产', 'Account Net Worth')}</span><span>›</span></div>
-        <div class="m2-row" onclick="openP1PeriodLockModal()"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico r">🔒</span>${mbhTxt('月结封账', 'Period Lock')}</span><span>›</span></div>
+        <div class="m2-row" onclick="openP1DeptsModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('t', 'D')}<span>${mbhTxt('部门管理', 'Departments')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" onclick="openZwPermTabsModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('p', 'U')}<span>${mbhTxt('用户权限', 'Permissions')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" onclick="renderMobileSubpage('networth')"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('b', 'B')}<span>${mbhTxt('账户净资产', 'Account Net Assets')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" onclick="openP1PeriodLockModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('r', 'L')}<span>${mbhTxt('月结封账', 'Period Lock')}</span></span><span class="mbh-arr">›</span></div>
       </div>
       <div class="m2-card"><div class="m2-card-h">${mbhTxt('设置', 'Settings')}</div>
-        <div class="m2-row" onclick="openZwApprovalsModal()"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico o">✓</span>${mbhTxt('审批与摊销中心', 'Approvals & Amortization')}</span><span>›</span></div>
-        <div class="m2-row" onclick="openZwOpeningCheckModal()"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico t">⚖</span>${mbhTxt('期初核对与导入', 'Opening Check & Import')}</span><span>›</span></div>
-        <div class="m2-row" data-m2-jump="settings"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico s">⚙</span>${mbhTxt('汇率 / 语言 / 账号安全', 'Rates / Language / Security')}</span><span>›</span></div>
-        <div class="m2-row" data-m2-jump="feedback"><span style="display:flex;align-items:center;gap:10px"><span class="zw-cico b">ℹ</span>${mbhTxt('关于我们', 'About Us')}</span><span>›</span></div>
+        <div class="m2-row" onclick="openZwApprovalsModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('o', '✓')}<span>${mbhTxt('审批与摊销中心', 'Approvals & Amortization')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" onclick="openZwOpeningCheckModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('t', '⚖')}<span>${mbhTxt('期初核对与导入', 'Opening Check & Import')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" data-m2-jump="settings"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('s', 'S')}<span>${mbhTxt('汇率 / 语言 / 账号安全', 'Rates / Language / Security')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" data-m2-jump="feedback"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('b', 'i')}<span>${mbhTxt('关于我们', 'About Us')}</span></span><span class="mbh-arr">›</span></div>
       </div>
       <button type="button" class="m2-logout-btn" id="m2LogoutBtn">${mbhTxt('退出登录', 'Log Out')}</button>`;
     root.querySelectorAll('[data-m2-jump]').forEach(el => el.onclick = () => { document.body.classList.remove('m2-sub-active'); go(el.dataset.m2Jump); });
@@ -23537,6 +23636,7 @@ window.addEventListener('hashchange', () => setTimeout(() => {
   if (isMobileHomeViewport()) {
     const p = current();
     if (['inventory', 'reports', 'settings'].includes(p)) renderMobileSubpage(p);
+    else if (p === 'finance' && !ui.m2FinForceDesk) renderMobileFinancePage();
     else if (p === 'dashboard') { document.body.classList.remove('m2-sub-active'); renderMobileBookkeepingHome(); }
     else document.body.classList.remove('m2-sub-active');
   } else {
