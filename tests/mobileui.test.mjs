@@ -44,4 +44,7 @@ test('mobileui: EN catalog has Budget and new finAdd labels', () => {
   assert.equal(en['关联产品（选填）'], 'Product (optional)');
   assert.equal(en['部门（选填）'], 'Department (optional)');
   assert.equal(en['职员（选填）'], 'Staff (optional)');
+  assert.equal(en['如：差旅, 急件'], 'e.g. travel, urgent');
+  assert.equal(en['可选择或输入'], 'Select or type');
+  assert.equal(en['添加账户'], 'Add Account');
 });

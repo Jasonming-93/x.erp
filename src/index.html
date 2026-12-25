@@ -23182,7 +23182,7 @@ async function openNetWorthModal() {
       <tr><td>库存商品</td><td class="num">${bm(d.inventoryValue)}</td></tr>
       <tr><td><b>应付账款（负债）</b></td><td class="num neg">-${bm(d.payable)}</td></tr>
     </tbody></table></div>
-  </div><div class="m-foot"><button class="btn primary" onclick="closeModal();ui.finTab='acct';go('finance')">+ 添加 / 管理账户</button><button class="btn" data-act="closeModal">关闭</button></div>`, 'lg');
+  </div><div class="m-foot"><button class="btn primary" onclick="closeModal();ui.finTab='acct';go('finance')">+ 添加账户</button><button class="btn" data-act="closeModal">关闭</button></div>`, 'lg');
 }
 function injectDesktopRpt12Grid() {
   if (isMobileHomeViewport() || current() !== 'reports') return;
@@ -23369,7 +23369,7 @@ async function renderMobileNetWorthPage() {
       <div class="m2-row" data-m2-nw-go="suppliers"><span>${mbhTxt('应付账款（负债）', 'Payables (Liability)')}</span><b class="neg">-${d ? bm(d.payable) : '-'}</b></div>
     </div>
     <div class="m2-fixed-bar" style="justify-content:center">
-      <button type="button" class="btn primary" id="m2NwAddAcct" style="width:100%">＋ ${mbhTxt('添加 / 管理账户', 'Add / Manage Account')}</button>
+      <button type="button" class="btn primary" id="m2NwAddAcct" style="width:100%">＋ ${mbhTxt('添加账户', 'Add Account')}</button>
     </div>`;
   view.prepend(root);
   root.querySelector('#m2NwBack').onclick = () => renderMobileSubpage('more');
