@@ -345,7 +345,7 @@ function attendancePayrollGuard(old,next) {
 function audit(ctx, action, detail = '') { S.audit.run(new Date().toISOString(), ctx.user ? ctx.user.name : '-', action, String(detail).slice(0, 300), ctx.ip || ''); }
 
 /* ================= 业务常量 ================= */
-const COLS = ['documentFiles','priceRules','kits','contractConfirmations','orderDrafts', 'quotations', 'bankStatements', 'exchanges', 'productFields', 'returnReasons', 'gapRequests', 'purchaseRequests', 'purchaseRequestLinks', 'purchaseBatches', 'glBooks', 'glSubjects', 'glPeriods', 'glVouchers', 'glEvents', 'glMappings', 'products', 'customers', 'suppliers', 'employees', 'sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockLogs', 'stockDocs', 'checkDocs', 'finance', 'warehouses', 'warehouseBins', 'transferDocs', 'batches', 'serials', 'carriers', 'shipments', 'shipBills', 'shipLabels', 'accounts', 'acctTransfers', 'expenses', 'advances', 'partyPayments', 'projects', 'deliveries', 'invoices', 'grainDocs', 'grainVehicles', 'grainTransports', 'grainReturns', 'grainConfirmations', 'dryingSettlements', 'grainSettlements', 'contracts', 'contractTpls', 'attendance', 'leaves', 'payrolls', 'fixedAssets', 'engJobs', 'fieldPlots', 'farmLogs', 'repairOrders', 'productionOrders', 'productionRequests', 'outsourceOrders', 'schedules', 'todos', 'priceMonitors', 'adminSeals', 'adminSealLogs', 'adminVehicles', 'adminVehicleLogs'];
+const COLS = ['documentFiles','priceRules','kits','contractConfirmations','orderDrafts', 'quotations', 'bankStatements', 'ledgers', 'subscriptions', 'exchanges', 'productFields', 'returnReasons', 'gapRequests', 'purchaseRequests', 'purchaseRequestLinks', 'purchaseBatches', 'glBooks', 'glSubjects', 'glPeriods', 'glVouchers', 'glEvents', 'glMappings', 'products', 'customers', 'suppliers', 'employees', 'sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockLogs', 'stockDocs', 'checkDocs', 'finance', 'warehouses', 'warehouseBins', 'transferDocs', 'batches', 'serials', 'carriers', 'shipments', 'shipBills', 'shipLabels', 'accounts', 'acctTransfers', 'expenses', 'advances', 'partyPayments', 'projects', 'deliveries', 'invoices', 'grainDocs', 'grainVehicles', 'grainTransports', 'grainReturns', 'grainConfirmations', 'dryingSettlements', 'grainSettlements', 'contracts', 'contractTpls', 'attendance', 'leaves', 'payrolls', 'fixedAssets', 'engJobs', 'fieldPlots', 'farmLogs', 'repairOrders', 'productionOrders', 'productionRequests', 'outsourceOrders', 'schedules', 'todos', 'priceMonitors', 'adminSeals', 'adminSealLogs', 'adminVehicles', 'adminVehicleLogs'];
 const DATED = ['sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockLogs', 'stockDocs', 'checkDocs', 'finance', 'transferDocs', 'shipments', 'shipBills', 'acctTransfers', 'expenses', 'advances', 'partyPayments', 'deliveries', 'invoices', 'grainDocs', 'grainTransports', 'grainReturns', 'grainConfirmations', 'dryingSettlements', 'grainSettlements', 'contracts', 'attendance', 'payrolls', 'fixedAssets', 'engJobs', 'farmLogs', 'repairOrders', 'productionOrders', 'outsourceOrders'];
 const CATS = [];  // 新账套默认空分类，由用户自建；旧账套已有分类保留不删
 const LEVELS = ['VIP', 'A级', 'B级', 'C级'];
@@ -808,7 +808,7 @@ function ensureWh() {
   }
 }
 /* ---------- 资金账户：{ id, name, kind(方式), no, opening(期初余额), remark, off }；余额 = 期初 + 收入 - 支出 + 转入 - 转出 ---------- */
-const ACCT_NAME = { 银行转账: '银行账户' };
+const ACCT_NAME = { 银行转账: 'Bank Account', 现金: 'Cash', 'M-Pesa': 'M-Pesa', 'Airtel Money': 'Airtel Money', PesaLink: 'PesaLink' };
 const normalizeMethod = v => {
   const s = String(v || '').trim();
   if (!s) return '';
@@ -6274,7 +6274,8 @@ function addFinance(ctx) {
     if (storeId && !get('warehouses', storeId)) fail('所选门店不存在', 404);
     assertStoreAllowed(ctx, storeId, '财务流水');
     const _cf = cleanFinance(ctx.body); assertPeriodNotLocked(_cf.date, '财务流水');
-    const r = { id: uid(), ..._cf, ...(storeId ? { storeId } : {}), ref: '', operator: ctx.user.name }; put('finance', r); audit(ctx, '记账', `${r.type === 'income' ? '收入' : '支出'} ${r.category} ${r.amount}`);
+    const ledgerId = 'ledgerId' in (ctx.body || {}) ? (str(ctx.body.ledgerId, 64) || 'default') : (getMeta('settings', {}).activeLedgerId || 'default');
+    const r = { id: uid(), ..._cf, ...(storeId ? { storeId } : {}), ...(ledgerId && ledgerId !== 'default' ? { ledgerId } : {}), ref: '', operator: ctx.user.name }; put('finance', r); audit(ctx, '记账', `${r.type === 'income' ? '收入' : '支出'} ${r.category} ${r.amount}`);
     return r;
   });
 }
@@ -18304,6 +18305,278 @@ const server = http.createServer(async (req, res) => {
     send(res, status, { error: status === 500 ? '服务器内部错误，请联系管理员查看日志' : e.message, ...(status !== 500 && e.extra ? e.extra : {}) });
   }
 });
+/* ================= chong90b: Bank Statement List, Multi-Ledger, Subscriptions, Reminders ================= */
+route('GET', '/api/bank-statements', () => {
+  return list('bankStatements')
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+    .map(s => {
+      const v = uxStatementView(s);
+      const acct = get('accounts', s.account);
+      return {
+        id: s.id, name: s.name || '', account: s.account, accountName: acct?.name || s.account,
+        currency: s.currency || fxBase(), createdAt: s.createdAt, version: s.version,
+        totalRows: v.rows.length,
+        matchedRows: v.rows.filter(r => r.status === '已勾对').length,
+        unmatchedRows: v.rows.filter(r => r.status !== '已勾对').length,
+      };
+    });
+}, { perm: 'finance' });
+
+function ensureDefaultLedger() {
+  let rows = list('ledgers');
+  if (!rows.some(x => x.id === 'default')) {
+    const s = getMeta('settings', {});
+    const def = { id: 'default', name: str(s.company, 60) || 'Default Book', currency: fxBase(), isDefault: true, remark: '', createdAt: today() };
+    put('ledgers', def);
+    rows = [def, ...rows];
+  }
+  return rows;
+}
+function ledgerSummary(ledgerId) {
+  const id = ledgerId || 'default';
+  const mk = today().slice(0, 7);
+  const fin = list('finance').filter(f => !f.nonCash && ((f.ledgerId || 'default') === id) && String(f.date || '').slice(0, 7) === mk);
+  const cashIn = round2(sum(fin.filter(f => f.type === 'income'), f => finBase(f)));
+  const cashOut = round2(sum(fin.filter(f => f.type === 'expense'), f => finBase(f)));
+  const salesList = id === 'default' ? list('sales').filter(o => o.status !== '已作废' && String(o.date || '').slice(0, 7) === mk) : list('sales').filter(o => o.status !== '已作废' && (o.ledgerId || 'default') === id && String(o.date || '').slice(0, 7) === mk);
+  const monthIncome = id === 'default' ? round2(sum(salesList, o => orderTotal(o))) : cashIn;
+  const finAll = list('finance').filter(f => (f.ledgerId || 'default') === id);
+  return { ledgerId: id, month: mk, cashIn, cashOut, cashNet: round2(cashIn - cashOut), monthIncome, monthExp: cashOut, monthProfit: round2(monthIncome - cashOut), entryCount: finAll.length };
+}
+route('GET', '/api/ledgers', () => {
+  const items = ensureDefaultLedger();
+  const s = getMeta('settings', {});
+  const activeId = items.some(x => x.id === s.activeLedgerId) ? s.activeLedgerId : 'default';
+  return { activeLedgerId: activeId, items: items.map(x => ({ ...x, summary: ledgerSummary(x.id) })) };
+});
+route('POST', '/api/ledgers', ctx => tx(() => {
+  ensureDefaultLedger();
+  const name = str(ctx.body?.name, 60) || fail('Please enter a ledger name');
+  const currency = str(ctx.body?.currency, 10) || fxBase();
+  const rec = { id: 'lg_' + uid(), name, currency, isDefault: false, remark: str(ctx.body?.remark, 200), createdAt: today() };
+  put('ledgers', rec);
+  audit(ctx, '新建账本', name);
+  return { ...rec, summary: ledgerSummary(rec.id) };
+}), { perm: 'finance' });
+route('PUT', '/api/ledgers/:id', ctx => tx(() => {
+  ensureDefaultLedger();
+  const rec = get('ledgers', ctx.params.id) || fail('Ledger not found', 404);
+  if (ctx.body?.name) rec.name = str(ctx.body.name, 60);
+  if (ctx.body?.remark !== undefined) rec.remark = str(ctx.body.remark, 200);
+  put('ledgers', rec);
+  audit(ctx, '修改账本', rec.name);
+  return { ...rec, summary: ledgerSummary(rec.id) };
+}), { perm: 'finance' });
+route('POST', '/api/ledgers/active', ctx => tx(() => {
+  const items = ensureDefaultLedger();
+  const id = str(ctx.body?.id, 64) || 'default';
+  if (!items.some(x => x.id === id)) fail('Ledger not found', 404);
+  const s = getMeta('settings', {});
+  s.activeLedgerId = id;
+  setMeta('settings', s);
+  return { activeLedgerId: id, summary: ledgerSummary(id) };
+}));
+route('GET', '/api/ledgers/:id/summary', ctx => {
+  ensureDefaultLedger();
+  const id = str(ctx.params.id, 64) || 'default';
+  return ledgerSummary(id);
+});
+
+const DEFAULT_SUB_PLANS = [
+  { id: 'starter', name: 'Starter', price: 0, currency: 'KES', cycleDays: 30, note: 'Default starter tier (configurable)' },
+  { id: 'standard', name: 'Standard', price: 0, currency: 'KES', cycleDays: 30, note: 'Standard monthly tier (configurable)' },
+  { id: 'annual', name: 'Annual', price: 0, currency: 'KES', cycleDays: 365, note: 'Annual tier (configurable)' },
+];
+function getSubConfig() {
+  const s = getMeta('settings', {});
+  const cfg = s.subscriptionConfig && typeof s.subscriptionConfig === 'object' ? s.subscriptionConfig : {};
+  return {
+    reminderDays: Number.isFinite(Number(cfg.reminderDays)) ? Math.max(1, Number(cfg.reminderDays)) : 14,
+    plans: Array.isArray(cfg.plans) && cfg.plans.length ? cfg.plans : DEFAULT_SUB_PLANS,
+  };
+}
+function addDaysStr(dateStr, days) {
+  const d = new Date(String(dateStr || today()) + 'T00:00:00Z');
+  if (Number.isNaN(d.getTime())) return today();
+  d.setUTCDate(d.getUTCDate() + Math.max(0, Number(days) || 0));
+  return d.toISOString().slice(0, 10);
+}
+function ensureSelfSubscription() {
+  let rows = list('subscriptions');
+  if (!rows.some(x => x.isSelf || x.id === 'sub_self')) {
+    const s = getMeta('settings', {});
+    const cfg = getSubConfig();
+    const start = today();
+    const selfRec = {
+      id: 'sub_self', customerNo: 1, isSelf: true,
+      companyName: str(s.company, 80) || 'Own Company (#1)',
+      contact: '', phone: '',
+      planId: cfg.plans[0]?.id || 'starter',
+      planName: cfg.plans[0]?.name || 'Starter',
+      price: Number(cfg.plans[0]?.price) || 0,
+      currency: cfg.plans[0]?.currency || fxBase(),
+      startDate: start,
+      endDate: addDaysStr(start, 365),
+      payments: [],
+      note: 'Own company default tenant (#1)',
+      createdAt: start,
+    };
+    put('subscriptions', selfRec);
+    rows = [selfRec, ...rows];
+  }
+  return rows;
+}
+function subStatusOf(sub, reminderDays) {
+  const t = today();
+  if (!sub.endDate) return 'active';
+  if (sub.endDate < t) return 'expired';
+  if (sub.endDate <= addDaysStr(t, reminderDays)) return 'due_soon';
+  return 'active';
+}
+route('GET', '/api/subscriptions', () => {
+  const cfg = getSubConfig();
+  const rows = ensureSelfSubscription()
+    .sort((a, b) => (a.customerNo || 9999) - (b.customerNo || 9999))
+    .map(r => ({ ...r, status: subStatusOf(r, cfg.reminderDays) }));
+  return {
+    config: cfg,
+    items: rows,
+    dueSoonCount: rows.filter(r => r.status === 'due_soon').length,
+    expiredCount: rows.filter(r => r.status === 'expired').length,
+  };
+}, { perm: 'settings' });
+route('PUT', '/api/subscriptions/config', ctx => tx(() => {
+  const s = getMeta('settings', {});
+  const cur = getSubConfig();
+  const reminderDays = Math.max(1, Math.min(180, Number(ctx.body?.reminderDays) || cur.reminderDays));
+  const plans = Array.isArray(ctx.body?.plans) && ctx.body.plans.length
+    ? ctx.body.plans.slice(0, 12).map((p, i) => ({
+        id: str(p.id, 40) || ('plan_' + (i + 1)),
+        name: str(p.name, 40) || ('Plan ' + (i + 1)),
+        price: Math.max(0, round2(Number(p.price) || 0)),
+        currency: str(p.currency, 10) || fxBase(),
+        cycleDays: Math.max(1, Math.min(3650, Math.round(Number(p.cycleDays) || 30))),
+        note: str(p.note, 120),
+      }))
+    : cur.plans;
+  s.subscriptionConfig = { reminderDays, plans };
+  setMeta('settings', s);
+  audit(ctx, '更新订阅套餐配置', plans.map(p => `${p.name}:${p.price}`).join(', '));
+  return s.subscriptionConfig;
+}), { perm: 'settings' });
+route('POST', '/api/subscriptions', ctx => tx(() => {
+  const rows = ensureSelfSubscription();
+  const cfg = getSubConfig();
+  const companyName = str(ctx.body?.companyName, 80) || fail('Please enter customer company name');
+  const plan = cfg.plans.find(p => p.id === ctx.body?.planId) || cfg.plans[0];
+  const nextNo = Math.max(1, ...rows.map(r => Number(r.customerNo) || 0)) + 1;
+  const startDate = isDate(ctx.body?.startDate) ? ctx.body.startDate : today();
+  const endDate = isDate(ctx.body?.endDate) ? ctx.body.endDate : addDaysStr(startDate, plan?.cycleDays || 30);
+  const rec = {
+    id: 'sub_' + uid(), customerNo: nextNo, isSelf: false,
+    companyName, contact: str(ctx.body?.contact, 60), phone: str(ctx.body?.phone, 40),
+    planId: plan?.id || 'starter', planName: str(ctx.body?.planName, 40) || plan?.name || 'Starter',
+    price: ctx.body?.price !== undefined && ctx.body?.price !== '' ? Math.max(0, round2(Number(ctx.body.price) || 0)) : (Number(plan?.price) || 0),
+    currency: str(ctx.body?.currency, 10) || plan?.currency || fxBase(),
+    startDate, endDate, payments: [], note: str(ctx.body?.note, 200), createdAt: today(),
+  };
+  put('subscriptions', rec);
+  audit(ctx, '新增订阅客户', `#${rec.customerNo} ${rec.companyName}`);
+  return { ...rec, status: subStatusOf(rec, cfg.reminderDays) };
+}), { perm: 'settings' });
+route('PUT', '/api/subscriptions/:id', ctx => tx(() => {
+  const rec = get('subscriptions', ctx.params.id) || fail('Subscription not found', 404);
+  const cfg = getSubConfig();
+  if (ctx.body?.companyName) rec.companyName = str(ctx.body.companyName, 80);
+  if (ctx.body?.contact !== undefined) rec.contact = str(ctx.body.contact, 60);
+  if (ctx.body?.phone !== undefined) rec.phone = str(ctx.body.phone, 40);
+  if (ctx.body?.planId) {
+    const plan = cfg.plans.find(p => p.id === ctx.body.planId);
+    rec.planId = str(ctx.body.planId, 40);
+    if (plan) rec.planName = plan.name;
+  }
+  if (ctx.body?.planName) rec.planName = str(ctx.body.planName, 40);
+  if (ctx.body?.price !== undefined && ctx.body?.price !== '') rec.price = Math.max(0, round2(Number(ctx.body.price) || 0));
+  if (ctx.body?.currency) rec.currency = str(ctx.body.currency, 10);
+  if (isDate(ctx.body?.startDate)) rec.startDate = ctx.body.startDate;
+  if (isDate(ctx.body?.endDate)) rec.endDate = ctx.body.endDate;
+  if (ctx.body?.note !== undefined) rec.note = str(ctx.body.note, 200);
+  put('subscriptions', rec);
+  audit(ctx, '修改订阅客户', `#${rec.customerNo || ''} ${rec.companyName}`);
+  return { ...rec, status: subStatusOf(rec, cfg.reminderDays) };
+}), { perm: 'settings' });
+route('POST', '/api/subscriptions/:id/payments', ctx => tx(() => {
+  const rec = get('subscriptions', ctx.params.id) || fail('Subscription not found', 404);
+  const cfg = getSubConfig();
+  const amount = round2(Number(ctx.body?.amount) || 0);
+  if (amount <= 0) fail('Payment amount must be greater than 0');
+  const date = isDate(ctx.body?.date) ? ctx.body.date : today();
+  const extendDays = Math.max(0, Math.min(3650, Math.round(Number(ctx.body?.extendDays) || 0)));
+  const pay = { id: 'sp_' + uid(), date, amount, currency: str(ctx.body?.currency, 10) || rec.currency || fxBase(), method: str(ctx.body?.method, 40) || 'M-Pesa', ref: str(ctx.body?.ref, 80), note: str(ctx.body?.note, 200), operator: ctx.user.name, extendDays };
+  rec.payments = Array.isArray(rec.payments) ? [pay, ...rec.payments] : [pay];
+  if (extendDays > 0) {
+    const base = rec.endDate && rec.endDate > today() ? rec.endDate : today();
+    rec.endDate = addDaysStr(base, extendDays);
+  }
+  put('subscriptions', rec);
+  audit(ctx, '登记订阅收款', `${rec.companyName} ${pay.currency} ${pay.amount}${extendDays ? ` (+${extendDays}d)` : ''}`);
+  return { ...rec, status: subStatusOf(rec, cfg.reminderDays) };
+}), { perm: 'settings' });
+
+route('GET', '/api/reminders', () => {
+  const t = today();
+  const items = [];
+  // Overdue / due-soon sales receivables
+  for (const o of list('sales')) {
+    if (o.status === '已作废') continue;
+    const tot = round2(orderTotal(o));
+    const paid = round2(Number(o.received) || 0);
+    const due = round2(tot - paid);
+    if (due <= 0.01) continue;
+    const dueDate = o.dueDate || o.date || t;
+    const overdue = dueDate < t;
+    if (overdue || dueDate <= addDaysStr(t, 7)) {
+      const cust = get('customers', o.customerId);
+      items.push({ id: 'ar_' + o.id, kind: 'receivable', level: overdue ? 'danger' : 'warn', title: overdue ? '逾期应收' : '即将到期应收', ref: o.no, party: cust?.name || '', amount: due, date: dueDate, target: 'sales' });
+    }
+  }
+  // Overdue / due-soon purchase payables
+  for (const o of list('purchases')) {
+    if (o.status === '已作废') continue;
+    const tot = round2(orderTotal(o));
+    const paid = round2(Number(o.paid) || 0);
+    const due = round2(tot - paid);
+    if (due <= 0.01) continue;
+    const dueDate = o.dueDate || o.date || t;
+    const overdue = dueDate < t;
+    if (overdue || dueDate <= addDaysStr(t, 7)) {
+      const sup = get('suppliers', o.supplierId);
+      items.push({ id: 'ap_' + o.id, kind: 'payable', level: overdue ? 'danger' : 'warn', title: overdue ? '逾期应付' : '即将到期应付', ref: o.no, party: sup?.name || '', amount: due, date: dueDate, target: 'purchase' });
+    }
+  }
+  // Pending finance approvals (stored on finance records as approvalStatus === 'pending')
+  const pendingApprovals = list('finance').filter(f => f && (f.approvalStatus || 'pending') === 'pending' && !f.nonCash);
+  for (const f of pendingApprovals.slice(0, 20)) {
+    items.push({ id: 'app_' + f.id, kind: 'approval', level: 'info', title: '待审批流水', ref: f.ref || f.id, party: f.category || '', amount: round2(finBase(f)), date: f.date || t, target: 'approvals' });
+  }
+  // Subscription expiry / overdue
+  const cfg = getSubConfig();
+  for (const sub of ensureSelfSubscription()) {
+    const st = subStatusOf(sub, cfg.reminderDays);
+    if (st === 'expired' || st === 'due_soon') {
+      items.push({ id: 'sub_' + sub.id, kind: 'subscription', level: st === 'expired' ? 'danger' : 'warn', title: st === 'expired' ? '订阅已逾期' : '订阅即将到期', ref: '#' + (sub.customerNo || 1), party: sub.companyName, amount: round2(Number(sub.price) || 0), date: sub.endDate || t, target: 'subscriptions' });
+    }
+  }
+  const counts = {
+    total: items.length,
+    overdue: items.filter(x => x.level === 'danger').length,
+    dueSoon: items.filter(x => x.level === 'warn').length,
+    approvals: pendingApprovals.length,
+    subscriptions: items.filter(x => x.kind === 'subscription').length,
+  };
+  return { counts, items: items.slice(0, 100) };
+});
+
 // 默认仅监听 IPv4（0.0.0.0），不暴露公网 IPv6；仅在管理员显式开启 allowPublicIpv6 或指定 --host/ERP_HOST 时监听 ::
 const DUAL = !EXPLICIT_HOST && config.allowPublicIpv6 === true;
 let listenHost = EXPLICIT_HOST || (DUAL ? '::' : '0.0.0.0');
