@@ -18444,7 +18444,7 @@ route('GET', '/api/subscriptions', () => {
     dueSoonCount: rows.filter(r => r.status === 'due_soon').length,
     expiredCount: rows.filter(r => r.status === 'expired').length,
   };
-}, { perm: 'settings' });
+}, { admin: true });
 route('PUT', '/api/subscriptions/config', ctx => tx(() => {
   const s = getMeta('settings', {});
   const cur = getSubConfig();
@@ -18463,7 +18463,7 @@ route('PUT', '/api/subscriptions/config', ctx => tx(() => {
   setMeta('settings', s);
   audit(ctx, '更新订阅套餐配置', plans.map(p => `${p.name}:${p.price}`).join(', '));
   return s.subscriptionConfig;
-}), { perm: 'settings' });
+}), { admin: true });
 route('POST', '/api/subscriptions', ctx => tx(() => {
   const rows = ensureSelfSubscription();
   const cfg = getSubConfig();
@@ -18483,7 +18483,7 @@ route('POST', '/api/subscriptions', ctx => tx(() => {
   put('subscriptions', rec);
   audit(ctx, '新增订阅客户', `#${rec.customerNo} ${rec.companyName}`);
   return { ...rec, status: subStatusOf(rec, cfg.reminderDays) };
-}), { perm: 'settings' });
+}), { admin: true });
 route('PUT', '/api/subscriptions/:id', ctx => tx(() => {
   const rec = get('subscriptions', ctx.params.id) || fail('Subscription not found', 404);
   const cfg = getSubConfig();
@@ -18504,7 +18504,7 @@ route('PUT', '/api/subscriptions/:id', ctx => tx(() => {
   put('subscriptions', rec);
   audit(ctx, '修改订阅客户', `#${rec.customerNo || ''} ${rec.companyName}`);
   return { ...rec, status: subStatusOf(rec, cfg.reminderDays) };
-}), { perm: 'settings' });
+}), { admin: true });
 route('POST', '/api/subscriptions/:id/payments', ctx => tx(() => {
   const rec = get('subscriptions', ctx.params.id) || fail('Subscription not found', 404);
   const cfg = getSubConfig();
@@ -18521,7 +18521,7 @@ route('POST', '/api/subscriptions/:id/payments', ctx => tx(() => {
   put('subscriptions', rec);
   audit(ctx, '登记订阅收款', `${rec.companyName} ${pay.currency} ${pay.amount}${extendDays ? ` (+${extendDays}d)` : ''}`);
   return { ...rec, status: subStatusOf(rec, cfg.reminderDays) };
-}), { perm: 'settings' });
+}), { admin: true });
 
 route('GET', '/api/reminders', () => {
   const t = today();
