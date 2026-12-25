@@ -38,7 +38,7 @@ test('chong90: WhatsApp field appears before phone/email and API normalizes Keny
   const custBlock = html.slice(html.indexOf("customers: {title:'客户'"), html.indexOf("suppliers: {title:'供应商'"));
   assert.ok(custBlock.indexOf("n:'whatsapp'") < custBlock.indexOf("n:'phone'"));
   assert.ok(custBlock.indexOf("n:'phone'") < custBlock.indexOf("n:'email'"));
-  assert.match(html, /const foot = `\$\{waBtn\}<button type="button" class="btn primary" id="p1DrEdit">编辑<\/button>`;/);
+  assert.match(html, /const foot = `\$\{waBtn\}\$\{woBtn\}<button type="button" class="btn primary" id="p1DrEdit">编辑<\/button>`;/);
   assert.match(html, /disabled title="无号码，请先填写 WhatsApp 或电话"/);
   assert.match(p1, /if \(digits\.startsWith\('0'\) && digits\.length === 10\) digits = '254' \+ digits\.slice\(1\);/);
   assert.match(p1, /else if \(\/\^\[17\]\\d\{8\}\$\/\.test\(digits\)\) digits = '254' \+ digits;/);
