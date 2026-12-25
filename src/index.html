@@ -22364,7 +22364,7 @@ async function hydrateDashboardP1() {
       <div class="p1-ring-row">
         <div class="p1-ring-card">${svgRing(colPct, '#2563eb')}<div class="rk-meta"><div class="rk-title">回款进度 · ${esc(sumD.modeLabel)}</div><div class="rk-val">${colPct.toFixed(1)}%</div><div class="rk-sub">已回 ${money(sumD.receivedAmount)} / ${money(sumD.salesAmount)}</div></div></div>
         <div class="p1-ring-card">${svgRing(mb.usedPct, mb.overBudget ? '#dc2626' : '#16a34a')}<div class="rk-meta"><div class="rk-title">本月费用预算 <a class="link" style="font-size:11px;margin-left:4px" onclick="openP1BudgetModal()">设置</a></div><div class="rk-val ${mb.overBudget?'neg':''}">${(mb.usedPct||0).toFixed(1)}%</div><div class="rk-sub">${money(mb.spentTotal)} / ${money(mb.budgetTotal)}</div></div></div>
-        <div class="p1-ring-card" style="flex-direction:column;align-items:flex-start;justify-content:center;gap:6px"><div class="rk-title">经营口径与快捷分析</div><div class="ops" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm ${mode==='order'?'primary':''}" data-p1-m="order">按订单</button><button type="button" class="btn sm ${mode==='occurred'?'primary':''}" data-p1-m="occurred">按发生</button><button type="button" class="btn sm" onclick="openP1AgingModal('customer')">账龄分析</button><button type="button" class="btn sm" onclick="openP1AgentsModal()">代理分成</button><button type="button" class="btn sm" onclick="openP1AttrsModal()">属性字典</button><button type="button" class="btn sm" onclick="openP1OpeningImportModal()">期初导入</button><button type="button" class="btn sm" onclick="openP1PrintTplModal()">打印模板</button><button type="button" class="btn sm" onclick="openP1PeriodLockModal()">月结封账</button></div></div>
+        <div class="p1-ring-card" style="flex-direction:column;align-items:flex-start;justify-content:center;gap:6px"><div class="rk-title">经营口径与快捷分析</div><div class="ops" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm ${mode==='order'?'primary':''}" data-p1-m="order">按订单</button><button type="button" class="btn sm ${mode==='occurred'?'primary':''}" data-p1-m="occurred">按发生</button><button type="button" class="btn sm" onclick="openP1AgingModal('customer')">账龄分析</button><button type="button" class="btn sm" onclick="openP1AgentsModal()">代理分成</button><button type="button" class="btn sm" onclick="openP1AttrsModal()">属性字典</button><button type="button" class="btn sm" onclick="openP1OpeningImportModal()">期初导入</button><button type="button" class="btn sm" onclick="openP1PrintTplModal()">打印模板</button><button type="button" class="btn sm" onclick="openP1PeriodLockModal()">月结封账</button><button type="button" class="btn sm" onclick="openP1NotesModal()">记事备忘</button><button type="button" class="btn sm" onclick="openP1DeptsModal()">部门管理</button></div></div>
       </div>
       <div class="p1-alert-strip" id="p1AlertStrip"><b>预警（${alD.count || 0}）：</b>${alD.count ? alChips : '<span class="p1-alert-chip empty">✓ 暂无预警</span>'}</div>`;
     mount.querySelectorAll('[data-p1-m]').forEach(b => b.onclick = () => { ui.p1DashMode = b.dataset.p1M; mount.remove(); hydrateDashboardP1(); });
@@ -22701,6 +22701,48 @@ async function openP1PeriodLockModal() {
   document.querySelectorAll("[data-pl-unlock]").forEach(b => b.onclick = async () => {
     try { await api("DELETE", "/api/period-locks/" + b.dataset.plUnlock); toast("已解锁", "success"); openP1PeriodLockModal(); }
     catch (e) { toast(e.message, "error"); }
+  });
+}
+
+async function openP1NotesModal(q = '') {
+  const d = await api('GET', '/api/notes' + (q ? '?q=' + encodeURIComponent(q) : '')).catch(() => ({ rows: [] }));
+  const rows = (d.rows || []).map(n => `<div style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(n.title)}</b><button class="tbtn danger-text" data-nt-del="${esc(n.id)}">删除</button></div><div class="sub-t" style="white-space:pre-wrap;margin-top:4px">${esc(n.content || '')}</div><div class="sub-t" style="margin-top:4px">${esc(n.author || '')} · ${esc((n.updatedAt || '').slice(0,10))}</div></div>`).join('') || '<div class="empty">暂无记事</div>';
+  openModal(`${modalHead('记事备忘')}<div class="m-body">
+    <div style="display:flex;gap:8px;margin-bottom:10px"><input id="p1NtQ" class="select" style="flex:1" value="${esc(q)}" placeholder="搜索记事标题/内容"><button class="btn sm" id="p1NtSearch">搜索</button></div>
+    <div class="form-grid" style="margin-bottom:8px">
+      <label class="field span2"><span>新记事标题 <i>*</i></span><input id="p1NtTitle" placeholder="例如：下周客户回访"></label>
+      <label class="field span2"><span>内容</span><textarea id="p1NtBody" rows="2" placeholder="选填"></textarea></label>
+    </div>
+    <div style="text-align:right;margin-bottom:10px"><button class="btn primary sm" id="p1NtAdd">新增记事</button></div>
+    <div id="p1NtList">${rows}</div>
+  </div><div class="m-foot"><button class="btn primary" data-act="closeModal">关闭</button></div>`, 'lg');
+  $('#p1NtSearch').onclick = () => openP1NotesModal($('#p1NtQ').value.trim());
+  $('#p1NtAdd').onclick = async () => {
+    try { await api('POST', '/api/notes', { title: $('#p1NtTitle').value.trim(), content: $('#p1NtBody').value.trim() }); toast('已新增记事', 'success'); openP1NotesModal(q); }
+    catch (e) { toast(e.message, 'error'); }
+  };
+  document.querySelectorAll('[data-nt-del]').forEach(b => b.onclick = async () => {
+    try { await api('DELETE', '/api/notes/' + b.dataset.ntDel); openP1NotesModal(q); } catch (e) { toast(e.message, 'error'); }
+  });
+}
+async function openP1DeptsModal() {
+  const d = await api('GET', '/api/departments').catch(() => ({ rows: [] }));
+  const rows = (d.rows || []).map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.manager || '-')}</td><td>${esc(x.note || '-')}</td><td><button class="tbtn danger-text" data-dp-del="${esc(x.id)}">删除</button></td></tr>`).join('') || '<tr><td colspan="4"><div class="empty">暂无部门</div></td></tr>';
+  openModal(`${modalHead('部门管理')}<div class="m-body">
+    <div class="form-grid" style="margin-bottom:10px">
+      <label class="field"><span>部门名称 <i>*</i></span><input id="p1DpName" placeholder="例如：销售部"></label>
+      <label class="field"><span>负责人</span><input id="p1DpMgr" placeholder="选填"></label>
+      <label class="field span2"><span>备注</span><input id="p1DpNote" placeholder="选填"></label>
+    </div>
+    <div style="text-align:right;margin-bottom:10px"><button class="btn primary sm" id="p1DpAdd">新增部门</button></div>
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>部门</th><th>负责人</th><th>备注</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>
+  </div><div class="m-foot"><button class="btn primary" data-act="closeModal">关闭</button></div>`, 'lg');
+  $('#p1DpAdd').onclick = async () => {
+    try { await api('POST', '/api/departments', { name: $('#p1DpName').value.trim(), manager: $('#p1DpMgr').value.trim(), note: $('#p1DpNote').value.trim() }); toast('部门已新增', 'success'); openP1DeptsModal(); }
+    catch (e) { toast(e.message, 'error'); }
+  };
+  document.querySelectorAll('[data-dp-del]').forEach(b => b.onclick = async () => {
+    try { await api('DELETE', '/api/departments/' + b.dataset.dpDel); openP1DeptsModal(); } catch (e) { toast(e.message, 'error'); }
   });
 }
 </script>

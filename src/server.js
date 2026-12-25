@@ -2025,6 +2025,8 @@ function saveOrder(ctx, kind, id, noTx = false) {
     const contractFields = contractRec ? { contractId: contractRec.id, contractNo: contractRec.no } : ('contractId' in b ? { contractId: '', contractNo: '' } : {});
     const poShipModeTop = kind === 'purchase' ? ('shipMode' in b ? (['海运', '空运', '本地配送', '船运', '陆运', '其他'].includes(b.shipMode) ? b.shipMode : '') : (oldPurchase?.shipMode || '')) : '';
     const data = { ...fxOrderData, ...taxData, ...reasonData, ...contractFields, [C.partyKey]: party, date: b.date, remark: str(b.remark, 500), handler: handlerVal, ...(kind === 'sales' ? { salesperson: handlerVal } : {}), ...(paymentPlans ? { paymentPlans } : {}), items, ...(storeId ? { storeId } : {}), ...(kind === 'purchase' ? { batchId, supplierBatch, ...(poShipModeTop ? { shipMode: poShipModeTop } : {}), ...(isDate(b.expectedDate) ? { expectedDate: b.expectedDate } : oldPurchase?.expectedDate ? { expectedDate: oldPurchase.expectedDate } : {}) } : {}), ...(kind === 'sales' ? { address: str(b.address, 200), customerOrderNo: str(b.customerOrderNo, 64), ...(deposit > 0 || oldSale?.deposit != null ? { deposit } : {}), ...(shippingFee || oldSale?.shippingFee != null ? { shippingFee } : {}), ...(receiver ? { receiver } : {}) } : {}), ...(C.src ? { srcId: src ? src.id : '', srcNo: src ? src.no : '' } : { discount }), ...(!id && checkoutId ? { checkoutId } : {}), ...(!id && refundRequestId ? { refundRequestId } : {}), ...(paymentLinks ? { paymentLinks } : {}), ...(poFlowRes ? { approval: poFlowRes.approval, cc: poFlowRes.cc } : {}) };
+    assertPeriodNotLocked(data.date, C.title);
+    if (oldAny?.date && oldAny.date !== data.date) assertPeriodNotLocked(oldAny.date, C.title);
     Object.assign(data, uxOrderTerms(ctx, kind, data, id));
     if (id) {
       const o = get(C.col, id) || fail('单据不存在', 404);
@@ -2816,10 +2818,19 @@ function importPrices(ctx, col) {
     return { parties: touched.size, rows: n };
   });
 }
+function assertPeriodNotLocked(dateStr, label = '单据') {
+  const mk = String(dateStr || '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(mk)) return;
+  const locks = getMeta('periodLocks');
+  if (Array.isArray(locks) && locks.some(x => x && x.month === mk)) {
+    fail(`${mk} 已封账，禁止新增/修改/删除该期间${label}；如需操作请管理员先反封账解锁`, 409);
+  }
+}
 function deleteOrder(ctx, kind, id) {
   const C = ORD[kind] || fail('接口不存在', 404);
   return tx(() => {
     const o = get(C.col, id) || fail('单据不存在', 404);
+    assertPeriodNotLocked(o.date, C.title);
     assertStoreAllowed(ctx, o.storeId || o.wh, C.title);
     if ((kind === 'sales' || kind === 'salesReturn') && !allParties(ctx) && !isOwnOrder(o, ctx) && !canSeeCustomer(get('customers', o.customerId), ctx)) fail('只能删除自己负责的单据', 403);
     if (o.status !== '已作废') fail('只能删除已作废的单据');
@@ -6249,7 +6260,8 @@ function addFinance(ctx) {
     const storeId = 'storeId' in (ctx.body || {}) ? str(ctx.body.storeId, 64) : defaultStoreFor(ctx);
     if (storeId && !get('warehouses', storeId)) fail('所选门店不存在', 404);
     assertStoreAllowed(ctx, storeId, '财务流水');
-    const r = { id: uid(), ...cleanFinance(ctx.body), ...(storeId ? { storeId } : {}), ref: '', operator: ctx.user.name }; put('finance', r); audit(ctx, '记账', `${r.type === 'income' ? '收入' : '支出'} ${r.category} ${r.amount}`);
+    const _cf = cleanFinance(ctx.body); assertPeriodNotLocked(_cf.date, '财务流水');
+    const r = { id: uid(), ..._cf, ...(storeId ? { storeId } : {}), ref: '', operator: ctx.user.name }; put('finance', r); audit(ctx, '记账', `${r.type === 'income' ? '收入' : '支出'} ${r.category} ${r.amount}`);
     return r;
   });
 }
@@ -6269,6 +6281,7 @@ function editFinance(ctx, id) {
 function deleteFinance(ctx, id) {
   return tx(() => {
     const f = get('finance', id) || fail('记录不存在', 404);
+    assertPeriodNotLocked(f.date, '财务流水');
     assertStoreAllowed(ctx, f.storeId, '财务流水');
     if (f.ref || list('partyPayments').some(pp => pp.financeId === f.id)) fail('由单据或往来收付款生成的记录不能直接删除');
     del('finance', id); audit(ctx, '删除流水', `${f.category} ${f.amount}`);

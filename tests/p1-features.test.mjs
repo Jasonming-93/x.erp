@@ -115,12 +115,33 @@ test('P1-1 ~ P1-10 end-to-end backend verification', async (t) => {
   const prjGrp = await h.ok('GET', '/api/projects/groups/summary');
   assert.ok(prjGrp.groups.length >= 1);
 
-  // Period Lock (封账 / 反封账)
+  // Period Lock (封账硬拦截 / 反封账解锁)
   const lk = await h.ok('POST', '/api/period-locks', { month: month(), note: 'Month closed' });
   assert.equal(lk.month, month());
   const chkLk = await h.ok('GET', `/api/period-locks/check?date=${day()}`);
   assert.equal(chkLk.locked, true);
+  // Creating a finance entry in locked month must be blocked with 409
+  await assert.rejects(() => h.ok('POST', '/api/finance', { date: day(), type: 'expense', category: 'Fuel', amount: 100, account: bank.id }), /409|已封账/);
+  // Creating a sales order in locked month must be blocked with 409
+  await assert.rejects(() => h.ok('POST', '/api/orders/sales', { partyId: cust.id, date: day(), handler: 'Admin', salesperson: 'Admin', items: [{ productId: prod.id, qty: 1, price: 30000 }] }), /409|已封账/);
+  // Admin unlock restores writes
   await h.ok('DELETE', `/api/period-locks/${month()}`);
   const chkUnlk = await h.ok('GET', `/api/period-locks/check?date=${day()}`);
   assert.equal(chkUnlk.locked, false);
+  const okFin = await h.ok('POST', '/api/finance', { date: day(), type: 'expense', category: 'Fuel', amount: 100, account: bank.id });
+  assert.ok(okFin.id);
+
+  // Notes Memo CRUD + search
+  const nt = await h.ok('POST', '/api/notes', { title: 'Call Nairobi Mart', content: 'Confirm delivery schedule' });
+  const ntList = await h.ok('GET', '/api/notes?q=nairobi');
+  assert.equal(ntList.rows.length, 1);
+  await h.ok('PUT', `/api/notes/${nt.id}`, { title: 'Called Nairobi Mart' });
+  await h.ok('DELETE', `/api/notes/${nt.id}`);
+
+  // Departments CRUD
+  const dp = await h.ok('POST', '/api/departments', { name: 'Sales Dept', manager: 'Alice', note: 'Main team' });
+  const dpList = await h.ok('GET', '/api/departments');
+  assert.ok(dpList.rows.some(d => d.name === 'Sales Dept'));
+  await h.ok('PUT', `/api/departments/${dp.id}`, { manager: 'Bob' });
+  await h.ok('DELETE', `/api/departments/${dp.id}`);
 });

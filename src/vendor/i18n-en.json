@@ -13677,5 +13677,12 @@
   "封账该月": "Lock Period",
   "反封账解锁": "Unlock Period",
   "暂无封账月份": "No Locked Periods",
-  "封账月份": "Month to Lock"
+  "封账月份": "Month to Lock",
+  "记事备忘": "Notes",
+  "暂无记事": "No Notes",
+  "新增记事": "Add Note",
+  "新记事标题": "Note Title",
+  "暂无部门": "No Departments",
+  "新增部门": "Add Department",
+  "部门名称": "Department Name"
 }

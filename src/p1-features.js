@@ -616,6 +616,65 @@ function registerP1Routes(ctxApi) {
     audit(ctx, "管理员反封账解锁", mk);
     return { ok: true, month: mk };
   }), { admin: true });
+
+  // ---------------- Notes Memo (记事备忘 CRUD + 搜索) ----------------
+  function getNotes() { return safeArr(getMeta('notes')); }
+  route('GET', '/api/notes', ctx => {
+    const q = String(qGet(ctx, 'q') || '').trim().toLowerCase();
+    const rows = getNotes().filter(n => !q || (String(n.title || '') + ' ' + String(n.content || '')).toLowerCase().includes(q));
+    return { rows: rows.sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''))) };
+  });
+  route('POST', '/api/notes', ctx => tx(() => {
+    const b = ctx.body || {};
+    const title = str(b.title, 100) || fail('请填写记事标题');
+    const now = new Date().toISOString();
+    const rec = { id: uid(), title, content: str(b.content, 2000), author: ctx.user.name, createdAt: now, updatedAt: now };
+    const rows = getNotes(); rows.push(rec); setMeta('notes', rows);
+    return rec;
+  }));
+  route('PUT', '/api/notes/:id', ctx => tx(() => {
+    const rows = getNotes(), r = rows.find(x => x.id === ctx.params.id) || fail('记事不存在', 404);
+    const b = ctx.body || {};
+    r.title = str(b.title, 100) || r.title;
+    if ('content' in b) r.content = str(b.content, 2000);
+    r.updatedAt = new Date().toISOString();
+    setMeta('notes', rows);
+    return r;
+  }));
+  route('DELETE', '/api/notes/:id', ctx => tx(() => {
+    const rows = getNotes(), idx = rows.findIndex(x => x.id === ctx.params.id);
+    if (idx === -1) fail('记事不存在', 404);
+    rows.splice(idx, 1); setMeta('notes', rows);
+    return { ok: true };
+  }));
+
+  // ---------------- Departments (部门管理 CRUD) ----------------
+  function getDepts() { return safeArr(getMeta('departments')); }
+  route('GET', '/api/departments', () => ({ rows: getDepts() }));
+  route('POST', '/api/departments', ctx => tx(() => {
+    const b = ctx.body || {};
+    const name = str(b.name, 60) || fail('请填写部门名称');
+    const rows = getDepts();
+    if (rows.some(d => d.name === name)) fail('部门名称已存在');
+    const rec = { id: uid(), name, manager: str(b.manager, 60), note: str(b.note, 200), createdAt: today() };
+    rows.push(rec); setMeta('departments', rows);
+    return rec;
+  }));
+  route('PUT', '/api/departments/:id', ctx => tx(() => {
+    const rows = getDepts(), r = rows.find(x => x.id === ctx.params.id) || fail('部门不存在', 404);
+    const b = ctx.body || {};
+    if (b.name) r.name = str(b.name, 60);
+    if ('manager' in b) r.manager = str(b.manager, 60);
+    if ('note' in b) r.note = str(b.note, 200);
+    setMeta('departments', rows);
+    return r;
+  }));
+  route('DELETE', '/api/departments/:id', ctx => tx(() => {
+    const rows = getDepts(), idx = rows.findIndex(x => x.id === ctx.params.id);
+    if (idx === -1) fail('部门不存在', 404);
+    rows.splice(idx, 1); setMeta('departments', rows);
+    return { ok: true };
+  }));
 }
 
 module.exports = { registerP1Routes };
