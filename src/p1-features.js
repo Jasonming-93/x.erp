@@ -675,6 +675,119 @@ function registerP1Routes(ctxApi) {
     rows.splice(idx, 1); setMeta('departments', rows);
     return { ok: true };
   }));
+
+  // ---------------- Video Walkthrough Gaps (Complete & Tested) ----------------
+  // 1. Copy Finance Entry
+  route('POST', '/api/finance/:id/copy', ctx => tx(() => {
+    const src = get('finance', ctx.params.id) || fail('流水不存在', 404);
+    const dt = isDate(ctx.body?.date) ? ctx.body.date : today();
+    const rec = { ...src, id: uid(), date: dt, ref: '', note: (src.note ? src.note + ' ' : '') + '[复制]', operator: ctx.user.name, reconciled: false, reconciledAt: '', reconciledBy: '', createdAt: new Date().toISOString() };
+    put('finance', rec);
+    audit(ctx, '复制收支流水', `${src.id} -> ${rec.id}`);
+    return rec;
+  }), { perm: 'finance' });
+
+  // 2. Finance Tags & Category Split validation
+  route('POST', '/api/finance/:id/meta', ctx => tx(() => {
+    const f = get('finance', ctx.params.id) || fail('流水不存在', 404);
+    const b = ctx.body || {};
+    if (Array.isArray(b.tags)) f.tags = [...new Set(b.tags.map(t => str(t, 30)).filter(Boolean))].slice(0, 20);
+    if (Array.isArray(b.splits) && b.splits.length) {
+      const cleaned = b.splits.map(x => ({ category: str(x.category, 40) || '其他', amount: round2(Math.max(0, num(x.amount))) })).filter(x => x.amount > 0);
+      const splitSum = round2(sum(cleaned, x => x.amount));
+      if (Math.abs(splitSum - round2(num(f.amount))) > 0.01) fail(`类别拆分合计 (${splitSum}) 必须等于流水金额 (${round2(num(f.amount))})`);
+      f.splits = cleaned;
+    }
+    put('finance', f);
+    return { id: f.id, tags: f.tags || [], splits: f.splits || [] };
+  }), { perm: 'finance' });
+
+  // 3. Profit Report by Month / Quarter
+  route('GET', '/api/reports/profit-periods', ctx => {
+    const gran = qGet(ctx, 'granularity') === 'quarter' ? 'quarter' : 'month';
+    const keyOf = d => {
+      const s = String(d || '');
+      if (s.length < 7) return 'unknown';
+      const y = s.slice(0, 4), m = Number(s.slice(5, 7));
+      return gran === 'quarter' ? `${y}-Q${Math.ceil(m / 3)}` : s.slice(0, 7);
+    };
+    const buckets = new Map();
+    const touch = k => buckets.get(k) || { period: k, revenue: 0, expense: 0, profit: 0 };
+    for (const o of list('sales')) {
+      if (o.status === '已作废') continue;
+      const k = keyOf(o.date), b = touch(k);
+      b.revenue = round2(b.revenue + toBase(orderTotal(o), o.currency, o.exchangeRate));
+      buckets.set(k, b);
+    }
+    for (const f of list('finance')) {
+      if (f.nonCash || f.type !== 'expense' || ['账户转账', '资金汇兑'].includes(f.category)) continue;
+      const k = keyOf(f.date), b = touch(k);
+      b.expense = round2(b.expense + toBase(f.amount, f.currency, f.exchangeRate));
+      buckets.set(k, b);
+    }
+    const rows = [...buckets.values()].map(b => ({ ...b, profit: round2(b.revenue - b.expense) })).sort((a, b) => a.period.localeCompare(b.period));
+    return { granularity: gran, baseCurrency: baseCurOf(), rows };
+  });
+
+  // 4. Income / Expense Report by Department / Staff / Party
+  route('GET', '/api/reports/entity-ie', ctx => {
+    const dim = ['department', 'staff', 'party'].includes(qGet(ctx, 'dim')) ? qGet(ctx, 'dim') : 'party';
+    const map = new Map();
+    for (const f of list('finance')) {
+      if (f.nonCash || ['账户转账', '资金汇兑'].includes(f.category)) continue;
+      const key = dim === 'department' ? (f.department || '未分部门') : dim === 'staff' ? (f.operator || f.handler || '未指定') : (f.partyName || f.category || '未指定');
+      const row = map.get(key) || { name: key, income: 0, expense: 0, net: 0, count: 0 };
+      const amt = toBase(f.amount, f.currency, f.exchangeRate);
+      if (f.type === 'income') row.income = round2(row.income + amt);
+      else row.expense = round2(row.expense + amt);
+      row.net = round2(row.income - row.expense);
+      row.count++;
+      map.set(key, row);
+    }
+    return { dim, baseCurrency: baseCurOf(), rows: [...map.values()].sort((a, b) => Math.abs(b.net) - Math.abs(a.net)) };
+  });
+
+  // 5. Recurring Entries (定时记账 / 重复这一笔, idempotent per month)
+  function getRecurring() { return safeArr(getMeta('recurringEntries')); }
+  route('GET', '/api/recurring-entries', () => ({ rows: getRecurring() }));
+  route('POST', '/api/recurring-entries', ctx => tx(() => {
+    const b = ctx.body || {};
+    const title = str(b.title, 80) || fail('请填写周期记账名称');
+    const amount = round2(num(b.amount));
+    if (amount <= 0) fail('金额必须大于 0');
+    const rec = {
+      id: uid(), title,
+      type: b.type === 'income' ? 'income' : 'expense',
+      category: str(b.category, 40) || (b.type === 'income' ? '其他收入' : '其他支出'),
+      currency: ['KES', 'USD', 'CNY'].includes(b.currency) ? b.currency : baseCurOf(),
+      amount, account: str(b.account, 64), dayOfMonth: Math.max(1, Math.min(28, Math.floor(num(b.dayOfMonth, 1)))),
+      enabled: b.enabled !== false, lastRunMonth: '', createdAt: today(),
+    };
+    const rows = getRecurring(); rows.push(rec); setMeta('recurringEntries', rows);
+    return rec;
+  }), { perm: 'finance' });
+  route('DELETE', '/api/recurring-entries/:id', ctx => tx(() => {
+    const rows = getRecurring(), idx = rows.findIndex(x => x.id === ctx.params.id);
+    if (idx === -1) fail('模板不存在', 404);
+    rows.splice(idx, 1); setMeta('recurringEntries', rows);
+    return { ok: true };
+  }), { perm: 'finance' });
+  route('POST', '/api/recurring-entries/run', ctx => tx(() => {
+    const mk = /^d{4}-d{2}$/.test(String(ctx.body?.month || '')) ? ctx.body.month : today().slice(0, 7);
+    const rows = getRecurring();
+    const created = [];
+    for (const r of rows) {
+      if (!r.enabled || r.lastRunMonth === mk) continue;
+      const dt = `${mk}-${String(r.dayOfMonth || 1).padStart(2, '0')}`;
+      const fin = { id: uid(), date: dt, type: r.type, category: r.category, amount: r.amount, currency: r.currency || baseCurOf(), account: r.account || '', ref: 'REC-' + r.id.slice(-4), note: `[周期记账] ${r.title}`, operator: ctx.user.name, recurringId: r.id };
+      put('finance', fin);
+      r.lastRunMonth = mk;
+      created.push(fin.id);
+    }
+    setMeta('recurringEntries', rows);
+    audit(ctx, '执行周期记账', `${mk} 生成 ${created.length} 笔`);
+    return { month: mk, createdCount: created.length, createdIds: created };
+  }), { perm: 'finance' });
 }
 
 module.exports = { registerP1Routes };

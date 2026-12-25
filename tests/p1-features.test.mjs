@@ -144,4 +144,34 @@ test('P1-1 ~ P1-10 end-to-end backend verification', async (t) => {
   assert.ok(dpList.rows.some(d => d.name === 'Sales Dept'));
   await h.ok('PUT', `/api/departments/${dp.id}`, { manager: 'Bob' });
   await h.ok('DELETE', `/api/departments/${dp.id}`);
+
+  // Video walkthrough gaps: copy finance, tags/splits, profit-periods, entity-ie, recurring-entries
+  const copied = await h.ok('POST', `/api/finance/${okFin.id}/copy`, { date: day() });
+  assert.ok(copied.id && copied.id !== okFin.id);
+  assert.ok(copied.note.includes('[复制]'));
+
+  const metaOk = await h.ok('POST', `/api/finance/${okFin.id}/meta`, {
+    tags: ['urgent', 'office'],
+    splits: [{ category: 'Fuel', amount: 60 }, { category: 'Parking', amount: 40 }],
+  });
+  assert.equal(metaOk.tags.length, 2);
+  assert.equal(metaOk.splits.length, 2);
+  await assert.rejects(() => h.ok('POST', `/api/finance/${okFin.id}/meta`, { splits: [{ category: 'Fuel', amount: 50 }] }), /必须等于/);
+
+  const ppM = await h.ok('GET', '/api/reports/profit-periods?granularity=month');
+  const ppQ = await h.ok('GET', '/api/reports/profit-periods?granularity=quarter');
+  assert.equal(ppM.granularity, 'month');
+  assert.equal(ppQ.granularity, 'quarter');
+  assert.ok(ppQ.rows.every(r => /Q[1-4]$/.test(r.period)));
+
+  const ieDept = await h.ok('GET', '/api/reports/entity-ie?dim=department');
+  assert.equal(ieDept.dim, 'department');
+  assert.ok(ieDept.rows.length >= 1);
+
+  const recTpl = await h.ok('POST', '/api/recurring-entries', { title: 'Office Rent', type: 'expense', category: 'Rent', amount: 25000, currency: 'KES', account: bank.id, dayOfMonth: 5 });
+  const run1 = await h.ok('POST', '/api/recurring-entries/run', { month: month() });
+  assert.equal(run1.createdCount, 1);
+  const run2 = await h.ok('POST', '/api/recurring-entries/run', { month: month() });
+  assert.equal(run2.createdCount, 0, 'recurring run must be idempotent per month');
+  await h.ok('DELETE', `/api/recurring-entries/${recTpl.id}`);
 });
