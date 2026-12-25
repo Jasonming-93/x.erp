@@ -800,6 +800,21 @@ nav{padding:2px 8px}
   .m2-fab-stack.open{display:flex}
   .m2-fab-item{display:flex;align-items:center;gap:8px;background:#fff;padding:6px 12px 6px 8px;border-radius:999px;box-shadow:0 4px 12px rgba(15,23,42,.16);border:0;font-size:13px;font-weight:600;cursor:pointer}
   .m2-fab-dot{width:28px;height:28px;border-radius:50%;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
+  .m2-wtop{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 12px;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:10}
+  .m2-wtop-t{font-size:15px;font-weight:700;color:#0f172a;flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .m2-icon-btn{width:32px;height:32px;border-radius:8px;border:1px solid #e5e7eb;background:#fff;color:#334155;font-size:16px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .m2-month-sw{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:#0f172a}
+  .m2-month-sw button{width:26px;height:26px;border:1px solid #e5e7eb;border-radius:6px;background:#fff;cursor:pointer;padding:0;line-height:1}
+  .m2-total-hero{background:#fff;margin:10px 12px;padding:12px 14px;border-radius:12px;border:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center}
+  .m2-total-hero small{color:#64748b;font-size:12px}
+  .m2-total-hero b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;color:#0f172a}
+  .m2-ord-card{background:#fff;margin:0 12px 8px;padding:11px 13px;border-radius:10px;border:1px solid #e5e7eb;cursor:pointer}
+  .m2-ord-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;font-weight:600}
+  .m2-ord-sub{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#64748b;margin-top:4px}
+  .m2-fixed-bar{position:fixed;left:0;right:0;bottom:60px;background:#fff;border-top:1px solid #e5e7eb;padding:8px 12px;display:flex;gap:8px;justify-content:space-between;align-items:center;z-index:78;font-size:12px}
+  .m2-fixed-bar .fb-col{display:flex;flex-direction:column;align-items:center;flex:1;font-variant-numeric:tabular-nums}
+  .m2-logout-btn{display:block;width:calc(100% - 24px);margin:14px 12px 18px;padding:11px;border-radius:10px;border:1px solid #fecaca;background:#fff;color:#dc2626;font-size:14px;font-weight:700;cursor:pointer;text-align:center}
+  .m2-empty{padding:36px 16px;text-align:center;color:#94a3b8;font-size:13px}
 }
 #mform.form-grid{gap:10px 14px}#mform.form-grid .field{gap:3px}#mform.form-grid .field input,#mform.form-grid .field select{height:34px;padding:0 9px;font-size:13px}
 @media (max-width:640px){#mform.form-grid{grid-template-columns:1fr!important}}
@@ -22403,7 +22418,7 @@ async function hydrateDashboardP1() {
       <div class="p1-ring-row">
         <div class="p1-ring-card">${svgRing(colPct, '#2563eb')}<div class="rk-meta"><div class="rk-title">回款进度 · ${esc(sumD.modeLabel)}</div><div class="rk-val">${colPct.toFixed(1)}%</div><div class="rk-sub">已回 ${money(sumD.receivedAmount)} / ${money(sumD.salesAmount)}</div></div></div>
         <div class="p1-ring-card">${svgRing(mb.usedPct, mb.overBudget ? '#dc2626' : '#16a34a')}<div class="rk-meta"><div class="rk-title">本月费用预算 <a class="link" style="font-size:11px;margin-left:4px" onclick="openP1BudgetModal()">设置</a></div><div class="rk-val ${mb.overBudget?'neg':''}">${(mb.usedPct||0).toFixed(1)}%</div><div class="rk-sub">${money(mb.spentTotal)} / ${money(mb.budgetTotal)}</div></div></div>
-        <div class="p1-ring-card" style="flex-direction:column;align-items:flex-start;justify-content:center;gap:6px"><div class="rk-title">经营口径与快捷分析</div><div class="ops" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm ${mode==='order'?'primary':''}" data-p1-m="order">按订单</button><button type="button" class="btn sm ${mode==='occurred'?'primary':''}" data-p1-m="occurred">按发生</button><button type="button" class="btn sm" onclick="openP1AgingModal('customer')">账龄分析</button><button type="button" class="btn sm" onclick="openP1AgentsModal()">代理分成</button><button type="button" class="btn sm" onclick="openP1AttrsModal()">属性字典</button><button type="button" class="btn sm" onclick="openP1OpeningImportModal()">期初导入</button><button type="button" class="btn sm" onclick="openP1PrintTplModal()">打印模板</button><button type="button" class="btn sm" onclick="openP1PeriodLockModal()">月结封账</button><button type="button" class="btn sm" onclick="openP1NotesModal()">记事备忘</button><button type="button" class="btn sm" onclick="openP1DeptsModal()">部门管理</button></div></div>
+        <div class="p1-ring-card" style="flex-direction:column;align-items:flex-start;justify-content:center;gap:6px"><div class="rk-title">经营口径与快捷分析</div><div class="ops" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm ${mode==='order'?'primary':''}" data-p1-m="order">按订单</button><button type="button" class="btn sm ${mode==='occurred'?'primary':''}" data-p1-m="occurred">按发生</button><button type="button" class="btn sm" onclick="openP1AgingModal('customer')">账龄分析</button><button type="button" class="btn sm" onclick="openNetWorthModal()">账户净资产</button><button type="button" class="btn sm" onclick="openZwApprovalsModal()">审批摊销</button><button type="button" class="btn sm" onclick="openZwOpeningCheckModal()">期初核对</button><button type="button" class="btn sm" onclick="openZwPermTabsModal()">权限总览</button><button type="button" class="btn sm" onclick="openP1PeriodLockModal()">月结封账</button><button type="button" class="btn sm" onclick="openP1NotesModal()">记事备忘</button><button type="button" class="btn sm" onclick="openP1DeptsModal()">部门管理</button></div></div>
       </div>
       <div class="p1-alert-strip" id="p1AlertStrip"><b>预警（${alD.count || 0}）：</b>${alD.count ? alChips : '<span class="p1-alert-chip empty">✓ 暂无预警</span>'}</div>`;
     mount.querySelectorAll('[data-p1-m]').forEach(b => b.onclick = () => { ui.p1DashMode = b.dataset.p1M; mount.remove(); hydrateDashboardP1(); });
@@ -22443,7 +22458,7 @@ window.addEventListener('hashchange', () => setTimeout(() => { ensureMobileFab()
 /* === 2026-12-25 Mobile Bookkeeping Home & 5-Tab Bar === */
 function isMobileHomeViewport() { return window.innerWidth <= 768; }
 function mbhTxt(zh, en) { return globalThis.XerpI18n?.getLocale?.() === 'en' ? en : zh; }
-function ensureMbhTabBar() {
+function ensureMbhTabBar(activeOverride) {
   let bar = document.getElementById('mbhTabBar');
   if (!bar) {
     bar = document.createElement('nav');
@@ -22451,7 +22466,7 @@ function ensureMbhTabBar() {
     bar.className = 'mbh-tabbar';
     document.body.appendChild(bar);
   }
-  const cur = typeof current === 'function' ? current() : 'dashboard';
+  const cur = activeOverride || ui.m2ActiveTab || (typeof current === 'function' ? current() : 'dashboard');
   const items = [
     ['dashboard', '📒', mbhTxt('记账', 'Bookkeeping')],
     ['inventory', '📦', mbhTxt('库存', 'Inventory')],
@@ -22463,7 +22478,10 @@ function ensureMbhTabBar() {
   bar.onclick = e => {
     const b = e.target.closest('[data-mbhtab]'); if (!b) return;
     const k = b.dataset.mbhtab;
+    ui.m2ActiveTab = k;
     if (k === 'more') { renderMobileSubpage('more'); return; }
+    if (k === 'inventory' || k === 'reports' || k === 'settings') { go(k); setTimeout(() => renderMobileSubpage(k), 40); return; }
+    document.body.classList.remove('m2-sub-active');
     go(k);
   };
 }
@@ -22472,6 +22490,7 @@ function renderMobileBookkeepingHome() {
   const page = typeof current === 'function' ? current() : '';
   const active = isMobileHomeViewport() && page === 'dashboard';
   document.body.classList.toggle('mbh-active', active);
+  if (isMobileHomeViewport() && active) ui.m2ActiveTab = 'dashboard';
   if (isMobileHomeViewport()) ensureMbhTabBar();
   if (!view || !active) return;
 
@@ -22491,6 +22510,8 @@ function renderMobileBookkeepingHome() {
   const advOut = sum((db.partyPayments || []).filter(p => p.partyType === 'supplier' && (p.unallocated || p.remaining || 0) > 0), p => +(p.unallocated || p.remaining || 0));
   const coName = db.settings?.company || 'x.erp';
   const curMonthLbl = globalThis.XerpI18n?.getLocale?.() === 'en' ? new Date().toLocaleDateString('en-GB', { month: 'short' }) : (monNum + '月');
+  const hide = !!ui.mbhHideAmt;
+  const mv = v => hide ? '***' : money(v);
 
   document.getElementById('mbhWrap')?.remove();
   const wrap = document.createElement('div');
@@ -22501,31 +22522,38 @@ function renderMobileBookkeepingHome() {
       <div class="mbh-top">
         <button type="button" class="mbh-top-btn" id="mbhMenuBtn" aria-label="Menu">⊞</button>
         <div class="mbh-co">${esc(coName)}</div>
-        <button type="button" class="mbh-top-btn" id="mbhBellBtn" aria-label="Alerts">🔔</button>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="mbh-top-btn" id="mbhEyeBtn" aria-label="Toggle Amounts">${hide ? '👁' : '🙈'}</button>
+          <button type="button" class="mbh-top-btn" id="mbhBellBtn" aria-label="Alerts">🔔</button>
+        </div>
       </div>
       <div class="mbh-cf-lbl">${mbhTxt('本月现金流', 'Cash Flow This Month')}</div>
-      <div class="mbh-cf-val">${money(cashNet)}</div>
+      <div class="mbh-cf-val">${mv(cashNet)}</div>
       <div class="mbh-io">
-        <div class="mbh-io-col"><small>${mbhTxt('现金流入', 'Cash In')}</small><b>${money(cashIn)}</b></div>
-        <div class="mbh-io-col"><small>${mbhTxt('现金流出', 'Cash Out')}</small><b>${money(cashOut)}</b></div>
+        <div class="mbh-io-col"><small>${mbhTxt('现金流入', 'Cash In')}</small><b>${mv(cashIn)}</b></div>
+        <div class="mbh-io-col"><small>${mbhTxt('现金流出', 'Cash Out')}</small><b>${mv(cashOut)}</b></div>
       </div>
     </div>
     <div class="mbh-card">
-      <div class="mbh-card-h">${mbhTxt('收支利润-' + curMonthLbl, 'Income & Profit - ' + curMonthLbl)}</div>
-      <div class="mbh-row" data-mbh-go="sales"><span class="mbh-dot g"></span><span class="mbh-row-lbl">${mbhTxt('收入', 'Income')}</span><span class="mbh-row-val">${money(monthIncome)}</span><span class="mbh-arr">›</span></div>
-      <div class="mbh-row" data-mbh-go="finance"><span class="mbh-dot r"></span><span class="mbh-row-lbl">${mbhTxt('支出', 'Expense')}</span><span class="mbh-row-val">${money(monthExp)}</span><span class="mbh-arr">›</span></div>
-      <div class="mbh-row" data-mbh-go="reports"><span class="mbh-dot y"></span><span class="mbh-row-lbl">${mbhTxt('利润', 'Profit')}</span><span class="mbh-row-val">${money(monthProfit)}</span><span class="mbh-arr">›</span></div>
+      <div class="mbh-card-h">${mbhTxt('收支利润 · ' + curMonthLbl, 'Income & Profit · ' + curMonthLbl)}</div>
+      <div class="mbh-row" data-mbh-go="sales"><span class="mbh-dot g"></span><span class="mbh-row-lbl">${mbhTxt('收入', 'Income')}</span><span class="mbh-row-val">${mv(monthIncome)}</span><span class="mbh-arr">›</span></div>
+      <div class="mbh-row" data-mbh-go="finance"><span class="mbh-dot r"></span><span class="mbh-row-lbl">${mbhTxt('支出', 'Expense')}</span><span class="mbh-row-val">${mv(monthExp)}</span><span class="mbh-arr">›</span></div>
+      <div class="mbh-row" data-mbh-go="reports"><span class="mbh-dot y"></span><span class="mbh-row-lbl">${mbhTxt('利润', 'Profit')}</span><span class="mbh-row-val">${mv(monthProfit)}</span><span class="mbh-arr">›</span></div>
     </div>
     <div class="mbh-card">
       <div class="mbh-card-h">${mbhTxt('往来账款', 'Accounts')}</div>
       <div class="mbh-grid">
-        <div class="mbh-cell" data-mbh-fin="recv"><div class="mbh-cell-h"><span class="mbh-dot g"></span>${mbhTxt('应收款', 'Receivables')}</div><div class="mbh-cell-v"><span>${money(recv)}</span><span class="mbh-arr">›</span></div></div>
-        <div class="mbh-cell" data-mbh-fin="pay"><div class="mbh-cell-h"><span class="mbh-dot r"></span>${mbhTxt('应付款', 'Payables')}</div><div class="mbh-cell-v"><span>${money(pay)}</span><span class="mbh-arr">›</span></div></div>
-        <div class="mbh-cell" data-mbh-fin="recv"><div class="mbh-cell-h"><span class="mbh-dot g"></span>${mbhTxt('预收款', 'Advances Received')}</div><div class="mbh-cell-v"><span>${money(advIn)}</span><span class="mbh-arr">›</span></div></div>
-        <div class="mbh-cell" data-mbh-fin="pay"><div class="mbh-cell-h"><span class="mbh-dot r"></span>${mbhTxt('预付款', 'Advances Paid')}</div><div class="mbh-cell-v"><span>${money(advOut)}</span><span class="mbh-arr">›</span></div></div>
-        <div class="mbh-cell" data-mbh-go="customers"><div class="mbh-cell-h"><span class="mbh-dot g"></span>${mbhTxt('客户对账', 'Customer Statement')}</div><div class="mbh-cell-v"><span>${money(recv)}</span><span class="mbh-arr">›</span></div></div>
-        <div class="mbh-cell" data-mbh-go="suppliers"><div class="mbh-cell-h"><span class="mbh-dot r"></span>${mbhTxt('供应商对账', 'Supplier Statement')}</div><div class="mbh-cell-v"><span>${money(pay)}</span><span class="mbh-arr">›</span></div></div>
+        <div class="mbh-cell" data-mbh-fin="recv"><div class="mbh-cell-h"><span class="mbh-dot g"></span>${mbhTxt('应收款', 'Receivables')}</div><div class="mbh-cell-v"><span>${mv(recv)}</span><span class="mbh-arr">›</span></div></div>
+        <div class="mbh-cell" data-mbh-fin="pay"><div class="mbh-cell-h"><span class="mbh-dot r"></span>${mbhTxt('应付款', 'Payables')}</div><div class="mbh-cell-v"><span>${mv(pay)}</span><span class="mbh-arr">›</span></div></div>
+        <div class="mbh-cell" data-mbh-fin="recv"><div class="mbh-cell-h"><span class="mbh-dot g"></span>${mbhTxt('预收款', 'Advances Received')}</div><div class="mbh-cell-v"><span>${mv(advIn)}</span><span class="mbh-arr">›</span></div></div>
+        <div class="mbh-cell" data-mbh-fin="pay"><div class="mbh-cell-h"><span class="mbh-dot r"></span>${mbhTxt('预付款', 'Advances Paid')}</div><div class="mbh-cell-v"><span>${mv(advOut)}</span><span class="mbh-arr">›</span></div></div>
+        <div class="mbh-cell" data-mbh-go="customers"><div class="mbh-cell-h"><span class="mbh-dot g"></span>${mbhTxt('客户对账', 'Customer Statement')}</div><div class="mbh-cell-v"><span>${mv(recv)}</span><span class="mbh-arr">›</span></div></div>
+        <div class="mbh-cell" data-mbh-go="suppliers"><div class="mbh-cell-h"><span class="mbh-dot r"></span>${mbhTxt('供应商对账', 'Supplier Statement')}</div><div class="mbh-cell-v"><span>${mv(pay)}</span><span class="mbh-arr">›</span></div></div>
       </div>
+    </div>
+    <div class="mbh-card">
+      <div class="mbh-row" id="mbhGoAcctMgr"><span>🏦</span><span class="mbh-row-lbl">${mbhTxt('账户管理', 'Account Management')}</span><span class="mbh-arr">›</span></div>
+      <div class="mbh-row" data-mbh-fin="flow"><span>📄</span><span class="mbh-row-lbl">${mbhTxt('账目明细', 'Transaction Details')}</span><span class="mbh-arr">›</span></div>
     </div>
     <button type="button" class="mbh-pencil-fab" id="mbhPencilBtn" aria-label="Quick Add">✎</button>
     <div class="mbh-fab-pop" id="mbhFabPop">
@@ -22535,7 +22563,9 @@ function renderMobileBookkeepingHome() {
     </div>`;
   view.prepend(wrap);
   wrap.querySelector('#mbhMenuBtn').onclick = () => document.querySelector('.sidebar')?.classList.toggle('open');
+  wrap.querySelector('#mbhEyeBtn').onclick = () => { ui.mbhHideAmt = !ui.mbhHideAmt; renderMobileBookkeepingHome(); };
   wrap.querySelector('#mbhBellBtn').onclick = () => go('reports');
+  wrap.querySelector('#mbhGoAcctMgr').onclick = () => renderMobileSubpage('networth');
   wrap.querySelector('#mbhPencilBtn').onclick = () => { ensureM2FabStack(); document.getElementById('m2FabBackdrop')?.classList.toggle('open'); document.getElementById('m2FabStack')?.classList.toggle('open'); };
   wrap.querySelectorAll('[data-mbh-go]').forEach(el => el.onclick = () => go(el.dataset.mbhGo));
   wrap.querySelectorAll('[data-mbh-fin]').forEach(el => el.onclick = () => { ui.finTab = el.dataset.mbhFin; go('finance'); });
@@ -22785,6 +22815,123 @@ async function openP1DeptsModal() {
   });
 }
 
+async function openZwApprovalsModal(tab = 'approvals', statusFilter = 'pending') {
+  const stLbl = { pending: '待审核', approved: '已通过', rejected: '已驳回' };
+  const stClr = { pending: 'amber', approved: 'green', rejected: 'red' };
+  let body = `<div class="ops" style="gap:6px;margin-bottom:10px">
+    <button type="button" class="btn sm ${tab==='approvals'?'primary':''}" onclick="openZwApprovalsModal('approvals','${statusFilter}')">${mbhTxt('账目审批', 'Finance Approvals')}</button>
+    <button type="button" class="btn sm ${tab==='amort'?'primary':''}" onclick="openZwApprovalsModal('amort','${statusFilter}')">${mbhTxt('支出摊销', 'Amortizations')}</button>
+  </div>`;
+  if (tab === 'approvals') {
+    const d = await api('GET', '/api/finance/approvals' + (statusFilter ? '?status=' + encodeURIComponent(statusFilter) : '')).catch(() => ({ rows: [] }));
+    const rows = d.rows || [];
+    body += `<div class="ops" style="gap:6px;margin-bottom:8px;flex-wrap:wrap">
+      ${[['pending','待审核'],['approved','已通过'],['rejected','已驳回'],['','全部']].map(([k, l]) => `<button type="button" class="btn sm ${statusFilter===k?'primary':''}" onclick="openZwApprovalsModal('approvals','${k}')">${l}</button>`).join('')}
+      <span class="sub-t" style="margin-left:auto">${mbhTxt('提示：已通过记录不可直接驳回或删改，需管理员撤回', 'Approved items cannot be rejected directly; admin must withdraw first.')}</span>
+    </div>
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>日期</th><th>类别</th><th class="num">金额</th><th>备注</th><th>状态</th><th>操作</th></tr></thead><tbody>
+      ${rows.slice(0, 50).map(r => `<tr>
+        <td>${esc((r.date || '').slice(0, 10))}</td>
+        <td>${esc(r.category || '-')}</td>
+        <td class="num">${money(r.amount, r.currency)}</td>
+        <td class="sub-t">${esc(r.note || r.rejectReason || '-')}</td>
+        <td>${badge(stLbl[r.approvalStatus] || r.approvalStatus, stClr[r.approvalStatus] || 'gray')}</td>
+        <td><div class="ops" style="gap:4px">
+          ${r.approvalStatus !== 'approved' ? `<button type="button" class="tbtn" data-zw-ap="approve|${esc(r.id)}">通过</button>` : ''}
+          ${r.approvalStatus !== 'approved' ? `<button type="button" class="tbtn danger-text" data-zw-ap="reject|${esc(r.id)}">驳回</button>` : ''}
+          ${(isAdmin() && r.approvalStatus !== 'pending') ? `<button type="button" class="tbtn" data-zw-ap="withdraw|${esc(r.id)}">撤回</button>` : ''}
+        </div></td>
+      </tr>`).join('') || '<tr><td colspan="6"><div class="empty">暂无符合条件的记录</div></td></tr>'}
+    </tbody></table></div>`;
+  } else {
+    const d = await api('GET', '/api/amortizations').catch(() => ({ rows: [], baseCurrency: baseCurrency() }));
+    const rows = d.rows || [];
+    body += `<div class="table-wrap"><table class="tbl compact"><thead><tr><th>名称 / 备注</th><th>开始月</th><th class="num">期数</th><th class="num">总额</th><th>状态</th><th>操作</th></tr></thead><tbody>
+      ${rows.map(r => `<tr>
+        <td><b>${esc(r.name || r.category || r.id)}</b></td>
+        <td>${esc(r.startMonth || '-')}</td>
+        <td class="num">${r.months || '-'}</td>
+        <td class="num">${money(r.totalAmount || r.amount || 0, d.baseCurrency)}</td>
+        <td>${badge(r.cancelled ? '已取消' : '摊销中', r.cancelled ? 'gray' : 'green')}</td>
+        <td>${!r.cancelled ? `<button type="button" class="tbtn danger-text" data-zw-amc="${esc(r.id)}">取消未摊</button>` : '-'}</td>
+      </tr>`).join('') || '<tr><td colspan="6"><div class="empty">暂无支出摊销记录</div></td></tr>'}
+    </tbody></table></div>`;
+  }
+  openModal(`${modalHead('审批与支出摊销中心')}<div class="m-body">${body}</div><div class="m-foot"><button class="btn primary" data-act="closeModal">关闭</button></div>`, 'lg');
+  document.querySelectorAll('[data-zw-ap]').forEach(b => b.onclick = async () => {
+    const [action, id] = b.dataset.zwAp.split('|');
+    let reason = '';
+    if (action === 'reject') {
+      reason = prompt('请输入驳回原因（必填）：') || '';
+      if (!reason.trim()) return toast('驳回必须填写原因', 'error');
+    }
+    try {
+      await api('POST', `/api/finance/${id}/approval`, { action, reason: reason.trim() });
+      toast('审批状态已更新', 'success');
+      if (typeof reload === 'function') await reload();
+      openZwApprovalsModal('approvals', statusFilter);
+    } catch (e) { toast(e.message, 'error'); }
+  });
+  document.querySelectorAll('[data-zw-amc]').forEach(b => b.onclick = async () => {
+    try {
+      await api('POST', `/api/amortizations/${b.dataset.zwAmc}/cancel`, {});
+      toast('已取消未过账未来月份', 'success');
+      openZwApprovalsModal('amort', statusFilter);
+    } catch (e) { toast(e.message, 'error'); }
+  });
+}
+async function openZwOpeningCheckModal() {
+  const cashTotal = sum(db.accounts || [], a => +a.opening || 0);
+  const arOpen = sum(db.customers || [], c => +c.openingBalance || 0);
+  const apOpen = sum(db.suppliers || [], s => +s.openingBalance || 0);
+  const stockOpen = sum(db.products || [], p => Math.max(0, +p.stock || 0) * Math.max(0, +p.cost || 0));
+  const assets = cashTotal + arOpen + stockOpen;
+  const net = assets - apOpen;
+  openModal(`${modalHead('期初余额核对与导入')}<div class="m-body">
+    <div class="grid g3" style="gap:8px;margin-bottom:12px">
+      <div class="todo" style="cursor:default"><div><small>① 资金期初余额（${(db.accounts||[]).length} 户）</small><b>${money(cashTotal)}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>② 往来期初净额（应收 - 应付）</small><b>${money(arOpen - apOpen)}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>③ 期初库存总额（${(db.products||[]).length} 品）</small><b>${money(stockOpen)}</b></div></div>
+    </div>
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>核对科目</th><th class="num">金额</th><th>说明</th></tr></thead><tbody>
+      <tr><td>资金账户期初合计</td><td class="num">${money(cashTotal)}</td><td class="sub-t">资产项</td></tr>
+      <tr><td>客户期初应收</td><td class="num">${money(arOpen)}</td><td class="sub-t">资产项</td></tr>
+      <tr><td>库存商品金额</td><td class="num">${money(stockOpen)}</td><td class="sub-t">资产项</td></tr>
+      <tr><td>供应商期初应付</td><td class="num neg">-${money(apOpen)}</td><td class="sub-t">负债项</td></tr>
+      <tr><td><b>期初净资产（资产 - 负债）</b></td><td class="num"><b>${money(net)}</b></td><td>${badge(isFinite(net) ? '已核对' : '待核对', isFinite(net) ? 'green' : 'amber')}</td></tr>
+    </tbody></table></div>
+    <p class="sub-t" style="margin-top:8px">支持 Excel / CSV 四步向导批量导入：选择类型 → 上传或粘贴 → 校验预览 → 确认导入。</p>
+  </div><div class="m-foot"><button class="btn primary" onclick="closeModal();openP1OpeningImportModal()">打开四步导入向导</button><button class="btn" data-act="closeModal">关闭</button></div>`, 'lg');
+}
+function openZwPermTabsModal(tab = 'actions') {
+  const curUser = ME || {};
+  const perms = Object.keys(META.perms || {}).filter(k => can(k));
+  const tabsHtml = `<div class="ops" style="gap:6px;margin-bottom:10px">
+    <button type="button" class="btn sm ${tab==='actions'?'primary':''}" onclick="openZwPermTabsModal('actions')">操作权限</button>
+    <button type="button" class="btn sm ${tab==='data'?'primary':''}" onclick="openZwPermTabsModal('data')">数据权限</button>
+    <button type="button" class="btn sm ${tab==='sensitive'?'primary':''}" onclick="openZwPermTabsModal('sensitive')">敏感数据</button>
+  </div>`;
+  let content = '';
+  if (tab === 'actions') {
+    content = `<p class="sub-t" style="margin-bottom:8px">当前账号：<b>${esc(curUser.name || curUser.username || '-')}</b>（${esc(curUser.role || 'member')}），已开通 ${perms.length} 项操作权限。</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${perms.slice(0, 36).map(p => badge(META.perms[p] || p, 'blue')).join('') || '<span class="sub-t">暂无特殊权限</span>'}</div>`;
+  } else if (tab === 'data') {
+    content = `<div class="table-wrap"><table class="tbl compact"><thead><tr><th>数据范围</th><th>当前策略</th></tr></thead><tbody>
+      <tr><td>可见账套 / 部门</td><td>${isAdmin() ? '全部数据（管理员）' : '按角色与部门范围'}</td></tr>
+      <tr><td>可用资金账户</td><td>${isAdmin() ? '全部账户' : '授权账户'}</td></tr>
+      <tr><td>仅看自己单据</td><td>${isAdmin() ? '否（全量可查）' : '按账号设置控制'}</td></tr>
+      <tr><td>业务员数据范围</td><td>${isAdmin() ? '全部业务员' : '按绑定范围控制'}</td></tr>
+    </tbody></table></div>`;
+  } else {
+    content = `<div class="table-wrap"><table class="tbl compact"><thead><tr><th>敏感字段</th><th>当前可见状态</th></tr></thead><tbody>
+      <tr><td>商品成本价 / 毛利</td><td>${canCost() ? badge('可见', 'green') : badge('已隐藏', 'gray')}</td></tr>
+      <tr><td>销售价格</td><td>${can('sales') || isAdmin() ? badge('可见', 'green') : badge('已隐藏', 'gray')}</td></tr>
+      <tr><td>月结封账 / 反封账</td><td>${isAdmin() ? badge('可操作', 'green') : badge('只读', 'gray')}</td></tr>
+    </tbody></table></div>`;
+  }
+  openModal(`${modalHead('用户权限总览')}<div class="m-body">${tabsHtml}${content}</div><div class="m-foot"><button class="btn primary" onclick="closeModal();go('settings')">前往系统设置精配</button><button class="btn" data-act="closeModal">关闭</button></div>`, 'lg');
+}
+
 /* === mobile2-20261225: Desktop 12-Report Grid & Mobile Batch 2 === */
 const RPT12_GROUPS = [
   { group: ['资产负债', 'Balance Sheet'], items: [
@@ -22833,6 +22980,17 @@ async function openEntityIeModal(dim = 'party') {
     </tbody></table></div>
   </div><div class="m-foot"><button class="btn primary" data-act="closeModal">关闭</button></div>`, 'lg');
 }
+function zwFmtAcctLabel(a) {
+  const n = String(a?.name || '').trim();
+  const k = String(a?.kind || '').trim();
+  if (!k || k.toLowerCase() === n.toLowerCase()) return esc(n);
+  return `${esc(n)} <span class="sub-t">${esc(k)}</span>`;
+}
+function zwShiftMonth(mk, delta) {
+  const [y, m] = String(mk || today().slice(0, 7)).split('-').map(Number);
+  const d = new Date(y, (m || 1) - 1 + delta, 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
 async function openNetWorthModal() {
   const d = await api('GET', '/api/accounts/net-worth').catch(() => null);
   if (!d) return toast('加载净资产失败', 'error');
@@ -22844,12 +23002,12 @@ async function openNetWorthModal() {
       <div class="todo" style="cursor:default"><div><small>总负债</small><b class="neg">${bm(d.liabilitiesTotal)}</b></div></div>
     </div>
     <div class="table-wrap"><table class="tbl compact"><thead><tr><th>项目</th><th class="num">余额</th></tr></thead><tbody>
-      ${(d.accounts || []).map(a => `<tr><td>${esc(a.name)} <span class="sub-t">${esc(a.kind)}</span></td><td class="num">${bm(a.balance)}</td></tr>`).join('')}
+      ${(d.accounts || []).map(a => `<tr><td>${zwFmtAcctLabel(a)}</td><td class="num">${bm(a.balance)}</td></tr>`).join('')}
       <tr><td>应收账款</td><td class="num">${bm(d.receivable)}</td></tr>
       <tr><td>库存商品</td><td class="num">${bm(d.inventoryValue)}</td></tr>
       <tr><td><b>应付账款（负债）</b></td><td class="num neg">-${bm(d.payable)}</td></tr>
     </tbody></table></div>
-  </div><div class="m-foot"><button class="btn" onclick="closeModal();ui.finTab='acct';go('finance')">添加 / 管理账户</button><button class="btn primary" data-act="closeModal">关闭</button></div>`, 'lg');
+  </div><div class="m-foot"><button class="btn primary" onclick="closeModal();ui.finTab='acct';go('finance')">+ 添加 / 管理账户</button><button class="btn" data-act="closeModal">关闭</button></div>`, 'lg');
 }
 function injectDesktopRpt12Grid() {
   if (isMobileHomeViewport() || current() !== 'reports') return;
@@ -22866,12 +23024,193 @@ function injectDesktopRpt12Grid() {
     RPT12_GROUPS[gi].items[ii][4]();
   });
 }
+function renderMobileOrderList(orderKind) {
+  const view = document.getElementById('view');
+  if (!view || !isMobileHomeViewport()) return;
+  document.body.classList.remove('mbh-active');
+  document.body.classList.add('m2-sub-active');
+  ui.m2ActiveTab = 'inventory';
+  ensureMbhTabBar('inventory');
+  ui.m2OrdMonth = ui.m2OrdMonth || today().slice(0, 7);
+  ui.m2OrdWh = ui.m2OrdWh || '';
+  ui.m2OrdQ = ui.m2OrdQ || '';
+  const isSales = orderKind.startsWith('sales');
+  const isRet = orderKind.endsWith('Return');
+  const titleMap = {
+    sales: mbhTxt('销售出货', 'Sales Out'),
+    salesReturn: mbhTxt('销售退货', 'Sales Return'),
+    purchase: mbhTxt('采购进货', 'Purchase In'),
+    purchaseReturn: mbhTxt('采购退货', 'Purchase Return'),
+  };
+  const srcList = isSales ? (db.sales || []) : (db.purchases || []);
+  const whs = (db.warehouses || []).map(w => w.name).filter(Boolean);
+  const q = String(ui.m2OrdQ || '').trim().toLowerCase();
+  const rows = srcList.filter(o => {
+    if (o.status === '已作废') return false;
+    if (isRet ? !/退/.test(String(o.type || o.kind || '')) : /退/.test(String(o.type || o.kind || ''))) return false;
+    if (String(o.date || '').slice(0, 7) !== ui.m2OrdMonth) return false;
+    if (ui.m2OrdWh && String(o.warehouse || o.store || '') !== ui.m2OrdWh) return false;
+    if (q) {
+      const hay = `${o.no || ''} ${partyName(isSales ? 'sales' : 'purchase', o) || ''} ${o.remark || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const totalAmt = sum(rows, o => orderTotalBase(o, isSales ? 'sales' : 'purchase'));
+  document.getElementById('m2SubRoot')?.remove();
+  const root = document.createElement('div');
+  root.id = 'm2SubRoot';
+  root.className = 'm2-subpage';
+  root.innerHTML = `
+    <div class="m2-wtop">
+      <button type="button" class="m2-icon-btn" id="m2OlBack" aria-label="Back">‹</button>
+      <div class="m2-wtop-t">${esc(titleMap[orderKind] || orderKind)}</div>
+      <button type="button" class="m2-icon-btn" id="m2OlSearchBtn" aria-label="Search">🔍</button>
+      <button type="button" class="m2-icon-btn" id="m2OlNewBtn" style="background:#2563eb;color:#fff;border-color:#2563eb" aria-label="New">＋</button>
+    </div>
+    <div id="m2OlSearchWrap" style="display:${q ? 'flex' : 'none'};padding:8px 12px;background:#fff;border-bottom:1px solid #e5e7eb;gap:6px">
+      <input id="m2OlSearchIn" class="select" style="flex:1;height:32px" value="${esc(ui.m2OrdQ)}" placeholder="${mbhTxt('搜单号 / 客户 / 供应商', 'Search No. / Party')}">
+      <button type="button" class="btn sm" id="m2OlSearchGo">${mbhTxt('搜索', 'Go')}</button>
+    </div>
+    <div class="m2-whbar">
+      <select id="m2OlWh" class="select" style="height:30px;font-size:12.5px">
+        <option value="">${mbhTxt('全部仓库', 'All Warehouses')}</option>
+        ${whs.map(w => `<option value="${esc(w)}" ${ui.m2OrdWh === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}
+      </select>
+      <div class="m2-month-sw">
+        <button type="button" id="m2OlPrev">‹</button>
+        <span>${esc(ui.m2OrdMonth)}</span>
+        <button type="button" id="m2OlNext">›</button>
+      </div>
+    </div>
+    <div class="m2-total-hero">
+      <small>${mbhTxt('本月合计（' + rows.length + ' 笔）', 'Month Total (' + rows.length + ')')}</small>
+      <b>${money(totalAmt)}</b>
+    </div>
+    <div>
+      ${rows.length ? rows.map(o => `<div class="m2-ord-card" data-m2-ov="${isSales ? 'sales' : 'purchase'}|${esc(o.id)}">
+        <div class="m2-ord-top"><span>${esc(partyName(isSales ? 'sales' : 'purchase', o) || '-')}</span><span>${money(orderTotalBase(o, isSales ? 'sales' : 'purchase'))}</span></div>
+        <div class="m2-ord-sub"><span>${esc(o.no)} · ${esc(o.date || '')}</span>${badge(orderDisplayStatus(isSales ? 'sales' : 'purchase', o))}</div>
+      </div>`).join('') : `<div class="m2-empty">${mbhTxt('本月暂无单据', 'No orders this month')}</div>`}
+    </div>`;
+  view.prepend(root);
+  root.querySelector('#m2OlBack').onclick = () => renderMobileSubpage('inventory');
+  root.querySelector('#m2OlSearchBtn').onclick = () => { const sw = root.querySelector('#m2OlSearchWrap'); sw.style.display = sw.style.display === 'none' ? 'flex' : 'none'; };
+  root.querySelector('#m2OlSearchGo').onclick = () => { ui.m2OrdQ = root.querySelector('#m2OlSearchIn').value.trim(); renderMobileOrderList(orderKind); };
+  root.querySelector('#m2OlNewBtn').onclick = () => { document.body.classList.remove('m2-sub-active'); go(isSales ? 'sales' : 'purchase'); setTimeout(() => orderModal(orderKind), 80); };
+  root.querySelector('#m2OlWh').onchange = e => { ui.m2OrdWh = e.target.value; renderMobileOrderList(orderKind); };
+  root.querySelector('#m2OlPrev').onclick = () => { ui.m2OrdMonth = zwShiftMonth(ui.m2OrdMonth, -1); renderMobileOrderList(orderKind); };
+  root.querySelector('#m2OlNext').onclick = () => { ui.m2OrdMonth = zwShiftMonth(ui.m2OrdMonth, 1); renderMobileOrderList(orderKind); };
+  root.querySelectorAll('[data-m2-ov]').forEach(el => el.onclick = () => {
+    const [k, id] = el.dataset.m2Ov.split('|');
+    if (typeof orderView === 'function') orderView(k, id);
+  });
+}
+function renderMobileStockLogs() {
+  const view = document.getElementById('view');
+  if (!view || !isMobileHomeViewport()) return;
+  document.body.classList.remove('mbh-active');
+  document.body.classList.add('m2-sub-active');
+  ui.m2ActiveTab = 'inventory';
+  ensureMbhTabBar('inventory');
+  ui.m2LogWh = ui.m2LogWh || '';
+  ui.m2LogDir = ui.m2LogDir || '';
+  const whs = (db.warehouses || []).map(w => w.name).filter(Boolean);
+  const docs = (db.stockDocs || []).filter(d => d.status !== '已作废').filter(d => (!ui.m2LogWh || d.warehouse === ui.m2LogWh) && (!ui.m2LogDir || d.dir === ui.m2LogDir)).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  let inQty = 0, outQty = 0;
+  const groups = {};
+  docs.forEach(d => {
+    const dt = String(d.date || '').slice(0, 10) || '-';
+    (groups[dt] = groups[dt] || []);
+    (d.items || []).forEach(it => {
+      const q = +it.qty || 0;
+      if (d.dir === 'in') inQty += q; else outQty += q;
+      const p = (db.products || []).find(x => x.id === it.productId) || {};
+      groups[dt].push({ no: d.no, type: d.type, dir: d.dir, name: it.name || p.name || '-', qty: q, cost: +(it.cost ?? p.cost ?? 0) });
+    });
+  });
+  document.getElementById('m2SubRoot')?.remove();
+  const root = document.createElement('div');
+  root.id = 'm2SubRoot';
+  root.className = 'm2-subpage';
+  root.innerHTML = `
+    <div class="m2-wtop">
+      <button type="button" class="m2-icon-btn" id="m2SlBack" aria-label="Back">‹</button>
+      <div class="m2-wtop-t">${mbhTxt('库存流水', 'Stock Logs')}</div>
+      <span style="width:32px"></span>
+    </div>
+    <div class="m2-whbar">
+      <select id="m2SlWh" class="select" style="height:30px;font-size:12.5px;flex:1">
+        <option value="">${mbhTxt('全部仓库', 'All Warehouses')}</option>
+        ${whs.map(w => `<option value="${esc(w)}" ${ui.m2LogWh === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}
+      </select>
+      <select id="m2SlDir" class="select" style="height:30px;font-size:12.5px">
+        <option value="" ${!ui.m2LogDir ? 'selected' : ''}>${mbhTxt('全部类型', 'All Types')}</option>
+        <option value="in" ${ui.m2LogDir === 'in' ? 'selected' : ''}>${mbhTxt('入库', 'Stock In')}</option>
+        <option value="out" ${ui.m2LogDir === 'out' ? 'selected' : ''}>${mbhTxt('出库', 'Stock Out')}</option>
+      </select>
+    </div>
+    <div style="padding-bottom:64px">
+      ${Object.keys(groups).length ? Object.entries(groups).map(([dt, list]) => `<div class="m2-card"><div class="m2-card-h">${esc(dt)}</div>${list.map(it => `<div class="m2-row" style="cursor:default"><div><div style="font-weight:600">${esc(it.name)}</div><div class="sub-t">${esc(it.type || '')} · ${esc(it.no)}</div></div><div style="text-align:right;font-variant-numeric:tabular-nums"><div class="${it.dir === 'in' ? 'pos' : 'neg'}" style="font-weight:700">${it.dir === 'in' ? '+' : '-'}${it.qty}</div><div class="sub-t">${money(it.cost * it.qty)}</div></div></div>`).join('')}</div>`).join('') : `<div class="m2-empty">${mbhTxt('暂无库存流水', 'No stock movements')}</div>`}
+    </div>
+    <div class="m2-fixed-bar">
+      <div class="fb-col"><small>${mbhTxt('入库', 'In')}</small><b class="pos">+${inQty}</b></div>
+      <div class="fb-col"><small>${mbhTxt('出库', 'Out')}</small><b class="neg">-${outQty}</b></div>
+      <div class="fb-col"><small>${mbhTxt('净出入库', 'Net')}</small><b>${inQty - outQty >= 0 ? '+' : ''}${inQty - outQty}</b></div>
+    </div>`;
+  view.prepend(root);
+  root.querySelector('#m2SlBack').onclick = () => renderMobileSubpage('inventory');
+  root.querySelector('#m2SlWh').onchange = e => { ui.m2LogWh = e.target.value; renderMobileStockLogs(); };
+  root.querySelector('#m2SlDir').onchange = e => { ui.m2LogDir = e.target.value; renderMobileStockLogs(); };
+}
+async function renderMobileNetWorthPage() {
+  const view = document.getElementById('view');
+  if (!view || !isMobileHomeViewport()) return;
+  document.body.classList.remove('mbh-active');
+  document.body.classList.add('m2-sub-active');
+  ui.m2ActiveTab = 'more';
+  ensureMbhTabBar('more');
+  const d = await api('GET', '/api/accounts/net-worth').catch(() => null);
+  const bm = v => money(v, d?.baseCurrency || baseCurrency());
+  document.getElementById('m2SubRoot')?.remove();
+  const root = document.createElement('div');
+  root.id = 'm2SubRoot';
+  root.className = 'm2-subpage';
+  root.innerHTML = `
+    <div class="m2-blue-hero">
+      <div class="m2-hero-top"><button type="button" class="mbh-top-btn" id="m2NwBack">‹</button><span>${mbhTxt('账户净资产', 'Account Net Worth')}</span><span style="width:32px"></span></div>
+      <div class="m2-hero-sub">${mbhTxt('净资产', 'Net Worth')}</div>
+      <div class="m2-hero-big">${d ? bm(d.netWorth) : '-'}</div>
+      <div class="m2-hero-cols">
+        <div><small>${mbhTxt('总资产', 'Total Assets')}</small><div style="font-weight:700">${d ? bm(d.assetsTotal) : '-'}</div></div>
+        <div><small>${mbhTxt('总负债', 'Total Liabilities')}</small><div style="font-weight:700">${d ? bm(d.liabilitiesTotal) : '-'}</div></div>
+      </div>
+    </div>
+    <div class="m2-card" style="margin-bottom:76px">
+      <div class="m2-card-h">${mbhTxt('资金账户与往来明细', 'Accounts & Balances')}</div>
+      ${(d?.accounts || []).map(a => `<div class="m2-row" data-m2-nw-acct="1"><span>${zwFmtAcctLabel(a)}</span><b style="font-variant-numeric:tabular-nums">${bm(a.balance)}</b></div>`).join('')}
+      <div class="m2-row" data-m2-nw-go="customers"><span>${mbhTxt('应收账款', 'Receivables')}</span><b>${d ? bm(d.receivable) : '-'}</b></div>
+      <div class="m2-row" data-m2-nw-go="inventory"><span>${mbhTxt('库存商品', 'Inventory Value')}</span><b>${d ? bm(d.inventoryValue) : '-'}</b></div>
+      <div class="m2-row" data-m2-nw-go="suppliers"><span>${mbhTxt('应付账款（负债）', 'Payables (Liability)')}</span><b class="neg">-${d ? bm(d.payable) : '-'}</b></div>
+    </div>
+    <div class="m2-fixed-bar" style="justify-content:center">
+      <button type="button" class="btn primary" id="m2NwAddAcct" style="width:100%">＋ ${mbhTxt('添加 / 管理账户', 'Add / Manage Account')}</button>
+    </div>`;
+  view.prepend(root);
+  root.querySelector('#m2NwBack').onclick = () => renderMobileSubpage('more');
+  root.querySelector('#m2NwAddAcct').onclick = () => { document.body.classList.remove('m2-sub-active'); ui.finTab = 'acct'; go('finance'); };
+  root.querySelectorAll('[data-m2-nw-acct]').forEach(el => el.onclick = () => { document.body.classList.remove('m2-sub-active'); ui.finTab = 'flow'; go('finance'); });
+  root.querySelectorAll('[data-m2-nw-go]').forEach(el => el.onclick = () => { document.body.classList.remove('m2-sub-active'); go(el.dataset.m2NwGo); });
+}
 function renderMobileSubpage(mode) {
+  if (mode === 'networth') { renderMobileNetWorthPage(); return; }
+  if (mode === 'stockLogs') { renderMobileStockLogs(); return; }
   const view = document.getElementById('view');
   if (!view || !isMobileHomeViewport()) { document.body.classList.remove('m2-sub-active'); return; }
   document.body.classList.remove('mbh-active');
   document.body.classList.add('m2-sub-active');
-  ensureMbhTabBar();
+  ui.m2ActiveTab = mode === 'more' ? 'more' : mode;
+  ensureMbhTabBar(ui.m2ActiveTab);
   document.getElementById('m2SubRoot')?.remove();
   const root = document.createElement('div');
   root.id = 'm2SubRoot';
@@ -22887,18 +23226,23 @@ function renderMobileSubpage(mode) {
         <div class="m2-hero-big">${hidden ? '***' : money(invVal)}</div>
       </div>
       <div class="m2-card">
-        <div class="m2-row" data-m2-go="sales"><span>📤 ${mbhTxt('销售出货', 'Sales Out')}</span><button class="m2-plus" data-m2-new="sales">+</button></div>
-        <div class="m2-row" data-m2-go="sales"><span>↩️ ${mbhTxt('销售退货', 'Sales Return')}</span><button class="m2-plus" data-m2-new="salesReturn">+</button></div>
-        <div class="m2-row" data-m2-go="purchase"><span>📥 ${mbhTxt('采购进货', 'Purchase In')}</span><button class="m2-plus" data-m2-new="purchase">+</button></div>
-        <div class="m2-row" data-m2-go="purchase"><span>↪️ ${mbhTxt('采购退货', 'Purchase Return')}</span><button class="m2-plus" data-m2-new="purchaseReturn">+</button></div>
+        <div class="m2-row" data-m2-ol="sales"><span>📤 ${mbhTxt('销售出货', 'Sales Out')}</span><button class="m2-plus" data-m2-new="sales">+</button></div>
+        <div class="m2-row" data-m2-ol="salesReturn"><span>↩️ ${mbhTxt('销售退货', 'Sales Return')}</span><button class="m2-plus" data-m2-new="salesReturn">+</button></div>
+        <div class="m2-row" data-m2-ol="purchase"><span>📥 ${mbhTxt('采购进货', 'Purchase In')}</span><button class="m2-plus" data-m2-new="purchase">+</button></div>
+        <div class="m2-row" data-m2-ol="purchaseReturn"><span>↪️ ${mbhTxt('采购退货', 'Purchase Return')}</span><button class="m2-plus" data-m2-new="purchaseReturn">+</button></div>
+      </div>
+      <div class="m2-card">
+        <div class="m2-row" id="m2GoLogs"><span>📋 ${mbhTxt('库存流水', 'Stock Logs')}</span><span>›</span></div>
+        <div class="m2-row" data-m2-inv="warn"><span>⚠️ ${mbhTxt('库存预警', 'Low Stock Alerts')}</span><span>${typeof lowStock === 'function' ? lowStock().length : 0} ›</span></div>
       </div>
       <div class="m2-card">
         <div class="m2-card-h">${mbhTxt('库存管理', 'Inventory Management')}</div>
         ${[['other_in','其他入库','Other In'],['other_out','其他出库','Other Out'],['transfer','调拨','Transfer'],['check','盘点','Stocktake'],['assemble','组装','Assemble'],['disassemble','拆分','Disassemble'],['cost','库存成本调整','Cost Adjust']].map(([k,z,e]) => `<div class="m2-row" data-m2-inv="${k}"><span>${mbhTxt(z,e)}</span><button class="m2-plus">+</button></div>`).join('')}
       </div>`;
     root.querySelector('#m2InvEye').onclick = () => { ui.m2HideInv = !ui.m2HideInv; renderMobileSubpage('inventory'); };
+    root.querySelector('#m2GoLogs').onclick = () => renderMobileStockLogs();
+    root.querySelectorAll('[data-m2-ol]').forEach(el => el.onclick = () => renderMobileOrderList(el.dataset.m2Ol));
     root.querySelectorAll('[data-m2-new]').forEach(b => b.onclick = ev => { ev.stopPropagation(); document.body.classList.remove('m2-sub-active'); go(b.dataset.m2New.includes('sales') ? 'sales' : 'purchase'); setTimeout(() => orderModal(b.dataset.m2New), 80); });
-    root.querySelectorAll('[data-m2-go]').forEach(el => el.onclick = () => { document.body.classList.remove('m2-sub-active'); go(el.dataset.m2Go); });
     root.querySelectorAll('[data-m2-inv]').forEach(el => el.onclick = () => { document.body.classList.remove('m2-sub-active'); go('inventory'); });
   } else if (mode === 'reports') {
     root.innerHTML = `<div class="m2-blue-hero" style="padding:14px 16px"><div class="m2-hero-top" style="margin:0"><span>${mbhTxt('报表', 'Reports')}</span><span></span></div></div>`
@@ -22914,14 +23258,20 @@ function renderMobileSubpage(mode) {
       </div>
       <div class="m2-card"><div class="m2-card-h">${mbhTxt('账本管理', 'Ledger Management')}</div>
         <div class="m2-row" onclick="openP1DeptsModal()"><span>${mbhTxt('部门管理', 'Departments')}</span><span>›</span></div>
-        <div class="m2-row" onclick="openNetWorthModal()"><span>${mbhTxt('账户净资产', 'Account Net Worth')}</span><span>›</span></div>
+        <div class="m2-row" onclick="openZwPermTabsModal()"><span>${mbhTxt('用户权限', 'Permissions')}</span><span>›</span></div>
+        <div class="m2-row" onclick="renderMobileSubpage('networth')"><span>${mbhTxt('账户净资产', 'Account Net Worth')}</span><span>›</span></div>
         <div class="m2-row" onclick="openP1PeriodLockModal()"><span>${mbhTxt('月结封账', 'Period Lock')}</span><span>›</span></div>
       </div>
       <div class="m2-card"><div class="m2-card-h">${mbhTxt('设置', 'Settings')}</div>
+        <div class="m2-row" onclick="openZwApprovalsModal()"><span>${mbhTxt('审批与摊销中心', 'Approvals & Amortization')}</span><span>›</span></div>
+        <div class="m2-row" onclick="openZwOpeningCheckModal()"><span>${mbhTxt('期初核对与导入', 'Opening Check & Import')}</span><span>›</span></div>
         <div class="m2-row" data-m2-jump="settings"><span>${mbhTxt('汇率 / 语言 / 账号安全', 'Rates / Language / Security')}</span><span>›</span></div>
-        <div class="m2-row" data-m2-jump="contact"><span>${mbhTxt('关于我们', 'About Us')}</span><span>›</span></div>
-      </div>`;
+        <div class="m2-row" data-m2-jump="feedback"><span>${mbhTxt('关于我们', 'About Us')}</span><span>›</span></div>
+      </div>
+      <button type="button" class="m2-logout-btn" id="m2LogoutBtn">${mbhTxt('退出登录', 'Log Out')}</button>`;
     root.querySelectorAll('[data-m2-jump]').forEach(el => el.onclick = () => { document.body.classList.remove('m2-sub-active'); go(el.dataset.m2Jump); });
+    const lo = root.querySelector('#m2LogoutBtn');
+    if (lo) lo.onclick = () => { if (typeof doLogout === 'function') doLogout(); else location.href = '/logout'; };
   }
   view.prepend(root);
 }
