@@ -22570,6 +22570,9 @@ const ZW_TAB_SVGS = {
   settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c0 .66.39 1.26 1 1.51.2.09.41.13.63.13H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>',
 };
 const ZW_ICO = (clr, glyph) => `<span class="zw-cico ${clr}">${glyph}</span>`;
+const ZW_EYE_ON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const ZW_EYE_OFF = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0112 19c-7 0-11-7-11-7a21.77 21.77 0 015.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0112 5c7 0 11 7 11 7a21.77 21.77 0 01-2.16 3.19"/><path d="M1 1l22 22"/></svg>';
+const ZW_BELL_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>';
 function zwAcctSortRank(a) {
   const s = `${a?.name || ''} ${a?.kind || ''}`.toLowerCase();
   if (/现金|cash/.test(s)) return 10;
@@ -22655,8 +22658,8 @@ function renderMobileBookkeepingHome() {
         <button type="button" class="mbh-top-btn" id="mbhMenuBtn" aria-label="Menu">⊞</button>
         <div class="mbh-co">${esc(coName)}</div>
         <div style="display:flex;gap:6px">
-          <button type="button" class="mbh-top-btn" id="mbhEyeBtn" aria-label="Toggle Amounts">${hide ? '👁' : '🙈'}</button>
-          <button type="button" class="mbh-top-btn" id="mbhBellBtn" aria-label="Alerts">🔔</button>
+          <button type="button" class="mbh-top-btn" id="mbhEyeBtn" aria-label="Toggle Amounts" style="display:inline-flex;align-items:center;justify-content:center">${hide ? ZW_EYE_OFF : ZW_EYE_ON}</button>
+          <button type="button" class="mbh-top-btn" id="mbhBellBtn" aria-label="Alerts" style="display:inline-flex;align-items:center;justify-content:center">${ZW_BELL_SVG}</button>
         </div>
       </div>
       <div class="mbh-cf-lbl">${mbhTxt('本月现金流', 'Cash Flow This Month')}</div>
@@ -23403,7 +23406,7 @@ async function renderMobileNetWorthPage() {
       <div class="m2-hero-top">
         <button type="button" class="mbh-top-btn" id="m2NwBack" aria-label="Back">‹</button>
         <span>${mbhTxt('账户净资产', 'Account Net Assets')}</span>
-        <button type="button" class="mbh-top-btn" id="m2NwEye" aria-label="Hide">${hide ? '○' : '●'}</button>
+        <button type="button" class="mbh-top-btn" id="m2NwEye" aria-label="Hide" style="display:inline-flex;align-items:center;justify-content:center">${hide ? ZW_EYE_OFF : ZW_EYE_ON}</button>
       </div>
       <div class="m2-hero-sub">${mbhTxt('净资产', 'Net Assets')}</div>
       <div class="m2-hero-big">${d ? bm(d.netWorth) : '-'}</div>
@@ -23418,7 +23421,7 @@ async function renderMobileNetWorthPage() {
       <div class="m2-row" data-m2-nw-go="customers"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('o', '↙')}<span>${mbhTxt('应收账款', 'Receivables')}</span></span><span style="display:flex;align-items:center;gap:6px"><b>${d ? bm(d.receivable) : '-'}</b><span class="mbh-arr">›</span></span></div>
       <div class="m2-row" data-m2-nw-go="inventory"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('t', '⊞')}<span>${mbhTxt('库存商品', 'Inventory Value')}</span></span><span style="display:flex;align-items:center;gap:6px"><b>${d ? bm(d.inventoryValue) : '-'}</b><span class="mbh-arr">›</span></span></div>
     </div>
-    <div class="m2-card" style="margin-bottom:84px">
+    <div class="m2-card" style="margin-bottom:136px">
       <div class="m2-card-h">${mbhTxt('负债类', 'Liabilities')}</div>
       <div class="m2-row" data-m2-nw-go="suppliers"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('r', '↗')}<span>${mbhTxt('应付账款', 'Payables')}</span></span><span style="display:flex;align-items:center;gap:6px"><b class="m2-neg-blue">-${d ? bm(d.payable) : '-'}</b><span class="mbh-arr">›</span></span></div>
     </div>
@@ -23498,7 +23501,7 @@ function renderMobileFinancePage() {
         ${(db.accounts || []).map(a => `<option value="${esc(a.id)}" ${fAcct === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
       </select>
     </div>
-    <div class="m2-card" style="margin-bottom:84px">
+    <div class="m2-card" style="margin-bottom:136px">
       <div class="m2-card-h">${mbhTxt('收支明细', 'Transactions')}（${rows.length}）</div>
       ${rows.length ? rows.slice(0, 60).map(f => {
         const isInc = f.type === 'income';
@@ -23550,7 +23553,7 @@ function renderMobileSubpage(mode) {
     const hidden = !!ui.m2HideInv;
     root.innerHTML = `
       <div class="m2-blue-hero">
-        <div class="m2-hero-top"><span>${mbhTxt('库存', 'Inventory')}</span><button type="button" class="mbh-top-btn" id="m2InvEye">${hidden ? '👁' : '🙈'}</button></div>
+        <div class="m2-hero-top"><span>${mbhTxt('库存', 'Inventory')}</span><button type="button" class="mbh-top-btn" id="m2InvEye" aria-label="Toggle Inventory" style="display:inline-flex;align-items:center;justify-content:center">${hidden ? ZW_EYE_OFF : ZW_EYE_ON}</button></div>
         <div class="m2-hero-sub">${mbhTxt('库存余额', 'Inventory Value')}</div>
         <div class="m2-hero-big">${hidden ? '***' : money(invVal)}</div>
       </div>

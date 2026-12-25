@@ -46,4 +46,8 @@ test('mobilefix: Inventory and More mobile rows use geometric circle icons inste
   assert.doesNotMatch(html, /<span class="zw-cico g">👥<\/span>/);
   assert.doesNotMatch(html, /<span>📋 \$\{mbhTxt\('库存流水'/);
   assert.doesNotMatch(html, /<span>⚠️ \$\{mbhTxt\('库存预警'/);
+  assert.doesNotMatch(html, /🙈/);
+  assert.doesNotMatch(html, /id="mbhBellBtn"[^>]*>🔔</);
+  assert.match(html, /const ZW_EYE_ON = '<svg/);
+  assert.match(html, /margin-bottom:136px/);
 });
