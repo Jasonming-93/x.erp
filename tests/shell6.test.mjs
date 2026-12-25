@@ -57,10 +57,15 @@ test('shell6-b6: medical/agri remain hidden and no Zhangwang brand leaks', () =>
 });
 
 test('shell6b: dashboard single-layer, list filter wiring, ledger form no prompt in override', () => {
-    assert.match(html, /shbHideOldDashboard/);
+  assert.match(html, /shbHideOldDashboard/);
   assert.match(html, /shListBar/);
   assert.match(html, /openShFilterDrawer\(mbhTxt/);
   assert.match(html, /lgCo/);
   assert.match(html, /copyFrom/);
   assert.match(srv, /companyName: str\(ctx\.body\?\.companyName/);
+  assert.match(html, /openShOrderDetailDrawer\(/);
+  assert.match(html, /#shRemBtn,#shListBar,#shDashRoot,#shFinTiles\{display:none!important\}/);
+  assert.match(html, /'基础数据', 'Master Data'/);
+  assert.match(html, /'财务设置', 'Finance Settings'/);
+  assert.match(html, /'系统管理', 'System Admin'/);
 });

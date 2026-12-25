@@ -1090,7 +1090,7 @@ nav{padding:2px 8px}
   .sh-acct-pill:hover{border-color:#2f7de1}
 }
 @media (max-width: 768px) {
-  .sh-tabbar,.sh-mods,.sh-co-wrap,.sh-flyout,.sh-fab-yellow{display:none!important}
+  .sh-tabbar,.sh-mods,.sh-co-wrap,.sh-flyout,.sh-fab-yellow,#shRemBtn,#shListBar,#shDashRoot,#shFinTiles{display:none!important}
 }
 /* === End shell6 CSS === */
 </style>
@@ -24361,9 +24361,12 @@ function ensureShell6Flyout() {
       { t: ['快捷工具', 'Tools', 'Zana'], items: [['记账计算器','Calc Keypad','fn:openZwCalcModal'],['审批与摊销','Approvals','fn:openZwApprovalsModal'],['月结封账','Period Lock','fn:openP1PeriodLockModal'],['固定资产','Fixed Assets','fin:assets']] },
     ]},
     settings: { cols: 3, groups: [
-      { t: ['组织权限', 'Org & Roles', 'Ruhusa'], items: [['公司管理/账本','Ledgers','fn:openZwLedgersManagerModal'],['部门管理','Departments','fn:openP1DeptsModal'],['用户权限','Permissions','fn:openZwPermTabsModal'],['订阅管理','Subscriptions','fn:openZwSubscriptionModal']] },
-      { t: ['基础与流程', 'Master & Flow', 'Msingi'], items: [['系统设置','System Settings','go:settings'],['审批流中心','Approvals','fn:openZwApprovalsModal'],['期初核对导入','Opening Check','fn:openZwOpeningCheckModal'],['记事备忘','Notes','fn:openP1NotesModal']] },
-      { t: ['财务与系统', 'Finance & Sys', 'Mfumo'], items: [['汇率/本位币','Currency & FX','go:settings'],['语言/主题','Language & Theme','go:settings'],['提醒中心','Reminders','fn:openZwRemindersModal'],['关于系统','About','go:feedback']] },
+      { t: ['组织权限', 'Org & Roles', 'Ruhusa'], items: [['组织架构/部门','Departments','fn:openP1DeptsModal'],['角色与权限','Permissions','fn:openZwPermTabsModal'],['公司管理/账本','Ledgers','fn:openZwLedgersManagerModal'],['订阅管理','Subscriptions','fn:openZwSubscriptionModal']] },
+      { t: ['基础数据', 'Master Data', 'Msingi'], items: [['商品档案','Products','go:products'],['客户管理','Customers','go:customers'],['供应商管理','Suppliers','go:suppliers'],['仓库与库位','Warehouses','go:inventory'],['期初核对与导入','Opening Check','fn:openZwOpeningCheckModal'],['记事备忘','Notes','fn:openP1NotesModal']] },
+      { t: ['流程', 'Workflow', 'Mtiririko'], items: [['审批与摊销中心','Approvals','fn:openZwApprovalsModal'],['提醒中心','Reminders','fn:openZwRemindersModal']] },
+      { t: ['财务设置', 'Finance Settings', 'Fedha'], items: [['币种与汇率','Currency & FX','go:settings'],['资金账户','Accounts','fin:acct'],['银行 CSV 对账','Bank CSV Match','fn:openZwBankReconcileModal'],['月结封账','Period Lock','fn:openP1PeriodLockModal']] },
+      { t: ['个性', 'Preferences', 'Mapendeleo'], items: [['语言 (中/EN/SW)','Language','go:settings'],['外观主题','Theme','go:settings']] },
+      { t: ['系统管理', 'System Admin', 'Mfumo'], items: [['系统设置与备份','System & Backup','go:settings'],['关于系统','About','go:feedback']] },
     ]},
   };
   let hideTimer = null;
@@ -24749,8 +24752,26 @@ function shbHideOldDashboard(){
   [...view.children].forEach(c=>{if(c!==root)c.style.display='none';});
   if(!document.getElementById('shDashExtra')){
     const ex=document.createElement('div');ex.id='shDashExtra';ex.className='sh-db-grid3';
-    const low=(typeof lowStock==='function'?lowStock().length:0);
-    ex.innerHTML=[['预算执行','Budget','go:reports'],['部门业绩','Department Performance','go:reports'],['销售排名','Sales Ranking','go:sales'],['目标进度','Target Progress','go:projects'],['收入结构','Revenue Structure','go:reports'],['趋势分析','Trend','go:reports']].map(([z,e,a])=>`<div class="card" style="padding:14px 16px;cursor:pointer" data-shb-go="${a.slice(3)}"><div style="font-size:13px;font-weight:700;border-left:3px solid #2f7de1;padding-left:8px">${mbhTxt(z,e)}</div><div class="sh-bar-track" style="margin-top:12px"><div class="sh-bar-fill" style="width:60%;background:#2f7de1"></div></div><small class="sub-t">${mbhTxt('点击下钻','Click to drill down')}</small></div>`).join('');
+    const mk=today().slice(0,7);
+    const salesM=(db.sales||[]).filter(o=>o.status!=='已作废'&&String(o.date||'').slice(0,7)===mk);
+    const finM=(db.finance||[]).filter(f=>!f.nonCash&&String(f.date||'').slice(0,7)===mk);
+    const cashIn=sum(finM.filter(f=>f.type==='income'),f=>financeBase(f));
+    const cashOut=sum(finM.filter(f=>f.type==='expense'),f=>financeBase(f));
+    const salesTot=sum(salesM,o=>orderTotalBase(o,'sales'));
+    const donePct=salesM.length?Math.round(salesM.filter(o=>o.status==='已完成').length/salesM.length*100):0;
+    const colPct=salesTot>0?Math.min(100,Math.round(cashIn/salesTot*100)):0;
+    const expPct=cashIn>0?Math.min(100,Math.round(cashOut/cashIn*100)):(cashOut>0?100:0);
+    const projCnt=(db.projects||[]).length;
+    const deptCnt=new Set((db.employees||[]).map(e=>e.dept).filter(Boolean)).size;
+    const cards=[
+      ['预算/支出占比','Expense / Inflow',`${expPct}%`,expPct,'#f5a623','reports'],
+      ['部门数量','Departments',`${deptCnt}`,Math.min(100,deptCnt*20),'#2f7de1','hr'],
+      ['销售订单完成率','Order Completion',`${donePct}%`,donePct,'#2eab66','sales'],
+      ['项目数','Projects',`${projCnt}`,Math.min(100,projCnt*25),'#2f7de1','projects'],
+      ['本月回款率','Collection Rate',`${colPct}%`,colPct,'#2eab66','finance'],
+      ['本月营收趋势','Monthly Revenue',moneyK(salesTot),Math.min(100,salesTot>0?75:0),'#2f7de1','reports']
+    ];
+    ex.innerHTML=cards.map(([z,e,val,pct,clr,tgt])=>`<div class="card" style="padding:14px 16px;cursor:pointer" data-shb-go="${tgt}"><div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;font-weight:700;border-left:3px solid ${clr};padding-left:8px">${mbhTxt(z,e)}</span><b style="font-size:15px">${esc(val)}</b></div><div class="sh-bar-track" style="margin-top:10px"><div class="sh-bar-fill" style="width:${pct}%;background:${clr}"></div></div><small class="sub-t">${mbhTxt('点击下钻','Click to drill down')}</small></div>`).join('');
     root.appendChild(ex);ex.querySelectorAll('[data-shb-go]').forEach(c=>c.onclick=()=>go(c.dataset.shbGo));
   }
 }
@@ -24808,6 +24829,34 @@ async function openZwLedgersManagerModal(tab='active'){
   document.querySelectorAll('[data-lg-enter]').forEach(b=>b.onclick=async()=>{await zwSelectLedger(b.dataset.lgEnter);refreshShell6Header();closeModal();render();});
   document.querySelectorAll('[data-lg-edit]').forEach(b=>b.onclick=()=>showForm(ui.zwLedgers.find(l=>l.id===b.dataset.lgEdit)));
   document.querySelectorAll('[data-lg-toggle]').forEach(b=>b.onclick=async()=>{const dis=b.dataset.lgDis==='1';if(dis&&!confirm(mbhTxt('确认停用？历史流水保留','Disable? History preserved')))return;await api('PUT','/api/ledgers/'+b.dataset.lgToggle,{disabled:dis});openZwLedgersManagerModal(tab);});
+}
+function openShOrderDetailDrawer(kind, id) {
+  const isP = kind === 'purchase';
+  const listArr = isP ? (db.purchases || []) : (db.sales || []);
+  const o = listArr.find(x => x.id === id);
+  if (!o) return toast(mbhTxt('单据不存在', 'Order not found'), 'error');
+  const party = isP ? (db.suppliers || []).find(s => s.id === o.supplierId) : (db.customers || []).find(c => c.id === o.customerId);
+  const tot = orderTotalBase(o, kind);
+  const paid = +(isP ? o.paid : o.received) || 0;
+  const rows = (o.items || []).map(it => {
+    const p = (db.products || []).find(x => x.id === it.productId);
+    return `<tr><td>${esc(p?.name || it.productId)}</td><td class="num">${it.qty}</td><td class="num">${money(it.price)}</td><td class="num"><b>${money((+it.qty || 0) * (+it.price || 0))}</b></td></tr>`;
+  }).join('') || `<tr><td colspan="4"><div class="empty">${mbhTxt('无明细', 'No items')}</div></td></tr>`;
+  openShRightDrawer({
+    title: `${o.no || o.id} · ${o.status || ''}`,
+    bodyHtml: `
+      <div style="margin-bottom:12px"><div style="font-size:17px;font-weight:700">${esc(party?.name || '-')}</div><div style="font-size:24px;font-weight:800;color:#2f7de1;margin-top:4px">${money(tot)}</div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#f8fafc;border:1px solid #eee;border-radius:6px;padding:10px;margin-bottom:12px;font-size:12.5px">
+        <div><small class="sub-t">${mbhTxt('日期','Date')}</small><div><b>${esc(o.date || '-')}</b></div></div>
+        <div><small class="sub-t">${mbhTxt('状态','Status')}</small><div><b>${esc(o.status || '-')}</b></div></div>
+        <div><small class="sub-t">${mbhTxt('已付/已收','Settled')}</small><div><b style="color:#2eab66">${money(paid)}</b></div></div>
+        <div><small class="sub-t">${mbhTxt('待结','Balance')}</small><div><b style="color:#f0544f">${money(Math.max(0, tot - paid))}</b></div></div>
+      </div>
+      <div class="sh-form-sec-h">${mbhTxt('商品明细', 'Line Items')}</div>
+      <div class="table-wrap"><table class="tbl compact"><thead><tr><th>${mbhTxt('商品','Product')}</th><th class="num">${mbhTxt('数量','Qty')}</th><th class="num">${mbhTxt('单价','Price')}</th><th class="num">${mbhTxt('小计','Subtotal')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${o.remark ? `<div style="margin-top:10px;font-size:12.5px;color:#666"><b>${mbhTxt('备注','Note')}:</b> ${esc(o.remark)}</div>` : ''}`,
+    footHtml: `<button type="button" class="btn" onclick="closeShRightDrawer()">${mbhTxt('关闭','Close')}</button><button type="button" class="btn primary" onclick="closeShRightDrawer();if(typeof orderView==='function')orderView('${kind}|${esc(o.id)}')">${mbhTxt('完整单据','Full Order')}</button>`
+  });
 }
 function shbTick(){try{shbHideOldDashboard();shbListBar();}catch(e){}}
 window.addEventListener('hashchange',()=>setTimeout(shbTick,450));
