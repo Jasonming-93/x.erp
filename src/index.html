@@ -838,6 +838,21 @@ nav{padding:2px 8px}
   .m2-tab-pills{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .m2-tab-pills::-webkit-scrollbar{display:none}
   .m2-pill{flex:0 0 auto;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid #e2e8f0;background:#fff;color:#475569;min-height:36px;cursor:pointer}
+  .mbh-bell-wrap{position:relative;display:inline-flex}
+  .mbh-bell-dot{position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #2f7de1;line-height:1}
+  .mbh-ledger-pill{display:inline-flex;align-items:center;gap:4px;max-width:65%;background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:999px;padding:5px 10px;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .zw-calc-toggle{margin-top:6px;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:8px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:600;cursor:pointer}
+  .zw-calc-pad{margin-top:8px;background:#f8fafc;border:1px solid #dbeafe;border-radius:10px;padding:8px;display:grid;gap:6px}
+  .zw-calc-expr{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px 10px;min-height:32px;display:flex;align-items:center;justify-content:space-between;font-variant-numeric:tabular-nums;font-size:14px;color:#0f172a}
+  .zw-calc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .zw-calc-btn{min-height:40px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#0f172a;font-size:16px;font-weight:600;cursor:pointer}
+  .zw-calc-btn.op{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}
+  .zw-calc-btn.eq{background:#2f7de1;color:#fff;border-color:#2f7de1}
+  .zw-calc-btn.clr{color:#dc2626}
+  .zw-rem-item{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #f1f5f9;cursor:pointer}
+  .zw-rem-item:last-child{border-bottom:0}
+  .zw-rem-dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:0 0 8px}
+  .zw-rem-dot.danger{background:#ef4444}.zw-rem-dot.warn{background:#f59e0b}.zw-rem-dot.info{background:#2f7de1}
   .m2-pill.on{background:#2f7de1;color:#fff;border-color:#2f7de1}
   .mbh-tab svg{width:21px;height:21px;display:block;margin:0 auto 2px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   .zw-cico svg{width:15px;height:15px;stroke:#fff;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;display:block}
@@ -16441,7 +16456,7 @@ function pageFinance() {
   const m = monthKey(today()), mf = db.finance.filter(f => monthKey(f.date) === m && !f.nonCash && f.category !== '固定资产折旧');
   const inc = sum(mf.filter(f => f.type === 'income'), f => financeBase(f)), exp = sum(mf.filter(f => f.type === 'expense'), f => financeBase(f));
   const recv = partyDue('sales'), pay = partyDue('purchase');
-  $('#view').innerHTML = pageHead('财务管理', '收支流水、应收应付与资金概览', `<button class="btn primary" data-act="finAdd">${ic('plus')}记一笔</button>`) + `
+  $('#view').innerHTML = pageHead('财务管理', '收支流水、应收应付与资金概览', `<button class="btn" onclick="openZwBankReconcileModal()">${ic('file')}银行对账</button><button class="btn" onclick="openZwRemindersModal()">${ic('bell')}提醒中心</button><button class="btn primary" data-act="finAdd">${ic('plus')}记一笔</button>`) + `
   <div class="grid g5 mb">
     ${kpi('本月收入', moneyK(inc), 'download', 'green')}
     ${kpi('本月支出', moneyK(exp), 'upload', 'red')}
@@ -16688,6 +16703,7 @@ function finAdd(id) {
     if (AUTO_CATS.includes(v.category.trim())) return toast(`「${v.category}」由单据自动生成，请到对应单据里登记`, 'error');
     if (v.amount <= 0) return toast('金额必须大于 0', 'error');
     if (v.fxRate === '' || v.fxRate == null || v.currency === baseCurrency()) delete v.fxRate;
+    if (ui.zwActiveLedgerId && ui.zwActiveLedgerId !== 'default') v.ledgerId = ui.zwActiveLedgerId;
     const ok = await mutate(f ? 'PUT' : 'POST', '/api/finance' + (f ? '/' + f.id : ''), v, f ? '已修改' : '已记账');
     if (ok !== false && keepOpen && !f) setTimeout(() => finAdd(), 80);
     return ok;
@@ -16727,6 +16743,7 @@ function finAdd(id) {
   }
   const typeSel = $('#mform [name=type]');
   typeSel.onchange = () => { $('#dl-category').innerHTML = finCats(typeSel.value).map(c => `<option value="${esc(c)}">`).join(''); };
+  if (typeof attachMobileCalcKeypad === 'function') attachMobileCalcKeypad();
 }
 function searchableSelect(id, ph, requireMatch=false, source=null) {
   const select=document.getElementById(id), input=document.createElement('input');
@@ -22561,7 +22578,12 @@ window.addEventListener('hashchange', () => setTimeout(() => { ensureMobileFab()
 
 /* === 2026-12-25 Mobile Bookkeeping Home & 5-Tab Bar === */
 function isMobileHomeViewport() { return window.innerWidth <= 768; }
-function mbhTxt(zh, en) { return globalThis.XerpI18n?.getLocale?.() === 'en' ? en : zh; }
+function mbhTxt(zh, en, sw) {
+  const loc = globalThis.XerpI18n?.getLocale?.() || 'zh-CN';
+  if (loc === 'sw') return sw || en || zh;
+  if (loc === 'en') return en;
+  return zh;
+}
 const ZW_TAB_SVGS = {
   dashboard: '<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M8 9h8M8 13h5"/></svg>',
   inventory: '<svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>',
@@ -22643,37 +22665,46 @@ function renderMobileBookkeepingHome() {
   const pay = typeof partyDue === 'function' ? partyDue('purchase') : 0;
   const advIn = sum((db.partyPayments || []).filter(p => p.partyType === 'customer' && (p.unallocated || p.remaining || 0) > 0), p => +(p.unallocated || p.remaining || 0));
   const advOut = sum((db.partyPayments || []).filter(p => p.partyType === 'supplier' && (p.unallocated || p.remaining || 0) > 0), p => +(p.unallocated || p.remaining || 0));
-  const coName = db.settings?.company || 'x.erp';
+  const coName = ui.zwActiveLedgerName || db.settings?.company || 'x.erp';
   const curMonthLbl = globalThis.XerpI18n?.getLocale?.() === 'en' ? new Date().toLocaleDateString('en-GB', { month: 'short' }) : (monNum + '月');
   const hide = !!ui.mbhHideAmt;
   const mv = v => hide ? '***' : money(v);
+  const remCnt = Number(ui.zwReminderCount || 0);
+  const remBadge = remCnt > 0 ? `<span class="mbh-bell-dot" id="mbhBellDot">${remCnt > 99 ? '99+' : remCnt}</span>` : `<span class="mbh-bell-dot" id="mbhBellDot" style="display:none"></span>`;
+  const lgSum = ui.zwActiveLedgerSummary;
+  const dCashNet = lgSum ? lgSum.cashNet : cashNet;
+  const dCashIn = lgSum ? lgSum.cashIn : cashIn;
+  const dCashOut = lgSum ? lgSum.cashOut : cashOut;
+  const dMonthInc = lgSum ? lgSum.monthIncome : monthIncome;
+  const dMonthExp = lgSum ? lgSum.monthExp : monthExp;
+  const dMonthProf = lgSum ? lgSum.monthProfit : monthProfit;
 
   document.getElementById('mbhWrap')?.remove();
   const wrap = document.createElement('div');
   wrap.id = 'mbhWrap';
   wrap.className = 'mbh-wrap';
   wrap.innerHTML = `
-    <div class="mbh-hero">
+    <div class="mbh-hero" id="mbhHeroSwipe">
       <div class="mbh-top">
         <button type="button" class="mbh-top-btn" id="mbhMenuBtn" aria-label="Menu">⊞</button>
-        <div class="mbh-co">${esc(coName)}</div>
+        <button type="button" class="mbh-ledger-pill" id="mbhLedgerBtn" aria-label="Switch Ledger"><span>‹</span><span style="overflow:hidden;text-overflow:ellipsis">${esc(coName)}</span><span>›</span></button>
         <div style="display:flex;gap:6px">
           <button type="button" class="mbh-top-btn" id="mbhEyeBtn" aria-label="Toggle Amounts" style="display:inline-flex;align-items:center;justify-content:center">${hide ? ZW_EYE_OFF : ZW_EYE_ON}</button>
-          <button type="button" class="mbh-top-btn" id="mbhBellBtn" aria-label="Alerts" style="display:inline-flex;align-items:center;justify-content:center">${ZW_BELL_SVG}</button>
+          <span class="mbh-bell-wrap"><button type="button" class="mbh-top-btn" id="mbhBellBtn" aria-label="Alerts" style="display:inline-flex;align-items:center;justify-content:center">${ZW_BELL_SVG}</button>${remBadge}</span>
         </div>
       </div>
-      <div class="mbh-cf-lbl">${mbhTxt('本月现金流', 'Cash Flow This Month')}</div>
-      <div class="mbh-cf-val">${mv(cashNet)}</div>
+      <div class="mbh-cf-lbl">${mbhTxt('本月现金流', 'Cash Flow This Month', 'Mtiririko wa Fedha Mwezi Huu')}${ui.zwActiveLedgerId && ui.zwActiveLedgerId !== 'default' ? ' · ' + esc(coName) : ''}</div>
+      <div class="mbh-cf-val">${mv(dCashNet)}</div>
       <div class="mbh-io">
-        <div class="mbh-io-col"><small>${mbhTxt('现金流入', 'Cash In')}</small><b>${mv(cashIn)}</b></div>
-        <div class="mbh-io-col"><small>${mbhTxt('现金流出', 'Cash Out')}</small><b>${mv(cashOut)}</b></div>
+        <div class="mbh-io-col"><small>${mbhTxt('现金流入', 'Cash In', 'Fedha Zilizoingia')}</small><b>${mv(dCashIn)}</b></div>
+        <div class="mbh-io-col"><small>${mbhTxt('现金流出', 'Cash Out', 'Fedha Zilizotoka')}</small><b>${mv(dCashOut)}</b></div>
       </div>
     </div>
     <div class="mbh-card">
-      <div class="mbh-card-h">${mbhTxt('收支利润 · ' + curMonthLbl, 'Income & Profit · ' + curMonthLbl)}</div>
-      <div class="mbh-row" data-mbh-go="sales"><span class="mbh-dot g"></span><span class="mbh-row-lbl">${mbhTxt('收入', 'Income')}</span><span class="mbh-row-val">${mv(monthIncome)}</span><span class="mbh-arr">›</span></div>
-      <div class="mbh-row" data-mbh-go="finance"><span class="mbh-dot r"></span><span class="mbh-row-lbl">${mbhTxt('支出', 'Expense')}</span><span class="mbh-row-val">${mv(monthExp)}</span><span class="mbh-arr">›</span></div>
-      <div class="mbh-row" data-mbh-go="reports"><span class="mbh-dot y"></span><span class="mbh-row-lbl">${mbhTxt('利润', 'Profit')}</span><span class="mbh-row-val">${mv(monthProfit)}</span><span class="mbh-arr">›</span></div>
+      <div class="mbh-card-h">${mbhTxt('收支利润 · ' + curMonthLbl, 'Income & Profit · ' + curMonthLbl, 'Mapato na Faida · ' + curMonthLbl)}</div>
+      <div class="mbh-row" data-mbh-go="sales"><span class="mbh-dot g"></span><span class="mbh-row-lbl">${mbhTxt('收入', 'Income', 'Mapato')}</span><span class="mbh-row-val">${mv(dMonthInc)}</span><span class="mbh-arr">›</span></div>
+      <div class="mbh-row" data-mbh-go="finance"><span class="mbh-dot r"></span><span class="mbh-row-lbl">${mbhTxt('支出', 'Expense', 'Matumizi')}</span><span class="mbh-row-val">${mv(dMonthExp)}</span><span class="mbh-arr">›</span></div>
+      <div class="mbh-row" data-mbh-go="reports"><span class="mbh-dot y"></span><span class="mbh-row-lbl">${mbhTxt('利润', 'Profit', 'Faida')}</span><span class="mbh-row-val">${mv(dMonthProf)}</span><span class="mbh-arr">›</span></div>
     </div>
     <div class="mbh-card">
       <div class="mbh-card-h">${mbhTxt('往来账款', 'Accounts')}</div>
@@ -22699,7 +22730,20 @@ function renderMobileBookkeepingHome() {
   view.prepend(wrap);
   wrap.querySelector('#mbhMenuBtn').onclick = () => document.querySelector('.sidebar')?.classList.toggle('open');
   wrap.querySelector('#mbhEyeBtn').onclick = () => { ui.mbhHideAmt = !ui.mbhHideAmt; renderMobileBookkeepingHome(); };
-  wrap.querySelector('#mbhBellBtn').onclick = () => go('reports');
+  wrap.querySelector('#mbhBellBtn').onclick = () => openZwRemindersModal();
+  const lgBtn = wrap.querySelector('#mbhLedgerBtn');
+  if (lgBtn) lgBtn.onclick = () => openZwLedgerSwitcherModal();
+  const hero = wrap.querySelector('#mbhHeroSwipe');
+  if (hero) {
+    let sx = 0;
+    hero.addEventListener('touchstart', e => { sx = e.changedTouches?.[0]?.clientX || 0; }, { passive: true });
+    hero.addEventListener('touchend', e => {
+      const dx = (e.changedTouches?.[0]?.clientX || 0) - sx;
+      if (Math.abs(dx) >= 60) zwCycleLedger(dx < 0 ? 1 : -1);
+    }, { passive: true });
+  }
+  refreshZwReminderBadge();
+  syncZwActiveLedger();
   wrap.querySelector('#mbhGoAcctMgr').onclick = () => renderMobileSubpage('networth');
   wrap.querySelector('#mbhPencilBtn').onclick = () => { ensureM2FabStack(); document.getElementById('m2FabBackdrop')?.classList.toggle('open'); document.getElementById('m2FabStack')?.classList.toggle('open'); };
   wrap.querySelectorAll('[data-mbh-go]').forEach(el => el.onclick = () => go(el.dataset.mbhGo));
@@ -23206,6 +23250,7 @@ function zwFmtAcctLabel(a) {
   const n = String(a?.name || '').trim();
   const k = String(a?.kind || '').trim();
   if (!k || k.toLowerCase() === n.toLowerCase()) return esc(n);
+  if ((n === 'Bank Account' && k === '银行转账') || (n === 'Cash' && k === '现金')) return esc(n);
   return `${esc(n)} <span class="sub-t">${esc(k)}</span>`;
 }
 function zwShiftMonth(mk, delta) {
@@ -23600,8 +23645,11 @@ function renderMobileSubpage(mode) {
         <div class="m2-row" onclick="openP1PeriodLockModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('r', 'L')}<span>${mbhTxt('月结封账', 'Period Lock')}</span></span><span class="mbh-arr">›</span></div>
       </div>
       <div class="m2-card"><div class="m2-card-h">${mbhTxt('设置', 'Settings')}</div>
-        <div class="m2-row" onclick="openZwApprovalsModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('o', '✓')}<span>${mbhTxt('审批与摊销中心', 'Approvals & Amortization')}</span></span><span class="mbh-arr">›</span></div>
-        <div class="m2-row" onclick="openZwOpeningCheckModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('t', '⚖')}<span>${mbhTxt('期初核对与导入', 'Opening Check & Import')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" onclick="openZwRemindersModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('r', '!')}<span>${mbhTxt('提醒中心', 'Reminders Center', 'Kituo cha Tahadhari')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" onclick="openZwBankReconcileModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('b', '⇄')}<span>${mbhTxt('银行流水对账 (CSV)', 'Bank CSV Reconciliation', 'Ulinganisho wa Benki (CSV)')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" onclick="openZwApprovalsModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('o', '✓')}<span>${mbhTxt('审批与摊销中心', 'Approvals & Amortization', 'Idhini na Mgawanyo')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" onclick="openZwOpeningCheckModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('t', '⚖')}<span>${mbhTxt('期初核对与导入', 'Opening Check & Import', 'Ukaguzi wa Salio la Mwanzo')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row" onclick="openZwSubscriptionModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('p', '★')}<span>${mbhTxt('订阅与到期管理', 'Subscriptions & Expiry', 'Usajili na Muda wa Mwisho')}</span></span><span class="mbh-arr">›</span></div>
         <div class="m2-row" data-m2-jump="settings"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('s', 'S')}<span>${mbhTxt('汇率 / 语言 / 账号安全', 'Rates / Language / Security')}</span></span><span class="mbh-arr">›</span></div>
         <div class="m2-row" data-m2-jump="feedback"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('b', 'i')}<span>${mbhTxt('关于我们', 'About Us')}</span></span><span class="mbh-arr">›</span></div>
       </div>
@@ -23638,6 +23686,378 @@ function ensureM2FabStack() {
     else { go('sales'); setTimeout(() => orderModal('sales'), 80); }
   };
 }
+/* === chong90b: Mobile Calc Keypad, Reminders, Multi-Ledger Switcher, CSV Bank Reconcile, Subscriptions === */
+function zwEvalCalcExpr(raw) {
+  const s = String(raw || '').replace(/×/g, '*').replace(/÷/g, '/').replace(/\s+/g, '');
+  if (!s || !/^[0-9+\-*/.()]+$/.test(s)) return null;
+  let i = 0;
+  function parseExpr() {
+    let v = parseTerm();
+    while (i < s.length && (s[i] === '+' || s[i] === '-')) {
+      const op = s[i++];
+      const r = parseTerm();
+      if (r === null) return null;
+      v = op === '+' ? v + r : v - r;
+    }
+    return v;
+  }
+  function parseTerm() {
+    let v = parseFactor();
+    while (i < s.length && (s[i] === '*' || s[i] === '/')) {
+      const op = s[i++];
+      const r = parseFactor();
+      if (r === null || (op === '/' && r === 0)) return null;
+      v = op === '*' ? v * r : v / r;
+    }
+    return v;
+  }
+  function parseFactor() {
+    if (s[i] === '+') { i++; return parseFactor(); }
+    if (s[i] === '-') { i++; const v = parseFactor(); return v === null ? null : -v; }
+    if (s[i] === '(') {
+      i++; const v = parseExpr();
+      if (s[i] !== ')') return null;
+      i++; return v;
+    }
+    const start = i;
+    while (i < s.length && /[0-9.]/.test(s[i])) i++;
+    if (i === start) return null;
+    const n = Number(s.slice(start, i));
+    return Number.isFinite(n) ? n : null;
+  }
+  const res = parseExpr();
+  if (i !== s.length || res === null || !Number.isFinite(res)) return null;
+  return Math.round(res * 100) / 100;
+}
+function attachMobileCalcKeypad() {
+  if (!isMobileHomeViewport()) return;
+  const amtIn = document.querySelector('#mform [name=amount]');
+  if (!amtIn || document.getElementById('zwCalcWrap')) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'zwCalcWrap';
+  let expr = amtIn.value ? String(amtIn.value) : '';
+  wrap.innerHTML = `<button type="button" class="zw-calc-toggle" id="zwCalcToggle">± ${mbhTxt('计算器键盘', 'Calc Keypad', 'Kibodi ya Kikokotoo')}</button>
+    <div class="zw-calc-pad" id="zwCalcPad" style="display:none">
+      <div class="zw-calc-expr"><span id="zwCalcText">0</span><small id="zwCalcRes" style="color:#2f7de1;font-weight:700"></small></div>
+      <div class="zw-calc-grid">
+        ${['C','÷','×','⌫','7','8','9','-','4','5','6','+','1','2','3','=','0','.','00','OK'].map(k => {
+          const cls = k === '=' || k === 'OK' ? 'eq' : (['÷','×','-','+'].includes(k) ? 'op' : (k === 'C' ? 'clr' : ''));
+          return `<button type="button" class="zw-calc-btn ${cls}" data-ck="${k}">${k}</button>`;
+        }).join('')}
+      </div>
+    </div>`;
+  amtIn.parentElement.appendChild(wrap);
+  const pad = wrap.querySelector('#zwCalcPad');
+  const txt = wrap.querySelector('#zwCalcText');
+  const resEl = wrap.querySelector('#zwCalcRes');
+  const render = () => {
+    txt.textContent = expr || '0';
+    const r = expr ? zwEvalCalcExpr(expr) : null;
+    resEl.textContent = r !== null ? ('= ' + r) : '';
+  };
+  wrap.querySelector('#zwCalcToggle').onclick = () => {
+    const show = pad.style.display === 'none';
+    pad.style.display = show ? 'grid' : 'none';
+    if (show && amtIn.value && !expr) { expr = String(amtIn.value); render(); }
+  };
+  wrap.querySelector('.zw-calc-grid').onclick = e => {
+    const b = e.target.closest('[data-ck]'); if (!b) return;
+    const k = b.dataset.ck;
+    if (k === 'C') expr = '';
+    else if (k === '⌫') expr = expr.slice(0, -1);
+    else if (k === '=' || k === 'OK') {
+      const r = zwEvalCalcExpr(expr);
+      if (r !== null && r >= 0) {
+        amtIn.value = String(r);
+        amtIn.dispatchEvent(new Event('input', { bubbles: true }));
+        amtIn.dispatchEvent(new Event('change', { bubbles: true }));
+        expr = String(r);
+        if (k === 'OK') pad.style.display = 'none';
+      } else if (expr) toast(mbhTxt('表达式无效', 'Invalid expression', 'Hesabu si sahihi'), 'error');
+    } else {
+      expr += k;
+    }
+    render();
+  };
+  render();
+}
+
+async function refreshZwReminderBadge() {
+  try {
+    const d = await api('GET', '/api/reminders');
+    ui.zwReminderCount = Number(d?.counts?.total || 0);
+    const dot = document.getElementById('mbhBellDot');
+    if (dot) {
+      if (ui.zwReminderCount > 0) { dot.textContent = ui.zwReminderCount > 99 ? '99+' : String(ui.zwReminderCount); dot.style.display = 'inline-flex'; }
+      else dot.style.display = 'none';
+    }
+  } catch {}
+}
+async function openZwRemindersModal() {
+  const d = await api('GET', '/api/reminders').catch(() => ({ counts: { total: 0, overdue: 0, dueSoon: 0, approvals: 0, subscriptions: 0 }, items: [] }));
+  ui.zwReminderCount = Number(d.counts?.total || 0);
+  const rows = (d.items || []).map(it => `<div class="zw-rem-item" data-rem-target="${esc(it.target)}">
+    <div style="display:flex;gap:8px;align-items:flex-start"><span class="zw-rem-dot ${esc(it.level)}"></span>
+      <div><div style="font-weight:600;font-size:13.5px">${esc(it.title)} · ${esc(it.ref || '')}</div>
+      <div class="sub-t">${esc(it.party || '-')} · ${esc(it.date || '')}</div></div>
+    </div>
+    <div style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap">${money(it.amount)} ›</div>
+  </div>`).join('') || `<div class="empty">${mbhTxt('暂无到期或待审批提醒', 'No pending alerts or reminders', 'Hakuna tahadhari kwa sasa')}</div>`;
+  openModal(`${modalHead(mbhTxt('提醒中心', 'Reminders Center', 'Kituo cha Tahadhari'))}<div class="m-body">
+    <div class="grid g4" style="gap:8px;margin-bottom:10px">
+      <div class="todo" style="cursor:default"><div><small>${mbhTxt('全部', 'Total', 'Jumla')}</small><b>${d.counts.total}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>${mbhTxt('逾期', 'Overdue', 'Imechelewa')}</small><b class="neg">${d.counts.overdue}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>${mbhTxt('待审批', 'Approvals', 'Idhini')}</small><b>${d.counts.approvals}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>${mbhTxt('订阅到期', 'Subscriptions', 'Usajili')}</small><b>${d.counts.subscriptions}</b></div></div>
+    </div>
+    <div>${rows}</div>
+  </div><div class="m-foot"><button class="btn" data-act="closeModal">${mbhTxt('关闭', 'Close', 'Funga')}</button></div>`, 'md');
+  document.querySelectorAll('[data-rem-target]').forEach(el => el.onclick = () => {
+    const t = el.dataset.remTarget;
+    closeModal();
+    if (t === 'approvals') openZwApprovalsModal();
+    else if (t === 'subscriptions') openZwSubscriptionModal();
+    else if (t === 'sales' || t === 'purchase') go(t);
+    else go('finance');
+  });
+}
+
+async function syncZwActiveLedger() {
+  if (ui.zwLedgersLoaded) return;
+  ui.zwLedgersLoaded = true;
+  try {
+    const d = await api('GET', '/api/ledgers');
+    ui.zwLedgers = d.items || [];
+    const cur = ui.zwLedgers.find(x => x.id === d.activeLedgerId) || ui.zwLedgers[0];
+    if (cur) {
+      ui.zwActiveLedgerId = cur.id;
+      ui.zwActiveLedgerName = cur.name;
+      ui.zwActiveLedgerSummary = cur.summary || null;
+      if (isMobileHomeViewport() && current() === 'dashboard') {
+        const pill = document.getElementById('mbhLedgerBtn');
+        if (pill) pill.innerHTML = `<span>‹</span><span style="overflow:hidden;text-overflow:ellipsis">${esc(cur.name)}</span><span>›</span>`;
+      }
+    }
+  } catch {}
+}
+async function zwSelectLedger(id) {
+  try {
+    await api('POST', '/api/ledgers/active', { id });
+    const d = await api('GET', '/api/ledgers');
+    ui.zwLedgers = d.items || [];
+    const cur = ui.zwLedgers.find(x => x.id === id) || ui.zwLedgers[0];
+    ui.zwActiveLedgerId = cur?.id || 'default';
+    ui.zwActiveLedgerName = cur?.name || db.settings?.company || 'x.erp';
+    ui.zwActiveLedgerSummary = cur?.summary || null;
+    toast(mbhTxt('已切换账本：', 'Switched ledger: ', 'Daftari limebadilishwa: ') + ui.zwActiveLedgerName, 'success');
+    renderMobileBookkeepingHome();
+  } catch (e) { toast(e.message, 'error'); }
+}
+async function zwCycleLedger(dir) {
+  const list = ui.zwLedgers?.length ? ui.zwLedgers : (await api('GET', '/api/ledgers').then(d => d.items).catch(() => []));
+  if (!list || list.length <= 1) return openZwLedgerSwitcherModal();
+  const idx = Math.max(0, list.findIndex(x => x.id === (ui.zwActiveLedgerId || 'default')));
+  const next = list[(idx + dir + list.length) % list.length];
+  if (next) zwSelectLedger(next.id);
+}
+async function openZwLedgerSwitcherModal() {
+  const d = await api('GET', '/api/ledgers').catch(() => ({ activeLedgerId: 'default', items: [] }));
+  ui.zwLedgers = d.items || [];
+  const activeId = d.activeLedgerId || 'default';
+  const rows = ui.zwLedgers.map(l => `<div class="zw-rem-item" data-lg-pick="${esc(l.id)}">
+    <div><div style="font-weight:700">${esc(l.name)} ${l.id === activeId ? badge(mbhTxt('当前', 'Active', 'Sasa'), 'blue') : ''}</div>
+    <div class="sub-t">${mbhTxt('本月净流', 'Net Cash Flow', 'Mtiririko')}：${money(l.summary?.cashNet || 0)} · ${l.summary?.entryCount || 0} ${mbhTxt('笔', 'entries', 'miamala')}</div></div>
+    <span>${l.id === activeId ? '✓' : '›'}</span>
+  </div>`).join('');
+  openModal(`${modalHead(mbhTxt('切换账本（支持顶栏左右滑动）', 'Switch Ledger (Swipe Top Bar)', 'Badili Daftari'))}<div class="m-body">
+    ${rows}
+    <div style="border-top:1px solid #e5e7eb;margin-top:10px;padding-top:10px">
+      <div style="font-weight:600;margin-bottom:6px">${mbhTxt('新建隔离账本', 'Create Isolated Ledger', 'Unda Daftari Jipya')}</div>
+      <div style="display:flex;gap:8px"><input id="zwNewLedgerName" class="inp" placeholder="${mbhTxt('如：Mombasa Branch', 'e.g. Mombasa Branch', 'mf. Tawi la Mombasa')}" style="flex:1"><button type="button" class="btn primary" id="zwAddLedgerBtn">${mbhTxt('新建', 'Create', 'Unda')}</button></div>
+    </div>
+  </div><div class="m-foot"><button class="btn" data-act="closeModal">${mbhTxt('关闭', 'Close', 'Funga')}</button></div>`, 'md');
+  document.querySelectorAll('[data-lg-pick]').forEach(el => el.onclick = () => { closeModal(); zwSelectLedger(el.dataset.lgPick); });
+  document.getElementById('zwAddLedgerBtn')?.addEventListener('click', async () => {
+    const name = document.getElementById('zwNewLedgerName').value.trim();
+    if (!name) return toast(mbhTxt('请输入账本名称', 'Enter ledger name', 'Weka jina la daftari'), 'error');
+    try {
+      const rec = await api('POST', '/api/ledgers', { name });
+      await zwSelectLedger(rec.id);
+      closeModal();
+    } catch (e) { toast(e.message, 'error'); }
+  });
+}
+
+function zwParseBankCsv(text) {
+  const clean = String(text || '').replace(/^\uFEFF/, '').trim();
+  if (!clean) return [];
+  const lines = clean.split(/\r?\n/).filter(l => l.trim());
+  const parseLine = line => {
+    const out = []; let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') { if (q && line[i+1] === '"') { cur += '"'; i++; } else q = !q; }
+      else if (ch === ',' && !q) { out.push(cur.trim()); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  };
+  const header = parseLine(lines[0]).map(h => h.toLowerCase());
+  const idx = re => header.findIndex(h => re.test(h));
+  const iDate = idx(/date|日期|tarehe/);
+  const iExt = idx(/ref|id|serial|tx|流水/);
+  const iType = idx(/type|dir|方向|类型/);
+  const iAmt = idx(/amount|amt|金额|kiasi/);
+  const iIn = idx(/credit|in|deposit|收入|流入/);
+  const iOut = idx(/debit|out|withdraw|支出|流出/);
+  const iNote = idx(/note|desc|memo|remark|备注|摘要|maelezo/);
+  const hasHdr = iDate >= 0 || iAmt >= 0 || iIn >= 0;
+  const start = hasHdr ? 1 : 0;
+  return lines.slice(start).map((ln, rIdx) => {
+    const c = parseLine(ln);
+    let date = (c[iDate >= 0 ? iDate : 0] || '').slice(0, 10).replace(/\//g, '-');
+    let type = 'income', amount = 0;
+    if (iAmt >= 0) {
+      const rawA = Number(String(c[iAmt] || '').replace(/[^0-9.\-]/g, ''));
+      const rawT = iType >= 0 ? String(c[iType] || '').toLowerCase() : '';
+      if (/exp|out|debit|支/.test(rawT) || rawA < 0) { type = 'expense'; amount = Math.abs(rawA); }
+      else { type = 'income'; amount = Math.abs(rawA); }
+    } else if (iIn >= 0 || iOut >= 0) {
+      const vIn = Number(String(c[iIn] || '').replace(/[^0-9.]/g, '')) || 0;
+      const vOut = Number(String(c[iOut] || '').replace(/[^0-9.]/g, '')) || 0;
+      if (vOut > 0 && vIn === 0) { type = 'expense'; amount = vOut; }
+      else { type = 'income'; amount = vIn; }
+    } else {
+      const rawA = Number(String(c[2] || '').replace(/[^0-9.\-]/g, '')) || 0;
+      type = rawA < 0 ? 'expense' : 'income';
+      amount = Math.abs(rawA);
+    }
+    return {
+      date, type, amount,
+      externalId: (iExt >= 0 ? c[iExt] : c[1]) || ('CSV-' + (rIdx + 1) + '-' + date),
+      note: iNote >= 0 ? (c[iNote] || '') : (c[3] || ''),
+    };
+  }).filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.amount > 0);
+}
+async function openZwBankReconcileModal(activeId = '') {
+  const accts = (db.accounts || []).filter(a => !a.off);
+  const stList = await api('GET', '/api/bank-statements').catch(() => []);
+  const detail = activeId ? await api('GET', '/api/bank-statements/' + activeId).catch(() => null) : null;
+  const acctOptsHtml = accts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+  const listHtml = stList.map(s => `<div class="zw-rem-item" data-bs-open="${esc(s.id)}">
+    <div><div style="font-weight:600">${esc(s.name || s.accountName)}</div>
+    <div class="sub-t">${esc(s.accountName)} · ${s.matchedRows}/${s.totalRows} ${mbhTxt('已勾对', 'matched', 'imelinganishwa')}</div></div>
+    <span>${s.unmatchedRows > 0 ? badge(s.unmatchedRows + ' ' + mbhTxt('待匹配', 'pending', 'inasubiri'), 'amber') : badge(mbhTxt('完成', 'done', 'imekamilika'), 'green')} ›</span>
+  </div>`).join('') || `<div class="sub-t">${mbhTxt('暂未导入银行流水账单', 'No statements imported yet', 'Hakuna taarifa za benki bado')}</div>`;
+  const detailHtml = detail ? `<div style="margin-top:12px;border-top:1px solid #e5e7eb;padding-top:10px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>${esc(detail.name || 'Statement')}</b><span class="sub-t">${mbhTxt('人工确认勾对（不自动入账）', 'Manual match only (no auto-posting)', 'Uthibitisho wa mkono tu')}</span></div>
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>${mbhTxt('日期', 'Date', 'Tarehe')}</th><th>${mbhTxt('流水号', 'Ref', 'Rejea')}</th><th>${mbhTxt('方向', 'Type', 'Aina')}</th><th class="num">${mbhTxt('金额', 'Amount', 'Kiasi')}</th><th>${mbhTxt('状态', 'Status', 'Hali')}</th><th>${mbhTxt('匹配建议 / 人工确认', 'Suggestions / Confirm', 'Mapendekezo / Thibitisha')}</th></tr></thead><tbody>
+    ${(detail.rows || []).map(r => {
+      const cands = r.candidates || [];
+      const avail = r.availableFlows || [];
+      const opts = (cands.length ? cands : avail).slice(0, 15).map(f => `<option value="${esc(f.id)}">${esc(f.date)} ${money(f.baseAmount)} ${esc(f.note || f.ref || '')}</option>`).join('');
+      return `<tr><td>${esc(r.date)}</td><td>${esc(r.externalId)}</td><td>${r.type === 'income' ? mbhTxt('收入','In','Ingia') : mbhTxt('支出','Out','Toka')}</td><td class="num">${money(r.amountCents / 100)}</td><td>${badge(r.status, r.status === '已勾对' ? 'green' : 'amber')}</td>
+      <td>${r.status === '已勾对' ? badge(mbhTxt('已勾对', 'Matched', 'Imelinganishwa'), 'green') : (opts ? `<div style="display:flex;gap:4px;align-items:center"><select class="inp" data-bs-sel="${esc(r.id)}" style="min-width:140px;font-size:12px">${opts}</select><button type="button" class="btn sm primary" data-bs-match="${esc(r.id)}" data-bs-ver="${detail.version}">${mbhTxt('确认勾对', 'Confirm', 'Thibitisha')}</button></div>` : `<span class="sub-t">${mbhTxt('无匹配流水', 'No matching flow', 'Hakuna muamala')}</span>`)}</td></tr>`;
+    }).join('')}</tbody></table></div></div>` : '';
+  openModal(`${modalHead(mbhTxt('银行流水 CSV 导入对账', 'Bank Statement CSV Reconciliation', 'Ulinganisho wa Taarifa ya Benki (CSV)'))}<div class="m-body">
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:10px">
+      <div style="font-weight:600;margin-bottom:6px">${mbhTxt('1. 上传或粘贴 CSV（仅导入匹配，不自动入账）', '1. Upload or paste CSV (match only, never auto-post)', '1. Pakia CSV (kulinganisha tu, haiingizi akaunti otomatiki)')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+        <select id="zwBsAcct" class="inp" style="min-width:140px">${acctOptsHtml}</select>
+        <input id="zwBsName" class="inp" placeholder="${mbhTxt('账单名称（如 M-Pesa Dec）', 'Statement name', 'Jina la taarifa')}" style="flex:1;min-width:120px">
+        <input type="file" id="zwBsFile" accept=".csv,text/csv" style="font-size:12px">
+      </div>
+      <textarea id="zwBsText" class="inp" rows="3" placeholder="date,externalId,type,amount,note&#10;2026-12-20,MPESA-001,income,1500,Customer payment" style="width:100%;font-family:monospace;font-size:12px"></textarea>
+      <div style="display:flex;justify-content:flex-end;margin-top:6px"><button type="button" class="btn primary sm" id="zwBsImportBtn">${mbhTxt('解析并导入账单', 'Parse & Import', 'Soma na Ingiza')}</button></div>
+    </div>
+    <div style="font-weight:600;margin-bottom:4px">${mbhTxt('2. 已导入账单', '2. Imported Statements', '2. Taarifa Zilizopakiwa')}</div>
+    ${listHtml}
+    ${detailHtml}
+  </div><div class="m-foot"><button class="btn" data-act="closeModal">${mbhTxt('关闭', 'Close', 'Funga')}</button></div>`, 'xl');
+  document.getElementById('zwBsFile')?.addEventListener('change', async e => {
+    const f = e.target.files?.[0];
+    if (f) document.getElementById('zwBsText').value = await f.text();
+  });
+  document.getElementById('zwBsImportBtn')?.addEventListener('click', async () => {
+    const account = document.getElementById('zwBsAcct')?.value;
+    const name = document.getElementById('zwBsName')?.value.trim() || ('CSV ' + today());
+    const rows = zwParseBankCsv(document.getElementById('zwBsText')?.value || '');
+    if (!rows.length) return toast(mbhTxt('未解析到有效 CSV 行（需 date, amount）', 'No valid CSV rows found', 'Hakuna safu sahihi za CSV'), 'error');
+    try {
+      const rec = await api('POST', '/api/bank-statements', { account, name, rows });
+      toast(mbhTxt('已导入 ', 'Imported ', 'Imepakiwa ') + rows.length + ' ' + mbhTxt('行，请人工确认勾对', 'rows for manual match', 'safu'), 'success');
+      openZwBankReconcileModal(rec.id);
+    } catch (e) { toast(e.message, 'error'); }
+  });
+  document.querySelectorAll('[data-bs-open]').forEach(el => el.onclick = () => openZwBankReconcileModal(el.dataset.bsOpen));
+  document.querySelectorAll('[data-bs-match]').forEach(btn => btn.onclick = async () => {
+    const rowId = btn.dataset.bsMatch;
+    const sel = document.querySelector(`[data-bs-sel="${rowId}"]`);
+    if (!sel?.value) return;
+    try {
+      await api('POST', `/api/bank-statements/${activeId}/match`, { version: Number(btn.dataset.bsVer), rowId, financeIds: [sel.value] });
+      toast(mbhTxt('已人工确认勾对', 'Matched manually', 'Imethibitishwa'), 'success');
+      openZwBankReconcileModal(activeId);
+    } catch (e) { toast(e.message, 'error'); }
+  });
+}
+
+async function openZwSubscriptionModal() {
+  const d = await api('GET', '/api/subscriptions').catch(() => null);
+  if (!d) return toast(mbhTxt('无权访问订阅管理', 'Permission denied', 'Huna ruhusa'), 'error');
+  const stBadge = s => s === 'expired' ? badge(mbhTxt('已逾期', 'Expired', 'Imeisha'), 'red') : s === 'due_soon' ? badge(mbhTxt('即将到期', 'Due Soon', 'Inakaribia'), 'amber') : badge(mbhTxt('正常', 'Active', 'Hai'), 'green');
+  const planOpts = (d.config?.plans || []).map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.currency)} ${p.price} / ${p.cycleDays}d)</option>`).join('');
+  const rows = (d.items || []).map(it => `<tr>
+    <td>#${it.customerNo} ${esc(it.companyName)} ${it.isSelf ? badge(mbhTxt('自己公司', 'Own Co.', 'Kampuni Yetu'), 'blue') : ''}</td>
+    <td>${esc(it.planName)}</td>
+    <td class="num">${esc(it.currency)} ${it.price}</td>
+    <td>${esc(it.endDate)}</td>
+    <td>${stBadge(it.status)}</td>
+    <td><button type="button" class="btn sm" data-sub-pay="${esc(it.id)}" data-sub-cur="${esc(it.currency)}" data-sub-price="${it.price}">${mbhTxt('登记收款', 'Log Payment', 'Rekodi Malipo')}</button></td>
+  </tr>`).join('');
+  openModal(`${modalHead(mbhTxt('订阅与到期管理（v1 骨架）', 'Subscriptions & Expiry (v1)', 'Usajili na Muda wa Mwisho (v1)'))}<div class="m-body">
+    <div class="grid g3" style="gap:8px;margin-bottom:10px">
+      <div class="todo" style="cursor:default"><div><small>${mbhTxt('客户数', 'Customers', 'Wateja')}</small><b>${d.items.length}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>${mbhTxt('即将到期', 'Due Soon', 'Inakaribia')}</small><b class="neg">${d.dueSoonCount}</b></div></div>
+      <div class="todo" style="cursor:default"><div><small>${mbhTxt('已逾期', 'Expired', 'Imeisha')}</small><b class="neg">${d.expiredCount}</b></div></div>
+    </div>
+    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>${mbhTxt('客户', 'Customer', 'Mteja')}</th><th>${mbhTxt('套餐', 'Plan', 'Mpango')}</th><th class="num">${mbhTxt('定价', 'Price', 'Bei')}</th><th>${mbhTxt('到期日', 'Expiry', 'Mwisho')}</th><th>${mbhTxt('状态', 'Status', 'Hali')}</th><th>${mbhTxt('操作', 'Action', 'Vitendo')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div style="border-top:1px solid #e5e7eb;margin-top:12px;padding-top:10px">
+      <div style="font-weight:600;margin-bottom:6px">${mbhTxt('新增订阅客户（定价在配置中调整，不写死）', 'Add Subscriber (Configurable Pricing)', 'Ongeza Mteja wa Usajili')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input id="zwSubCo" class="inp" placeholder="${mbhTxt('客户公司名', 'Company name', 'Jina la kampuni')}" style="flex:1;min-width:140px">
+        <select id="zwSubPlan" class="inp">${planOpts}</select>
+        <input id="zwSubPrice" type="number" class="inp" placeholder="${mbhTxt('金额(可选)', 'Price (opt)', 'Bei')}" style="width:110px">
+        <button type="button" class="btn primary sm" id="zwSubAddBtn">${mbhTxt('新增客户', 'Add', 'Ongeza')}</button>
+      </div>
+    </div>
+  </div><div class="m-foot"><button class="btn" data-act="closeModal">${mbhTxt('关闭', 'Close', 'Funga')}</button></div>`, 'lg');
+  document.getElementById('zwSubAddBtn')?.addEventListener('click', async () => {
+    const companyName = document.getElementById('zwSubCo')?.value.trim();
+    if (!companyName) return toast(mbhTxt('请输入客户公司名', 'Enter company name', 'Weka jina la kampuni'), 'error');
+    const planId = document.getElementById('zwSubPlan')?.value;
+    const price = document.getElementById('zwSubPrice')?.value;
+    try {
+      await api('POST', '/api/subscriptions', { companyName, planId, ...(price !== '' ? { price: Number(price) } : {}) });
+      toast(mbhTxt('已新增订阅客户', 'Subscriber added', 'Mteja ameongezwa'), 'success');
+      openZwSubscriptionModal();
+    } catch (e) { toast(e.message, 'error'); }
+  });
+  document.querySelectorAll('[data-sub-pay]').forEach(btn => btn.onclick = async () => {
+    const amountStr = prompt(mbhTxt('输入手动收款金额：', 'Enter manual payment amount:', 'Weka kiasi cha malipo:'), btn.dataset.subPrice || '0');
+    if (amountStr === null) return;
+    const amount = Number(amountStr);
+    if (!(amount > 0)) return toast(mbhTxt('金额必须大于 0', 'Amount must be > 0', 'Kiasi lazima kiwe > 0'), 'error');
+    const extStr = prompt(mbhTxt('顺延天数（0 为不顺延）：', 'Extend days (0 for none):', 'Ongeza siku (0 ikiwa hakuna):'), '30');
+    try {
+      await api('POST', `/api/subscriptions/${btn.dataset.subPay}/payments`, { amount, currency: btn.dataset.subCur, extendDays: Number(extStr) || 0, method: 'M-Pesa' });
+      toast(mbhTxt('已登记手动收款', 'Manual payment recorded', 'Malipo yamerekodiwa'), 'success');
+      openZwSubscriptionModal();
+    } catch (e) { toast(e.message, 'error'); }
+  });
+}
+
 const _origEnsureMbhTab = typeof ensureMbhTabBar === 'function' ? ensureMbhTabBar : null;
 window.addEventListener('hashchange', () => setTimeout(() => {
   injectDesktopRpt12Grid();
