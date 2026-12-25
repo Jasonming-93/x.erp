@@ -24497,6 +24497,122 @@ function openZwNetWorthModal() {
   }).catch(() => toast(mbhTxt('加载净资产失败', 'Failed to load net assets'), 'error'));
 }
 
+/* === shell6 Batch 3: Desktop Dashboard 14-Card Order, Finance Home 4-Color Tiles, Inventory Blank Guard === */
+function renderShDesktopDashboard() {
+  if (window.innerWidth <= 768 || current() !== 'dashboard') return;
+  const view = document.getElementById('view');
+  if (!view || document.getElementById('shDashRoot')) return;
+  const mk = today().slice(0, 7);
+  const salesM = (db.sales || []).filter(o => o.status !== '已作废' && String(o.date || '').slice(0, 7) === mk);
+  const contractsM = (db.contracts || []).filter(c => String(c.date || c.createdAt || '').slice(0, 7) === mk);
+  const finM = (db.finance || []).filter(f => !f.nonCash && String(f.date || '').slice(0, 7) === mk);
+  const cashIn = sum(finM.filter(f => f.type === 'income'), f => financeBase(f));
+  const cashOut = sum(finM.filter(f => f.type === 'expense'), f => financeBase(f));
+  const salesTot = sum(salesM, o => orderTotalBase(o, 'sales'));
+  const invCnt = (db.invoices || []).filter(i => String(i.date || '').slice(0, 7) === mk).length;
+  const delivCnt = salesM.filter(o => o.status === '已发货' || o.status === '已完成').length;
+  const recv = typeof partyDue === 'function' ? partyDue('sales') : 0;
+  const pay = typeof partyDue === 'function' ? partyDue('purchase') : 0;
+  const invVal = sum(db.products || [], p => Math.max(0, +p.stock || 0) * Math.max(0, +p.cost || 0));
+  const lowCnt = typeof lowStock === 'function' ? lowStock().length : 0;
+  const pct = salesTot > 0 ? Math.min(100, Math.round((cashIn / salesTot) * 100)) : 0;
+  const maxIo = Math.max(1, cashIn, cashOut);
+  const accts = (db.accounts || []).filter(a => !a.off).sort((a, b) => zwAcctSortRank(a) - zwAcctSortRank(b)).slice(0, 5);
+  const root = document.createElement('div');
+  root.id = 'shDashRoot';
+  root.innerHTML = `
+    <div class="sh-db-head">
+      <div style="display:flex;align-items:center;gap:8px"><h2 style="font-size:17px;font-weight:700;color:#333">${mbhTxt('公司看板', 'Company Dashboard', 'Dashibodi ya Kampuni')}</h2></div>
+      <div style="display:flex;gap:6px">
+        <span class="btn sm" style="cursor:default">${esc(ui.zwActiveLedgerName || db.settings?.company || 'Default Book')}</span>
+        <span class="btn sm" style="cursor:default">${esc(mk)}</span>
+        <span class="btn sm" style="cursor:default">${esc(baseCurrency())}</span>
+      </div>
+    </div>
+    <div class="card" style="padding:14px 16px;margin-bottom:10px">
+      <div style="font-size:13.5px;font-weight:700;margin-bottom:10px;border-left:3px solid #2f7de1;padding-left:8px">${mbhTxt('经营简报（本月）', 'Business Brief (This Month)', 'Muhtasari wa Biashara')}</div>
+      <div class="sh-kpi6">
+        <div class="sh-kpi6-item" onclick="go('contracts')"><small>${mbhTxt('合同数', 'Contracts', 'Mikataba')}</small><b>${contractsM.length}</b></div>
+        <div class="sh-kpi6-item" onclick="go('sales')"><small>${mbhTxt('签单额', 'Sales Orders', 'Oda za Mauzo')}</small><b>${moneyK(salesTot)}</b></div>
+        <div class="sh-kpi6-item" onclick="go('sales')"><small>${mbhTxt('结算单数', 'Settled Orders', 'Zilizokamilika')}</small><b>${salesM.filter(o => o.status === '已完成').length}</b></div>
+        <div class="sh-kpi6-item" onclick="go('finance')"><small>${mbhTxt('本月收款', 'Cash In', 'Mapokezi')}</small><b style="color:#2eab66">${moneyK(cashIn)}</b></div>
+        <div class="sh-kpi6-item" onclick="ui.finTab='inv';go('finance')"><small>${mbhTxt('开票数', 'Invoices', 'Ankara')}</small><b>${invCnt}</b></div>
+        <div class="sh-kpi6-item" onclick="go('sales')"><small>${mbhTxt('交付单数', 'Delivered', 'Zilizosafirishwa')}</small><b>${delivCnt}</b></div>
+      </div>
+    </div>
+    <div class="sh-db-grid2">
+      <div class="card" style="padding:14px 16px">
+        <div style="font-size:13.5px;font-weight:700;margin-bottom:10px;border-left:3px solid #2f7de1;padding-left:8px">${mbhTxt('收付款与利润双口径', 'Cash Flow & Profit Dual-Basis', 'Mtiririko na Faida')}</div>
+        <div style="margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>${mbhTxt('现金流入', 'Cash In', 'Ingia')}</span><b style="color:#2eab66">${money(cashIn)}</b></div>
+          <div class="sh-bar-track"><div class="sh-bar-fill" style="width:${Math.round(cashIn/maxIo*100)}%;background:#2eab66"></div></div>
+        </div>
+        <div style="margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>${mbhTxt('现金流出', 'Cash Out', 'Toka')}</span><b style="color:#f0544f">${money(cashOut)}</b></div>
+          <div class="sh-bar-track"><div class="sh-bar-fill" style="width:${Math.round(cashOut/maxIo*100)}%;background:#f0544f"></div></div>
+        </div>
+        <div class="sh-db-grid2" style="margin:0">
+          <div style="background:#f8fafc;padding:8px 10px;border-radius:6px"><small class="sub-t">${mbhTxt('利润（应收口径）', 'Profit (Accrual)', 'Faida (Mauzo)')}</small><div style="font-weight:700;font-size:15px">${money(salesTot - cashOut)}</div></div>
+          <div style="background:#f8fafc;padding:8px 10px;border-radius:6px"><small class="sub-t">${mbhTxt('利润（实收口径）', 'Profit (Cash)', 'Faida (Taslimu)')}</small><div style="font-weight:700;font-size:15px">${money(cashIn - cashOut)}</div></div>
+        </div>
+      </div>
+      <div class="card" style="padding:14px 16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-size:13.5px;font-weight:700;border-left:3px solid #2f7de1;padding-left:8px">${mbhTxt('资金账户与应收应付', 'Accounts & AR/AP', 'Akaunti na Madeni')}</span>
+          <a class="link" style="font-size:12px" onclick="openZwNetWorthModal()">${mbhTxt('净资产', 'Net Worth', 'Thamani Halisi')} ›</a>
+        </div>
+        <div class="sh-db-grid2" style="margin-bottom:8px">
+          <div style="background:#fff7e6;padding:8px 10px;border-radius:6px;cursor:pointer" onclick="ui.finTab='recv';go('finance')"><small style="color:#b45309">${mbhTxt('应收账款', 'Receivables', 'AR')}</small><div style="font-weight:800;font-size:16px;color:#b45309">${moneyK(recv)}</div></div>
+          <div style="background:#fdeeee;padding:8px 10px;border-radius:6px;cursor:pointer" onclick="ui.finTab='pay';go('finance')"><small style="color:#dc2626">${mbhTxt('应付账款', 'Payables', 'AP')}</small><div style="font-weight:800;font-size:16px;color:#dc2626">${moneyK(pay)}</div></div>
+        </div>
+        ${accts.map(a => `<div class="sh-acct-pill" onclick="ui.finTab='acct';go('finance')"><span style="display:flex;align-items:center;gap:8px">${zwAcctIcon(a)}<span>${zwFmtAcctLabel(a)}</span></span><b>${money(typeof acctBal === 'function' ? acctBal(a.id) : (a.opening || 0))}</b></div>`).join('')}
+      </div>
+    </div>
+    <div class="sh-db-grid3">
+      <div class="card" style="padding:14px 16px;cursor:pointer" onclick="ui.finTab='recv';go('finance')">
+        <div style="font-size:13px;font-weight:700;margin-bottom:6px">${mbhTxt('回款进度', 'Collection Rate', 'Kiwango cha Ukusanyaji')}</div>
+        <div style="font-size:24px;font-weight:800;color:#2f7de1">${pct}%</div>
+        <div class="sh-bar-track" style="margin-top:6px"><div class="sh-bar-fill" style="width:${pct}%;background:#2f7de1"></div></div>
+      </div>
+      <div class="card" style="padding:14px 16px;cursor:pointer" onclick="go('inventory')">
+        <div style="font-size:13px;font-weight:700;margin-bottom:6px">${mbhTxt('库存总值 / 预警', 'Inventory Value / Low', 'Thamani ya Hisa')}</div>
+        <div style="font-size:20px;font-weight:800;color:#333">${moneyK(invVal)}</div>
+        <small class="sub-t">${lowCnt} ${mbhTxt('项低库存预警', 'low stock alerts', 'tahadhari za hisa')}</small>
+      </div>
+      <div class="card" style="padding:14px 16px;cursor:pointer" onclick="openZwRemindersModal()">
+        <div style="font-size:13px;font-weight:700;margin-bottom:6px">${mbhTxt('待办提醒与订阅到期', 'Reminders & Subscriptions', 'Tahadhari na Usajili')}</div>
+        <div style="font-size:20px;font-weight:800;color:#f0544f">${Number(ui.zwReminderCount || 0)}</div>
+        <small class="sub-t">${mbhTxt('点击查看逾期与审批下钻', 'Click to inspect overdue & approvals', 'Bofya kuona tahadhari')}</small>
+      </div>
+    </div>`;
+  view.prepend(root);
+}
+function renderShFinanceHomeStrip() {
+  if (window.innerWidth <= 768 || current() !== 'finance') return;
+  const view = document.getElementById('view');
+  if (!view || document.getElementById('shFinTiles')) return;
+  const box = document.createElement('div');
+  box.id = 'shFinTiles';
+  box.className = 'sh-fin-tiles';
+  box.innerHTML = `
+    <div class="sh-fin-tile b" onclick="openZwNetWorthModal()"><b>${mbhTxt('账户余额表 / 净资产', 'Account Balances / Net Worth', 'Salio la Akaunti')}</b><small>${mbhTxt('点击查看多账户净资产汇总', 'Click for grouped balance view', 'Angalia salio')}</small></div>
+    <div class="sh-fin-tile g" onclick="go('reports')"><b>${mbhTxt('利润表', 'Profit & Loss', 'Faida na Hasara')}</b><small>${mbhTxt('进入三组报表宫格', 'Open reports center', 'Fungua ripoti')}</small></div>
+    <div class="sh-fin-tile o" onclick="ui.finTab='recv';render()"><b>${mbhTxt('应收账龄 / 核销', 'AR Aging / Write-Off', 'Umri wa Madeni')}</b><small>${mbhTxt('管理客户应收与核销', 'Manage receivables', 'Simamia AR')}</small></div>
+    <div class="sh-fin-tile r" onclick="openZwBankReconcileModal()"><b>${mbhTxt('银行 CSV 对账', 'Bank CSV Reconciliation', 'Ulinganisho wa Benki')}</b><small>${mbhTxt('上传匹配、人工确认不自动入账', 'Match only, manual confirm', 'Thibitisho la mkono')}</small></div>`;
+  const firstGrid = view.querySelector('.grid');
+  if (firstGrid) view.insertBefore(box, firstGrid);
+  else view.prepend(box);
+}
+function ensureInventoryNotBlank() {
+  if (current() !== 'inventory') return;
+  const view = document.getElementById('view');
+  if (!view) return;
+  const card = view.querySelector('.card');
+  if (card && !card.textContent.trim()) {
+    card.innerHTML = `<div class="empty">${mbhTxt('暂无数据', 'No data yet', 'Hakuna data')}</div>`;
+  }
+}
+
 const _origEnsureMbhTab = typeof ensureMbhTabBar === 'function' ? ensureMbhTabBar : null;
 window.addEventListener('hashchange', () => setTimeout(() => {
   injectDesktopRpt12Grid();
