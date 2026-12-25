@@ -55,7 +55,7 @@ test('chong90b 5: Swahili core catalog covers major pages and mbhTxt supports sw
   for (const k of ['记账', '库存', '报表', '更多', '设置', '财务', '提醒中心', '银行对账', '订阅与到期管理', '计算器键盘', '切换账本', '资产负债表', '利润表']) {
     assert.ok(sw[k], `Missing Swahili translation for ${k}`);
   }
-  assert.match(html, /if \(loc === 'sw'\) return sw \|\| en \|\| zh;/);
+  assert.match(html, /if \(loc\.startsWith\('sw'\)\) return sw \|\| en \|\| zh;/);
 });
 
 test('chong90b 6: Kenya English default account names keep legacy kind compatibility', () => {
