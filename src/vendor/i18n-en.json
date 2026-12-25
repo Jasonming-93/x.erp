@@ -13671,5 +13671,11 @@
   "WhatsApp 对账": "WhatsApp Statement",
   "最近单据": "Recent Orders",
   "暂无关联单据": "No Linked Orders",
-  "应付余额": "Payable Balance"
+  "应付余额": "Payable Balance",
+  "月结封账": "Period Lock",
+  "月结封账 / 反封账": "Period Lock / Unlock",
+  "封账该月": "Lock Period",
+  "反封账解锁": "Unlock Period",
+  "暂无封账月份": "No Locked Periods",
+  "封账月份": "Month to Lock"
 }

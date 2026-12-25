@@ -585,6 +585,37 @@ function registerP1Routes(ctxApi) {
       monthlyBudget: mb,
     };
   });
+
+  // ---------------- Period Lock (封账 / 月结锁定) ----------------
+  function getPeriodLocks() { return safeArr(getMeta("periodLocks")); }
+  route("GET", "/api/period-locks", () => ({ locks: getPeriodLocks().sort((a, b) => String(b.month).localeCompare(String(a.month))) }));
+  route("GET", "/api/period-locks/check", ctx => {
+    const dt = str(qGet(ctx, "date"), 20) || today();
+    const mk = dt.slice(0, 7);
+    const hit = getPeriodLocks().find(x => x.month === mk);
+    return { date: dt, month: mk, locked: !!hit, lock: hit || null };
+  });
+  route("POST", "/api/period-locks", ctx => tx(() => {
+    const mk = str(ctx.body?.month, 7);
+    if (!/^\d{4}-\d{2}$/.test(mk)) fail("请选择正确的月份（YYYY-MM）");
+    const locks = getPeriodLocks();
+    if (locks.some(x => x.month === mk)) fail(mk + " 已封账");
+    const rec = { month: mk, note: str(ctx.body?.note, 160), lockedBy: ctx.user.name, lockedAt: new Date().toISOString() };
+    locks.push(rec);
+    setMeta("periodLocks", locks);
+    audit(ctx, "月结封账", mk);
+    return rec;
+  }), { admin: true });
+  route("DELETE", "/api/period-locks/:month", ctx => tx(() => {
+    const mk = str(ctx.params.month, 7);
+    const locks = getPeriodLocks();
+    const idx = locks.findIndex(x => x.month === mk);
+    if (idx === -1) fail("该月份未封账", 404);
+    locks.splice(idx, 1);
+    setMeta("periodLocks", locks);
+    audit(ctx, "管理员反封账解锁", mk);
+    return { ok: true, month: mk };
+  }), { admin: true });
 }
 
 module.exports = { registerP1Routes };

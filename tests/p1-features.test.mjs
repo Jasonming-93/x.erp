@@ -114,4 +114,13 @@ test('P1-1 ~ P1-10 end-to-end backend verification', async (t) => {
   assert.equal(prjOv.name, 'Solar Phase 1');
   const prjGrp = await h.ok('GET', '/api/projects/groups/summary');
   assert.ok(prjGrp.groups.length >= 1);
+
+  // Period Lock (封账 / 反封账)
+  const lk = await h.ok('POST', '/api/period-locks', { month: month(), note: 'Month closed' });
+  assert.equal(lk.month, month());
+  const chkLk = await h.ok('GET', `/api/period-locks/check?date=${day()}`);
+  assert.equal(chkLk.locked, true);
+  await h.ok('DELETE', `/api/period-locks/${month()}`);
+  const chkUnlk = await h.ok('GET', `/api/period-locks/check?date=${day()}`);
+  assert.equal(chkUnlk.locked, false);
 });
