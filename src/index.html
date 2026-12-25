@@ -10892,7 +10892,7 @@ function orderModal(kind, id, srcId0, options = {}) {
   ${C.src ? '' : `<div class="o-disc"><span>明细合计 <b id="oSub">${money(0, currencyFor(kind, o))}</b></span><label>优惠 / 抹零 <input type="number" id="oDisc" min="0" step="0.01" value="${o && o.discount ? o.discount : ''}" placeholder="0"></label><button class="btn sm" id="oRound" title="先抹掉小数；没有小数就抹掉整数零头">抹零</button></div>`}
   ${kind === 'sales' ? `<label class="field" style="margin-top:12px"><span>买家支付运费</span><input id="oShippingFee" type="number" min="0" step="0.01" value="${o?.shippingFee || 0}"></label>${o?.receiver ? `<div class="form-grid"><label class="field"><span>收货人</span><input id="oReceiverName" maxlength="100" value="${esc(o.receiver.name)}"></label><label class="field"><span>收货电话</span><input id="oReceiverPhone" maxlength="40" value="${esc(o.receiver.phone)}"></label></div>` : ''}` : ''}
   <div class="o-total">合计数量<b id="oQty">0</b>&nbsp;&nbsp;${C.src ? '合计金额' : '应' + C.payWord}<b id="oTotal">${money(0, currencyFor(kind, o))}</b><span id="oTotalBase" class="sub-t" style="margin-left:10px"></span></div></div>
-  <div class="m-foot"><button class="btn" data-act="closeModal">取消</button><button class="btn primary" id="oSave">保存${C.src ? '' : '订单'}</button>${kind==='sales'&&can('inv.out')&&(o?(o.status==='待发货'||(!orderApproveOn('sales')&&o.status==='待审核')):!orderApproveOn('sales'))?`<button class="btn primary" id="oSaveShip">${docApproveOn('out')?'保存并提交出库审核':'保存并发货'}</button>`:''}</div>`, 'xl');
+  <div class="m-foot"><button class="btn" data-act="closeModal">取消</button>${!o && !options.exchange && !options.quote ? `<button type="button" class="btn" id="oSaveNew">保存再记</button>` : ''}<button class="btn primary" id="oSave">保存${C.src ? '' : '订单'}</button>${kind==='sales'&&can('inv.out')&&(o?(o.status==='待发货'||(!orderApproveOn('sales')&&o.status==='待审核')):!orderApproveOn('sales'))?`<button class="btn primary" id="oSaveShip">${docApproveOn('out')?'保存并提交出库审核':'保存并发货'}</button>`:''}</div>`, 'xl');
   const tb = $('#oItems');
   const sub = it => orderLineAmount(it,$('#oTaxMode')?.value);
   const disc = () => $('#oDisc') ? +$('#oDisc').value || 0 : 0;
@@ -11297,9 +11297,10 @@ function orderModal(kind, id, srcId0, options = {}) {
     const b = $('#oSave'); b.disabled = true;
     const target=options.exchange?'/api/exchanges':options.quote ? '/api/quotations'+(options.quoteId?'/'+options.quoteId:'') : '/api/orders/'+kind+(id?'/'+id:'');
     const outgoing={...body,...(typeof uxOrderExtra==='function'?uxOrderExtra():{}),...(options.quote?{validUntil:$('#uxValidUntil').value,version:options.quoteVersion}: {})};
-    mutate((options.quote?!!options.quoteId:!!id)?'PUT':'POST', target, options.exchange?{...options.exchange,salePayload:outgoing}:outgoing, r => options.quote?'报价已保存：'+r.no:(id?'已更新：':'已创建：')+r.no, id && !options.quote && !options.exchange ? onOrderErr : null).then(async r=>{if(r&&typeof uxOrderSaved==='function')await uxOrderSaved(r,kind,options);})
-      .finally(() => { b.disabled = false; });
+    mutate((options.quote?!!options.quoteId:!!id)?'PUT':'POST', target, options.exchange?{...options.exchange,salePayload:outgoing}:outgoing, r => options.quote?'报价已保存：'+r.no:(id?'已更新：':'已创建：')+r.no, id && !options.quote && !options.exchange ? onOrderErr : null).then(async r=>{if(r&&typeof uxOrderSaved==='function')await uxOrderSaved(r,kind,options);if(r&&window._zwOrderSaveAndNew){window._zwOrderSaveAndNew=false;const keep={partyId:outgoing[C.partyKey]||outgoing.partyId||'',date:outgoing.date||today(),currency:outgoing.currency||salesCurrency(),wh:outgoing.wh||outgoing.storeId||'',items:[]};setTimeout(()=>orderModal(kind,null,null,{seed:keep}),120);}})
+      .finally(() => { b.disabled = false; window._zwOrderSaveAndNew=false; });
   };
+  if ($('#oSaveNew')) $('#oSaveNew').onclick = () => { window._zwOrderSaveAndNew = true; $('#oSave').click(); };
   renderItems();
   if(typeof uxOrderEnhance==='function')uxOrderEnhance(kind,o,draft,renderItems,options);
   if (!o && !party0 && $('#oPartyIn')) $('#oPartyIn').focus();
