@@ -23752,31 +23752,72 @@ function renderMobileSubpage(mode) {
     root.innerHTML = `<div class="m2-blue-hero" style="padding:14px 16px"><div class="m2-hero-top" style="margin:0"><span>${mbhTxt('报表', 'Reports')}</span><span></span></div></div>`
       + RPT12_GROUPS.map((g, gi) => `<div class="m2-card"><div class="m2-card-h">${esc(mbhTxt(g.group[0], g.group[1]))}</div><div class="m2-grid3">${g.items.map((it, ii) => { const [clr, gl] = rptMobIco[it[0]] || ['b', '•']; return `<button type="button" class="m2-gcell" data-mr12="${gi}|${ii}"><span class="zw-cico ${clr}" style="width:38px;height:38px;font-size:16px">${gl}</span><span>${esc(mbhTxt(it[2], it[3]))}</span></button>`; }).join('')}</div></div>`).join('');
     root.querySelectorAll('[data-mr12]').forEach(b => b.onclick = () => { const [gi, ii] = b.dataset.mr12.split('|').map(Number); RPT12_GROUPS[gi].items[ii][4](); });
-  } else if (mode === 'more' || mode === 'settings') {
-    root.innerHTML = `<div class="m2-blue-hero" style="padding:14px 16px"><div class="m2-hero-top" style="margin:0"><span>${mbhTxt(mode === 'more' ? '更多' : '设置', mode === 'more' ? 'More' : 'Settings')}</span><span></span></div></div>
-      <div class="m2-card"><div class="m2-card-h">${mbhTxt('基础资料', 'Master Data')}</div>
-        <div class="m2-row" data-m2-jump="customers"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('g', 'C')}<span>${mbhTxt('客户管理', 'Customers')}</span></span><span class="mbh-arr">›</span></div>
-        <div class="m2-row" data-m2-jump="products"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('b', 'P')}<span>${mbhTxt('产品管理', 'Products')}</span></span><span class="mbh-arr">›</span></div>
-        <div class="m2-row" data-m2-jump="projects"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('p', 'F')}<span>${mbhTxt('项目管理', 'Projects')}</span></span><span class="mbh-arr">›</span></div>
-        <div class="m2-row" onclick="openP1NotesModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('o', 'N')}<span>${mbhTxt('记事备忘', 'Notes')}</span></span><span class="mbh-arr">›</span></div>
+  } else if (mode === 'more') {
+    const subBadge = ui.zwSubAlertCount > 0 ? `<span style="background:#f0544f;color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;margin-right:4px">${ui.zwSubAlertCount}</span>` : '';
+    const isAdm = typeof isAdmin === 'function' ? isAdmin() : true;
+    root.innerHTML = `<div class="m2-blue-hero" style="padding:14px 16px"><div class="m2-hero-top" style="margin:0"><span>${mbhTxt('更多', 'More', 'Zaidi')}</span><span></span></div></div>
+      <div class="m2-card m93-full"><div class="m2-card-h">${mbhTxt('基础资料', 'Master Data', 'Taarifa za Msingi')}</div>
+        <div class="m2-row m93-row" data-m2-jump="customers"><span class="m93-rl">${ZW_ICO('g', 'C')}<span>${mbhTxt('客户管理', 'Customers', 'Wateja')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row m93-row" data-m2-jump="products"><span class="m93-rl">${ZW_ICO('b', 'P')}<span>${mbhTxt('产品管理', 'Products', 'Bidhaa')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row m93-row" data-m2-jump="projects"><span class="m93-rl">${ZW_ICO('p', 'F')}<span>${mbhTxt('项目管理', 'Projects', 'Miradi')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row m93-row" onclick="openP1NotesModal()"><span class="m93-rl">${ZW_ICO('o', 'N')}<span>${mbhTxt('记事备忘', 'Notes', 'Vidokezo')}</span></span><span class="mbh-arr">›</span></div>
       </div>
-      <div class="m2-card"><div class="m2-card-h">${mbhTxt('账本管理', 'Ledger Management')}</div>
-        <div class="m2-row" onclick="openP1DeptsModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('t', 'D')}<span>${mbhTxt('部门管理', 'Departments')}</span></span><span class="mbh-arr">›</span></div>
-        <div class="m2-row" onclick="openZwPermTabsModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('p', 'U')}<span>${mbhTxt('用户权限', 'Permissions')}</span></span><span class="mbh-arr">›</span></div>
-        <div class="m2-row" onclick="renderMobileSubpage('networth')"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('b', 'B')}<span>${mbhTxt('账户净资产', 'Account Net Assets')}</span></span><span class="mbh-arr">›</span></div>
-        <div class="m2-row" onclick="openP1PeriodLockModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('r', 'L')}<span>${mbhTxt('月结封账', 'Period Lock')}</span></span><span class="mbh-arr">›</span></div>
+      <div class="m2-card m93-full"><div class="m2-card-h">${mbhTxt('账本管理', 'Ledger Management', 'Usimamizi wa Daftari')}</div>
+        <div class="m2-row m93-row" onclick="openP1DeptsModal()"><span class="m93-rl">${ZW_ICO('t', 'D')}<span>${mbhTxt('部门管理', 'Departments', 'Idara')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row m93-row" onclick="openZwPermTabsModal()"><span class="m93-rl">${ZW_ICO('p', 'U')}<span>${mbhTxt('用户权限', 'Permissions', 'Ruhusa')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row m93-row" onclick="openZwLedgersManagerModal('active')"><span class="m93-rl">${ZW_ICO('b', 'L')}<span>${mbhTxt('账本管理', 'Ledgers', 'Daftari')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row m93-row" onclick="renderMobileSubpage('networth')"><span class="m93-rl">${ZW_ICO('g', '$')}<span>${mbhTxt('账户净资产', 'Account Net Assets', 'Thamani Halisi')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row m93-row" onclick="openP1PeriodLockModal()"><span class="m93-rl">${ZW_ICO('r', '×')}<span>${mbhTxt('月结封账', 'Period Lock', 'Kufunga Mwezi')}</span></span><span class="mbh-arr">›</span></div>
       </div>
-      <div class="m2-card"><div class="m2-card-h">${mbhTxt('设置', 'Settings')}</div>
-        <div class="m2-row" onclick="openZwRemindersModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('r', '!')}<span>${mbhTxt('提醒中心', 'Reminders Center', 'Kituo cha Tahadhari')}</span></span><span class="mbh-arr">›</span></div>
-        <div class="m2-row" onclick="openZwBankReconcileModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('b', '⇄')}<span>${mbhTxt('银行流水对账 (CSV)', 'Bank CSV Reconciliation', 'Ulinganisho wa Benki (CSV)')}</span></span><span class="mbh-arr">›</span></div>
-        <div class="m2-row" onclick="openZwApprovalsModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('o', '✓')}<span>${mbhTxt('审批与摊销中心', 'Approvals & Amortization', 'Idhini na Mgawanyo')}</span></span><span class="mbh-arr">›</span></div>
-        <div class="m2-row" onclick="openZwOpeningCheckModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('t', '⚖')}<span>${mbhTxt('期初核对与导入', 'Opening Check & Import', 'Ukaguzi wa Salio la Mwanzo')}</span></span><span class="mbh-arr">›</span></div>
-        <div class="m2-row" onclick="openZwSubscriptionModal()"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('p', '★')}<span>${mbhTxt('订阅与到期管理', 'Subscriptions & Expiry', 'Usajili na Muda wa Mwisho')}</span></span><span class="mbh-arr">›</span></div>
-        <div class="m2-row" data-m2-jump="settings"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('s', 'S')}<span>${mbhTxt('汇率 / 语言 / 账号安全', 'Rates / Language / Security')}</span></span><span class="mbh-arr">›</span></div>
-        <div class="m2-row" data-m2-jump="feedback"><span style="display:flex;align-items:center;gap:10px">${ZW_ICO('b', 'i')}<span>${mbhTxt('关于我们', 'About Us')}</span></span><span class="mbh-arr">›</span></div>
+      ${isAdm ? `<div class="m2-card m93-full">
+        <div class="m2-row m93-row" onclick="openZwSubscriptionModal('all')"><span class="m93-rl">${ZW_ICO('p', '★')}<span>${mbhTxt('订阅与到期管理', 'Subscriptions & Expiry', 'Usajili na Muda wa Mwisho')}</span></span><span style="display:flex;align-items:center">${subBadge}<span class="mbh-arr">›</span></span></div>
+      </div>` : ''}
+      <div class="m2-card m93-full"><div class="m2-card-h">${mbhTxt('业务工具', 'Tools', 'Zana')}</div>
+        <div class="m2-row m93-row" onclick="openZwRemindersModal()"><span class="m93-rl">${ZW_ICO('r', '!')}<span>${mbhTxt('提醒中心', 'Reminders Center', 'Kituo cha Tahadhari')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row m93-row" onclick="openZwBankReconcileModal()"><span class="m93-rl">${ZW_ICO('b', '⇄')}<span>${mbhTxt('银行流水对账 (CSV)', 'Bank CSV Reconciliation', 'Ulinganisho wa Benki')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row m93-row" onclick="openZwApprovalsModal()"><span class="m93-rl">${ZW_ICO('o', '✓')}<span>${mbhTxt('审批与摊销中心', 'Approvals & Amortization', 'Idhini na Mgawanyo')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row m93-row" onclick="openZwOpeningCheckModal()"><span class="m93-rl">${ZW_ICO('t', '⚖')}<span>${mbhTxt('期初核对与导入', 'Opening Check & Import', 'Ukaguzi wa Salio')}</span></span><span class="mbh-arr">›</span></div>
       </div>
-      <button type="button" class="m2-logout-btn" id="m2LogoutBtn">${mbhTxt('退出登录', 'Log Out')}</button>`;
+      <div class="m2-card m93-full" style="margin-bottom:96px">
+        <div class="m2-row m93-row" onclick="renderMobileSubpage('settings')"><span class="m93-rl">${ZW_ICO('s', 'S')}<span>${mbhTxt('设置', 'Settings', 'Mipangilio')}</span></span><span class="mbh-arr">›</span></div>
+      </div>`;
     root.querySelectorAll('[data-m2-jump]').forEach(el => el.onclick = () => { document.body.classList.remove('m2-sub-active'); go(el.dataset.m2Jump); });
+    if (isAdm && ui.zwSubAlertCount === undefined) {
+      api('GET', '/api/subscriptions').then(d => {
+        ui.zwSubAlertCount = Number(d?.dueSoonCount || 0) + Number(d?.expiredCount || 0);
+        if (ui.zwSubAlertCount > 0 && ui.m2ActiveTab === 'more') renderMobileSubpage('more');
+      }).catch(() => {});
+    }
+  } else if (mode === 'settings') {
+    const locNow = String(globalThis.XerpI18n?.getLocale?.() || 'zh-CN').toLowerCase();
+    const locLbl = locNow.startsWith('sw') ? 'Kiswahili' : locNow.startsWith('en') ? 'English' : '简体中文';
+    root.innerHTML = `<div class="m2-blue-hero" style="padding:14px 16px"><div class="m2-hero-top" style="margin:0"><span>${mbhTxt('设置', 'Settings', 'Mipangilio')}</span><span></span></div></div>
+      <div class="m2-card m93-full">
+        <div class="m2-row m93-row" onclick="ui.finTab='flow';go('finance');setTimeout(()=>finAdd(),80)"><span class="m93-rl">${ZW_ICO('g', '+')}<span>${mbhTxt('收入类别', 'Income Categories', 'Aina za Mapato')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row m93-row" onclick="ui.finTab='flow';go('finance');setTimeout(()=>finAdd(),80)"><span class="m93-rl">${ZW_ICO('r', '−')}<span>${mbhTxt('支出类别', 'Expense Categories', 'Aina za Matumizi')}</span></span><span class="mbh-arr">›</span></div>
+        <div class="m2-row m93-row" data-m2-jump="settings"><span class="m93-rl">${ZW_ICO('b', '$')}<span>${mbhTxt('汇率与本位币', 'Currency & FX Rates', 'Sarafu na Viwango')}</span></span><span style="color:#999;font-size:13px">${esc(baseCurrency())} <span class="mbh-arr">›</span></span></div>
+      </div>
+      <div class="m2-card m93-full">
+        <div class="m2-row m93-row" id="m93LangPick"><span class="m93-rl">${ZW_ICO('t', 'A')}<span>${mbhTxt('语言', 'Language', 'Lugha')}</span></span><span style="color:#999;font-size:13px">${esc(locLbl)} <span class="mbh-arr">›</span></span></div>
+        <div class="m2-row m93-row" data-m2-jump="settings"><span class="m93-rl">${ZW_ICO('p', 'U')}<span>${mbhTxt('账号与安全', 'Account & Security', 'Akaunti na Usalama')}</span></span><span class="mbh-arr">›</span></div>
+      </div>
+      <div class="m2-card m93-full">
+        <div class="m2-row m93-row" data-m2-jump="feedback"><span class="m93-rl">${ZW_ICO('s', 'i')}<span>${mbhTxt('关于', 'About', 'Kuhusu')}</span></span><span class="mbh-arr">›</span></div>
+      </div>
+      <button type="button" class="m2-logout-btn m93-logout" id="m2LogoutBtn" style="margin-bottom:96px">${mbhTxt('退出登录', 'Log Out', 'Toka')}</button>`;
+    root.querySelectorAll('[data-m2-jump]').forEach(el => el.onclick = () => { document.body.classList.remove('m2-sub-active'); go(el.dataset.m2Jump); });
+    root.querySelector('#m93LangPick')?.addEventListener('click', () => {
+      openModal(`${modalHead(mbhTxt('选择语言', 'Select Language', 'Chagua Lugha'))}<div class="m-body">
+        ${[['zh-CN','简体中文'],['en','English'],['sw','Kiswahili']].map(([code, lbl]) => `<div class="m2-row m93-row" data-m93-lang="${code}"><span>${lbl}</span><span>${locNow.startsWith(code.slice(0,2)) ? '✓' : ''}</span></div>`).join('')}
+      </div>`, 'sm');
+      document.querySelectorAll('[data-m93-lang]').forEach(b => b.onclick = () => {
+        const c = b.dataset.m93Lang;
+        try { const p = JSON.parse(localStorage.getItem('erp_prefs') || '{}'); p.language = c; localStorage.setItem('erp_prefs', JSON.stringify(p)); } catch {}
+        if (globalThis.XerpI18n?.setLanguage) globalThis.XerpI18n.setLanguage(c);
+        closeModal();
+        setTimeout(() => renderMobileSubpage('settings'), 120);
+      });
+    });
     const lo = root.querySelector('#m2LogoutBtn');
     if (lo) lo.onclick = () => { if (typeof doLogout === 'function') doLogout(); else location.href = '/logout'; };
   }
