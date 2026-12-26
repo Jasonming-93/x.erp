@@ -34,3 +34,11 @@ test('mobile93: medical/agri stay hidden and zero Zhangwang brand strings', () =
   assert.match(html, /const ZW_HIDDEN_MODS = new Set\(\['medical', 'agri'\]\);/);
   assert.doesNotMatch(html, /账王/);
 });
+
+test('mobile93-nudge: forced mbhWrap landing, single-row mobile list bar, and 2-button mobile order footer', () => {
+  assert.match(html, /rawHash === '' \|\| rawHash === 'dashboard'/);
+  assert.match(html, /function ensureMobileListBar\(\)/);
+  assert.match(html, /function streamlineMobileOrderFooter\(\)/);
+  assert.match(html, /m93-two-only/);
+  assert.match(html, /m93-filt-collapsed/);
+});

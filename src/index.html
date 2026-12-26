@@ -1112,6 +1112,12 @@ nav{padding:2px 8px}
   .m93-det-b{flex:1;overflow-y:auto;padding:10px 0 80px}
   .m93-det-f{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #eee;padding:8px 12px;display:flex;gap:8px;z-index:96}
   .m93-det-f .btn{flex:1;min-height:44px}
+  .m93-listbar{display:flex;align-items:center;gap:6px;background:#fff;border-bottom:1px solid #eee;padding:8px 10px;position:sticky;top:0;z-index:20}
+  .m93-listbar input{flex:1;min-width:0;height:38px;border:1px solid #e5e7eb;border-radius:8px;padding:0 10px;font-size:14px;background:#f5f6f8}
+  .m93-listbar .btn{min-height:38px;padding:0 10px;flex-shrink:0}
+  body.m93-filt-collapsed #view .toolbar,body.m93-filt-collapsed #view .status-pills,body.m93-filt-collapsed #view .pills{display:none!important}
+  #modal .m-foot.m93-two-only > :not(.m93-keep){display:none!important}
+  #modal .m-foot.m93-two-only > .m93-keep{flex:1!important;min-height:46px!important;font-size:15px!important;font-weight:600!important}
 }
 /* === End shell6 CSS === */
 @media(min-width:769px){
@@ -22787,8 +22793,9 @@ function ensureMbhTabBar(activeOverride) {
 }
 function renderMobileBookkeepingHome() {
   const view = document.getElementById('view');
+  const rawHash = String(location.hash || '').replace(/^#\/?/, '').split('?')[0];
   const page = typeof current === 'function' ? current() : '';
-  const active = isMobileHomeViewport() && page === 'dashboard';
+  const active = isMobileHomeViewport() && (page === 'dashboard' || rawHash === '' || rawHash === 'dashboard');
   document.body.classList.toggle('mbh-active', active);
   if (isMobileHomeViewport() && active) ui.m2ActiveTab = 'dashboard';
   if (isMobileHomeViewport()) ensureMbhTabBar();
@@ -24958,6 +24965,68 @@ function openMobileOrderDetailPage(kind, id) {
   el.querySelector('#m93DetFull').onclick = () => { el.remove(); if (typeof orderView === 'function') orderView(`${kind}|${o.id}`); };
   el.querySelector('#m93DetPay').onclick = () => { el.remove(); openZwPartialWriteOffModal(isP ? 'supplier' : 'customer'); };
 }
+/* === mobile93 nudge: single-row mobile list bar + 2-button mobile order footer === */
+function ensureMobileListBar() {
+  if (window.innerWidth > 768) { document.body.classList.remove('m93-filt-collapsed'); return; }
+  if (document.body.classList.contains('mbh-active') || document.body.classList.contains('m2-sub-active')) return;
+  const p = typeof current === 'function' ? current() : '';
+  if (!['sales','purchase','products','inventory','customers','suppliers','projects'].includes(p)) {
+    document.body.classList.remove('m93-filt-collapsed');
+    document.getElementById('m93ListBar')?.remove();
+    return;
+  }
+  const view = document.getElementById('view');
+  if (!view) return;
+  document.body.classList.add('m93-filt-collapsed');
+  if (document.getElementById('m93ListBar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'm93ListBar';
+  bar.className = 'm93-listbar';
+  bar.innerHTML = `<input id="m93LQ" type="search" placeholder="${mbhTxt('搜索单号/名称','Search','Tafuta')}">
+    <button type="button" class="btn sm" id="m93LFilt">${mbhTxt('筛选','Filter','Chuja')}</button>
+    <button type="button" class="btn sm primary" id="m93LNew">＋ ${mbhTxt('新建','New','Mpya')}</button>`;
+  view.prepend(bar);
+  const doFilter = q => {
+    view.querySelectorAll('table tbody tr').forEach(tr => {
+      tr.style.display = !q || tr.textContent.toLowerCase().includes(q.toLowerCase()) ? '' : 'none';
+    });
+  };
+  bar.querySelector('#m93LQ').oninput = e => doFilter(e.target.value.trim());
+  bar.querySelector('#m93LFilt').onclick = () => {
+    document.body.classList.toggle('m93-filt-collapsed');
+  };
+  bar.querySelector('#m93LNew').onclick = () => {
+    const btn = [...view.querySelectorAll('button')].find(b => b.id !== 'm93LNew' && /新建|新增|Add|New/.test(b.textContent));
+    if (btn) btn.click();
+  };
+}
+function streamlineMobileOrderFooter() {
+  if (window.innerWidth > 768) return;
+  const foot = document.querySelector('#modal .m-foot');
+  if (!foot || foot.dataset.m93Done) return;
+  const btns = [...foot.querySelectorAll('button')];
+  if (btns.length <= 2) return;
+  const saveNew = btns.find(b => b.id === 'zwSaveAndNew' || /保存再记|Save & New/.test(b.textContent));
+  const saveMain = btns.find(b => b.classList.contains('primary') && /保存订单|保存|Save/.test(b.textContent)) || btns.find(b => b.classList.contains('primary'));
+  if (!saveMain) return;
+  foot.dataset.m93Done = '1';
+  if (saveNew) saveNew.classList.add('m93-keep');
+  saveMain.classList.add('m93-keep');
+  foot.classList.add('m93-two-only');
+  if (saveNew) foot.insertBefore(saveNew, foot.firstChild);
+  const head = document.querySelector('#modal .m-head');
+  if (head && !head.querySelector('#m93MoreFoot')) {
+    const mb = document.createElement('button');
+    mb.id = 'm93MoreFoot'; mb.type = 'button'; mb.className = 'btn sm';
+    mb.style.cssText = 'border:0;color:#2f7de1;font-weight:600;margin-left:auto;margin-right:6px';
+    mb.textContent = mbhTxt('更多 ▾','More ▾','Zaidi ▾');
+    mb.onclick = () => foot.classList.toggle('m93-two-only');
+    const closeBtn = head.querySelector('button');
+    if (closeBtn) head.insertBefore(mb, closeBtn);
+    else head.appendChild(mb);
+  }
+}
+setInterval(() => { try { ensureMobileListBar(); streamlineMobileOrderFooter(); } catch {} }, 400);
 function shbTick(){try{shbHideOldDashboard();shbListBar();}catch(e){}}
 window.addEventListener('hashchange',()=>setTimeout(shbTick,450));
 document.addEventListener('DOMContentLoaded',()=>setTimeout(shbTick,1200));
