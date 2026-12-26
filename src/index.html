@@ -25123,12 +25123,70 @@ function shbListBar(){
   const bar=document.createElement('div');bar.id='shListBar';bar.className='sh-listbar';
   bar.innerHTML=`<select id="shStatusSel"><option value="">${mbhTxt('全部状态','All Status')}</option><option>${mbhTxt('待处理','Pending')}</option><option>${mbhTxt('待发货','To Ship')}</option><option>${mbhTxt('已发货','Shipped')}</option><option>${mbhTxt('待审核','Pending Review')}</option><option>${mbhTxt('已入库','Received')}</option><option>${mbhTxt('已完成','Completed')}</option></select><button type="button" class="btn sm" id="shFilterBtn">${mbhTxt('筛选','Filter','Chuja')}</button><span class="sub-t">${mbhTxt(...SHB_LISTS[p])}</span><span class="sp"></span><button type="button" class="sh-add" id="shAddBtn">+ ${mbhTxt('新建','New','Mpya')}</button>`;
   view.prepend(bar);
-  const applyFilter=(q,st,df,dt)=>{document.querySelectorAll('#view table tbody tr').forEach(tr=>{const t=tr.textContent.toLowerCase();let ok=true;if(q&&!t.includes(q.toLowerCase()))ok=false;if(st&&!t.includes(st.toLowerCase()))ok=false;if(df){const m=tr.textContent.match(/\d{4}-\d{2}-\d{2}/);if(m&&m[0]<df)ok=false;}if(dt){const m=tr.textContent.match(/\d{4}-\d{2}-\d{2}/);if(m&&m[0]>dt)ok=false;}tr.style.display=ok?'':'none';});};
-  document.getElementById('shStatusSel').onchange=e=>applyFilter('',e.target.value==='全部状态'||e.target.value==='All Status'?'':e.target.value);
+  const applyFilter=(q,st,df,dt,grp)=>{
+    let vis=0, tot=0;
+    document.querySelectorAll('#view table tbody tr').forEach(tr=>{
+      if(tr.querySelector('.empty'))return;
+      const t=tr.textContent.toLowerCase();
+      let ok=true;
+      if(q&&!t.includes(q.toLowerCase()))ok=false;
+      if(st&&!t.includes(st.toLowerCase()))ok=false;
+      if(grp&&grp!=='__all__'){
+        const parties=p==='sales'?(db.customers||[]):(p==='purchase'?(db.suppliers||[]):[]);
+        const names=parties.filter(x=>(x.group||x.level||x.category||mbhTxt('未分组','Ungrouped'))===grp).map(x=>String(x.name||'').toLowerCase()).filter(Boolean);
+        if(names.length?!names.some(nm=>t.includes(nm)):!t.includes(grp.toLowerCase()))ok=false;
+      }
+      if(df){const m=tr.textContent.match(/\d{4}-\d{2}-\d{2}/);if(m&&m[0]<df)ok=false;}
+      if(dt){const m=tr.textContent.match(/\d{4}-\d{2}-\d{2}/);if(m&&m[0]>dt)ok=false;}
+      tr.style.display=ok?'':'none';
+      if(ok){
+        vis++;
+        const nums=[...tr.querySelectorAll('td.num')];
+        if(nums.length){const v=parseFloat(String(nums[0].textContent||'').replace(/[^\d.-]/g,''));if(Number.isFinite(v))tot+=v;}
+      }
+    });
+    const sf=document.getElementById('c6SumFoot');
+    if(sf){sf.innerHTML=`<span>${mbhTxt('显示单据','Rows')}: <b>${vis}</b></span>${(p==='sales'||p==='purchase')?`<span>${mbhTxt('合计金额','Total')}: <b>${esc(baseCurrency())} ${tot.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</b></span>`:''}`;}
+  };
+  let curGrp='__all__';
+  if((p==='sales'||p==='purchase')&&!document.getElementById('c6TreeWrap')){
+    const card=[...view.children].find(el=>el.classList&&el.classList.contains('card'));
+    if(card){
+      const parties=p==='sales'?(db.customers||[]):(db.suppliers||[]);
+      const orders=p==='sales'?(db.sales||[]):(db.purchases||[]);
+      const gMap={};
+      parties.forEach(x=>{const g=x.group||x.level||x.category||mbhTxt('未分组','Ungrouped');gMap[g]=(gMap[g]||0)+1;});
+      const gEntries=Object.entries(gMap).sort((a,b)=>b[1]-a[1]).slice(0,14);
+      const wrap=document.createElement('div');wrap.id='c6TreeWrap';wrap.className='c6-tree-layout';
+      const tree=document.createElement('aside');tree.className='c6-tree';tree.id='c6Tree';
+      tree.innerHTML=`<div class="c6-tree-h"><span>${p==='sales'?mbhTxt('客户分组','Customer Groups'):mbhTxt('供应商分组','Supplier Groups')}</span><button type="button" class="c6-tree-toggle" id="c6TreeToggle" title="${mbhTxt('折叠','Collapse')}">«</button></div>
+        <div class="c6-tree-item active" data-c6-grp="__all__"><span>${mbhTxt('全部','All')}</span><small>${orders.length}</small></div>
+        ${gEntries.map(([g,cnt])=>`<div class="c6-tree-item" data-c6-grp="${esc(g)}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(g)}</span><small>${cnt}</small></div>`).join('')}`;
+      const mainCol=document.createElement('div');mainCol.className='c6-tree-main';
+      card.parentNode.insertBefore(wrap,card);
+      wrap.appendChild(tree);wrap.appendChild(mainCol);mainCol.appendChild(card);
+      const sf=document.createElement('div');sf.id='c6SumFoot';sf.className='c6-sum-foot';mainCol.appendChild(sf);
+      tree.querySelector('#c6TreeToggle')?.addEventListener('click',()=>{
+        const col=tree.classList.toggle('collapsed');
+        const btn=tree.querySelector('#c6TreeToggle');
+        if(btn)btn.textContent=col?'»':'«';
+      });
+      tree.querySelectorAll('[data-c6-grp]').forEach(it=>it.onclick=()=>{
+        tree.querySelectorAll('.c6-tree-item').forEach(x=>x.classList.remove('active'));
+        it.classList.add('active');
+        curGrp=it.dataset.c6Grp;
+        const sv=document.getElementById('shStatusSel')?.value||'';
+        applyFilter('','', '', '', curGrp);
+        if(sv&&sv!=='全部状态'&&sv!=='All Status')applyFilter('',sv,'','',curGrp);
+      });
+    }
+  }
+  applyFilter('','','','',curGrp);
+  document.getElementById('shStatusSel').onchange=e=>applyFilter('',e.target.value==='全部状态'||e.target.value==='All Status'?'':e.target.value,'','',curGrp);
   document.getElementById('shFilterBtn').onclick=()=>openShFilterDrawer(mbhTxt('筛选条件','Filters','Chuja'),
     `<div class="sh-form-sec"><div class="sh-form-sec-h">${mbhTxt('高级筛选','Advanced Filters')}</div><div class="sh-form-row"><label>${mbhTxt('关键词','Keyword')}</label><input id="shFq" placeholder="${mbhTxt('单号/客户/商品/备注','No./Party/Product')}"></div><div class="sh-form-row" style="margin-top:8px"><label>${mbhTxt('状态','Status')}</label><input id="shFs" placeholder="${mbhTxt('状态文字','Status text')}"></div><div class="sh-form-row" style="margin-top:8px"><label>${mbhTxt('开始日期','Date From')}</label><input id="shFdf" type="date"></div><div class="sh-form-row" style="margin-top:8px"><label>${mbhTxt('结束日期','Date To')}</label><input id="shFdt" type="date"></div></div>`,
-    ()=>applyFilter(document.getElementById('shFq')?.value||'',document.getElementById('shFs')?.value||'',document.getElementById('shFdf')?.value||'',document.getElementById('shFdt')?.value||''),
-    ()=>{applyFilter('','','','');});
+    ()=>applyFilter(document.getElementById('shFq')?.value||'',document.getElementById('shFs')?.value||'',document.getElementById('shFdf')?.value||'',document.getElementById('shFdt')?.value||'',curGrp),
+    ()=>{applyFilter('','','','',curGrp);});
   document.getElementById('shAddBtn').onclick=()=>{
     if((p==='sales'||p==='purchase')&&typeof openShFullPageOrderForm==='function'){openShFullPageOrderForm(p);return;}
     const btn=[...document.querySelectorAll('#view button')].find(b=>/新建|新增|Add|New/.test(b.textContent)&&b.id!=='shAddBtn');
