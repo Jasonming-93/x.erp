@@ -24863,6 +24863,17 @@ function renderShDesktopDashboard() {
   const pct = salesTot > 0 ? Math.min(100, Math.round((cashIn / salesTot) * 100)) : 0;
   const maxIo = Math.max(1, cashIn, cashOut);
   const accts = (db.accounts || []).filter(a => !a.off).sort((a, b) => zwAcctSortRank(a) - zwAcctSortRank(b)).slice(0, 5);
+  // Real budget lookup (never invent numbers)
+  const budgetList = Array.isArray(db.budgets) ? db.budgets.filter(b => !b.month || String(b.month).slice(0, 7) === mk) : [];
+  const budgetTot = budgetList.length ? sum(budgetList, b => +b.amount || +b.limit || 0) : (+db.settings?.monthlyBudget || +db.settings?.budget || 0);
+  const hasBudget = budgetTot > 0;
+  const budgetPct = hasBudget ? Math.min(100, Math.round((cashOut / budgetTot) * 100)) : 0;
+  // SVG semi-circle gauge arc (r=52, half circumference = PI*52 ≈ 163.36)
+  const gLen = 163.36;
+  const gDash = (gLen * pct / 100).toFixed(1);
+  // SVG ring (r=40, circumference = 2*PI*40 ≈ 251.33)
+  const rLen = 251.33;
+  const rDash = hasBudget ? (rLen * budgetPct / 100).toFixed(1) : '0';
   const root = document.createElement('div');
   root.id = 'shDashRoot';
   root.innerHTML = `
@@ -24874,60 +24885,88 @@ function renderShDesktopDashboard() {
         <span class="btn sm" style="cursor:default">${esc(baseCurrency())}</span>
       </div>
     </div>
-    <div class="card" style="padding:14px 16px;margin-bottom:10px">
-      <div style="font-size:13.5px;font-weight:700;margin-bottom:10px;border-left:3px solid #2f7de1;padding-left:8px">${mbhTxt('经营简报（本月）', 'Business Brief (This Month)', 'Muhtasari wa Biashara')}</div>
-      <div class="sh-kpi6">
-        <div class="sh-kpi6-item" onclick="go('contracts')"><small>${mbhTxt('合同数', 'Contracts', 'Mikataba')}</small><b>${contractsM.length}</b></div>
-        <div class="sh-kpi6-item" onclick="go('sales')"><small>${mbhTxt('签单额', 'Sales Orders', 'Oda za Mauzo')}</small><b>${moneyK(salesTot)}</b></div>
-        <div class="sh-kpi6-item" onclick="go('sales')"><small>${mbhTxt('结算单数', 'Settled Orders', 'Zilizokamilika')}</small><b>${salesM.filter(o => o.status === '已完成').length}</b></div>
-        <div class="sh-kpi6-item" onclick="go('finance')"><small>${mbhTxt('本月收款', 'Cash In', 'Mapokezi')}</small><b style="color:#2eab66">${moneyK(cashIn)}</b></div>
-        <div class="sh-kpi6-item" onclick="ui.finTab='inv';go('finance')"><small>${mbhTxt('开票数', 'Invoices', 'Ankara')}</small><b>${invCnt}</b></div>
-        <div class="sh-kpi6-item" onclick="go('sales')"><small>${mbhTxt('交付单数', 'Delivered', 'Zilizosafirishwa')}</small><b>${delivCnt}</b></div>
+    <div class="c6-flat">
+      <div style="font-size:13.5px;font-weight:700;border-left:3px solid #2f7de1;padding-left:8px">${mbhTxt('经营简报（本月）', 'Business Brief (This Month)', 'Muhtasari wa Biashara')}</div>
+      <div class="c6-kpi6-flat">
+        <div class="c6-kpi6-item" onclick="go('contracts')"><small>${mbhTxt('合同数', 'Contracts', 'Mikataba')}</small><b>${contractsM.length}</b></div>
+        <div class="c6-kpi6-item" onclick="go('sales')"><small>${mbhTxt('签单额', 'Sales Orders', 'Oda za Mauzo')}</small><b>${moneyK(salesTot)}</b></div>
+        <div class="c6-kpi6-item" onclick="go('sales')"><small>${mbhTxt('结算单数', 'Settled Orders', 'Zilizokamilika')}</small><b>${salesM.filter(o => o.status === '已完成').length}</b></div>
+        <div class="c6-kpi6-item" onclick="go('finance')"><small>${mbhTxt('本月收款', 'Cash In', 'Mapokezi')}</small><b style="color:#2eab66">${moneyK(cashIn)}</b></div>
+        <div class="c6-kpi6-item" onclick="ui.finTab='inv';go('finance')"><small>${mbhTxt('开票数', 'Invoices', 'Ankara')}</small><b>${invCnt}</b></div>
+        <div class="c6-kpi6-item" onclick="go('sales')"><small>${mbhTxt('交付单数', 'Delivered', 'Zilizosafirishwa')}</small><b>${delivCnt}</b></div>
       </div>
     </div>
     <div class="sh-db-grid2">
-      <div class="card" style="padding:14px 16px">
-        <div style="font-size:13.5px;font-weight:700;margin-bottom:10px;border-left:3px solid #2f7de1;padding-left:8px">${mbhTxt('收付款与利润双口径', 'Cash Flow & Profit Dual-Basis', 'Mtiririko na Faida')}</div>
+      <div class="c6-flat">
+        <div style="font-size:13.5px;font-weight:700;margin-bottom:12px;border-left:3px solid #2f7de1;padding-left:8px">${mbhTxt('收付款与利润双口径', 'Cash Flow & Profit Dual-Basis', 'Mtiririko na Faida')}</div>
         <div style="margin-bottom:10px">
           <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>${mbhTxt('现金流入', 'Cash In', 'Ingia')}</span><b style="color:#2eab66">${money(cashIn)}</b></div>
           <div class="sh-bar-track"><div class="sh-bar-fill" style="width:${Math.round(cashIn/maxIo*100)}%;background:#2eab66"></div></div>
         </div>
-        <div style="margin-bottom:12px">
+        <div style="margin-bottom:14px">
           <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span>${mbhTxt('现金流出', 'Cash Out', 'Toka')}</span><b style="color:#f0544f">${money(cashOut)}</b></div>
           <div class="sh-bar-track"><div class="sh-bar-fill" style="width:${Math.round(cashOut/maxIo*100)}%;background:#f0544f"></div></div>
         </div>
-        <div class="sh-db-grid2" style="margin:0">
-          <div style="background:#f8fafc;padding:8px 10px;border-radius:6px"><small class="sub-t">${mbhTxt('利润（应收口径）', 'Profit (Accrual)', 'Faida (Mauzo)')}</small><div style="font-weight:700;font-size:15px">${money(salesTot - cashOut)}</div></div>
-          <div style="background:#f8fafc;padding:8px 10px;border-radius:6px"><small class="sub-t">${mbhTxt('利润（实收口径）', 'Profit (Cash)', 'Faida (Taslimu)')}</small><div style="font-weight:700;font-size:15px">${money(cashIn - cashOut)}</div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid #f2f3f5;padding-top:10px">
+          <div><small class="sub-t">${mbhTxt('利润（应收口径）', 'Profit (Accrual)', 'Faida (Mauzo)')}</small><div style="font-weight:700;font-size:16px;margin-top:2px">${money(salesTot - cashOut)}</div></div>
+          <div style="border-left:1px solid #f2f3f5;padding-left:12px"><small class="sub-t">${mbhTxt('利润（实收口径）', 'Profit (Cash)', 'Faida (Taslimu)')}</small><div style="font-weight:700;font-size:16px;margin-top:2px">${money(cashIn - cashOut)}</div></div>
         </div>
       </div>
-      <div class="card" style="padding:14px 16px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div class="c6-flat">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
           <span style="font-size:13.5px;font-weight:700;border-left:3px solid #2f7de1;padding-left:8px">${mbhTxt('资金账户与应收应付', 'Accounts & AR/AP', 'Akaunti na Madeni')}</span>
           <a class="link" style="font-size:12px" onclick="openZwNetWorthModal()">${mbhTxt('净资产', 'Net Worth', 'Thamani Halisi')} ›</a>
         </div>
-        <div class="sh-db-grid2" style="margin-bottom:8px">
-          <div style="background:#fff7e6;padding:8px 10px;border-radius:6px;cursor:pointer" onclick="ui.finTab='recv';go('finance')"><small style="color:#b45309">${mbhTxt('应收账款', 'Receivables', 'AR')}</small><div style="font-weight:800;font-size:16px;color:#b45309">${moneyK(recv)}</div></div>
-          <div style="background:#fdeeee;padding:8px 10px;border-radius:6px;cursor:pointer" onclick="ui.finTab='pay';go('finance')"><small style="color:#dc2626">${mbhTxt('应付账款', 'Payables', 'AP')}</small><div style="font-weight:800;font-size:16px;color:#dc2626">${moneyK(pay)}</div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;border-bottom:1px solid #f2f3f5;padding-bottom:10px;margin-bottom:8px">
+          <div style="cursor:pointer" onclick="ui.finTab='recv';go('finance')"><small style="color:#b45309">${mbhTxt('应收账款', 'Receivables', 'AR')}</small><div style="font-weight:800;font-size:17px;color:#b45309;margin-top:2px">${moneyK(recv)}</div></div>
+          <div style="cursor:pointer;border-left:1px solid #f2f3f5;padding-left:12px" onclick="ui.finTab='pay';go('finance')"><small style="color:#dc2626">${mbhTxt('应付账款', 'Payables', 'AP')}</small><div style="font-weight:800;font-size:17px;color:#dc2626;margin-top:2px">${moneyK(pay)}</div></div>
         </div>
-        ${accts.map(a => `<div class="sh-acct-pill" onclick="ui.finTab='acct';go('finance')"><span style="display:flex;align-items:center;gap:8px">${zwAcctIcon(a)}<span>${zwFmtAcctLabel(a)}</span></span><b>${money(typeof acctBal === 'function' ? acctBal(a.id) : (a.opening || 0))}</b></div>`).join('')}
+        ${accts.map(a => `<div class="sh-acct-pill" style="border:0;border-bottom:1px solid #f4f5f7;border-radius:0;margin:0;padding:6px 4px" onclick="ui.finTab='acct';go('finance')"><span style="display:flex;align-items:center;gap:8px">${zwAcctIcon(a)}<span>${zwFmtAcctLabel(a)}</span></span><b>${money(typeof acctBal === 'function' ? acctBal(a.id) : (a.opening || 0))}</b></div>`).join('')}
       </div>
     </div>
-    <div class="sh-db-grid3">
-      <div class="card" style="padding:14px 16px;cursor:pointer" onclick="ui.finTab='recv';go('finance')">
-        <div style="font-size:13px;font-weight:700;margin-bottom:6px">${mbhTxt('回款进度', 'Collection Rate', 'Kiwango cha Ukusanyaji')}</div>
-        <div style="font-size:24px;font-weight:800;color:#2f7de1">${pct}%</div>
-        <div class="sh-bar-track" style="margin-top:6px"><div class="sh-bar-fill" style="width:${pct}%;background:#2f7de1"></div></div>
+    <div class="sh-db-grid2">
+      <div class="c6-flat" style="cursor:pointer" onclick="ui.finTab='recv';go('finance')">
+        <div style="font-size:13.5px;font-weight:700;margin-bottom:10px;border-left:3px solid #2f7de1;padding-left:8px">${mbhTxt('回款仪表盘', 'Collection Gauge', 'Kipimo cha Ukusanyaji')}</div>
+        <div class="c6-gauge-wrap">
+          <svg id="c6ColGauge" width="136" height="78" viewBox="0 0 136 78" aria-label="Collection Rate Gauge">
+            <path d="M 16 66 A 52 52 0 0 1 120 66" fill="none" stroke="#eef1f5" stroke-width="11" stroke-linecap="round"/>
+            <path d="M 16 66 A 52 52 0 0 1 120 66" fill="none" stroke="${pct >= 80 ? '#2eab66' : pct >= 40 ? '#2f7de1' : '#f5a623'}" stroke-width="11" stroke-linecap="round" stroke-dasharray="${gDash} ${gLen}"/>
+            <text x="68" y="60" text-anchor="middle" font-size="20" font-weight="800" fill="#222">${pct}%</text>
+          </svg>
+          <div class="c6-gauge-meta">
+            <div>${mbhTxt('本月已收', 'Cash In')}: <b style="color:#2eab66">${moneyK(cashIn)}</b></div>
+            <div>${mbhTxt('本月签单', 'Sales Total')}: <b>${moneyK(salesTot)}</b></div>
+            <small class="sub-t">${salesTot > 0 ? mbhTxt('实收 / 签单 实时比例', 'Cash In / Sales ratio') : mbhTxt('本月暂无签单', 'No sales this month')}</small>
+          </div>
+        </div>
       </div>
-      <div class="card" style="padding:14px 16px;cursor:pointer" onclick="go('inventory')">
-        <div style="font-size:13px;font-weight:700;margin-bottom:6px">${mbhTxt('库存总值 / 预警', 'Inventory Value / Low', 'Thamani ya Hisa')}</div>
-        <div style="font-size:20px;font-weight:800;color:#333">${moneyK(invVal)}</div>
-        <small class="sub-t">${lowCnt} ${mbhTxt('项低库存预警', 'low stock alerts', 'tahadhari za hisa')}</small>
+      <div class="c6-flat" style="cursor:pointer" onclick="go('finance')">
+        <div style="font-size:13.5px;font-weight:700;margin-bottom:10px;border-left:3px solid #2f7de1;padding-left:8px">${mbhTxt('预算执行环', 'Budget Ring', 'Mzunguko wa Bajeti')}</div>
+        <div class="c6-gauge-wrap">
+          <svg id="c6BudgetRing" width="102" height="102" viewBox="0 0 102 102" aria-label="Budget Ring">
+            <circle cx="51" cy="51" r="40" fill="none" stroke="#eef1f5" stroke-width="10"/>
+            ${hasBudget ? `<circle cx="51" cy="51" r="40" fill="none" stroke="${budgetPct > 90 ? '#f0544f' : '#2f7de1'}" stroke-width="10" stroke-linecap="round" transform="rotate(-90 51 51)" stroke-dasharray="${rDash} ${rLen}"/>` : ''}
+            <text x="51" y="55" text-anchor="middle" font-size="${hasBudget ? '18' : '11'}" font-weight="700" fill="${hasBudget ? '#222' : '#999'}">${hasBudget ? budgetPct + '%' : mbhTxt('未设', 'N/A')}</text>
+          </svg>
+          <div class="c6-gauge-meta">
+            ${hasBudget
+              ? `<div>${mbhTxt('本月支出', 'Cash Out')}: <b style="color:#f0544f">${moneyK(cashOut)}</b></div>
+                 <div>${mbhTxt('本月预算', 'Budget')}: <b>${moneyK(budgetTot)}</b></div>
+                 <small class="sub-t">${mbhTxt('真实支出 / 预算', 'Actual / Budget')}</small>`
+              : `<div style="color:#888;font-weight:600">${mbhTxt('暂无预算', 'No budget configured', 'Hakuna bajeti')}</div>
+                 <small class="sub-t">${mbhTxt('未配置预算前不显示估算值', 'No estimated values shown without real budget')}</small>`}
+          </div>
+        </div>
       </div>
-      <div class="card" style="padding:14px 16px;cursor:pointer" onclick="openZwRemindersModal()">
-        <div style="font-size:13px;font-weight:700;margin-bottom:6px">${mbhTxt('待办提醒与订阅到期', 'Reminders & Subscriptions', 'Tahadhari na Usajili')}</div>
-        <div style="font-size:20px;font-weight:800;color:#f0544f">${Number(ui.zwReminderCount || 0)}</div>
-        <small class="sub-t">${mbhTxt('点击查看逾期与审批下钻', 'Click to inspect overdue & approvals', 'Bofya kuona tahadhari')}</small>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+      <div class="c6-subdued" onclick="go('inventory')">
+        <span>${mbhTxt('库存总值', 'Inventory Value', 'Thamani ya Hisa')}: <b style="color:#333">${moneyK(invVal)}</b></span>
+        <span style="color:${lowCnt > 0 ? '#b45309' : '#666'}">${lowCnt} ${mbhTxt('项低库存预警', 'low stock alerts', 'tahadhari za hisa')} ›</span>
+      </div>
+      <div class="c6-subdued" onclick="openZwRemindersModal()">
+        <span>${mbhTxt('待办提醒与订阅到期', 'Reminders & Subscriptions', 'Tahadhari na Usajili')}</span>
+        <span style="color:#f0544f;font-weight:700">${Number(ui.zwReminderCount || 0)} ›</span>
       </div>
     </div>`;
   view.prepend(root);
