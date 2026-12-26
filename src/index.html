@@ -1116,6 +1116,19 @@ nav{padding:2px 8px}
   .m93-listbar input{flex:1;min-width:0;height:38px;border:1px solid #e5e7eb;border-radius:8px;padding:0 10px;font-size:14px;background:#f5f6f8}
   .m93-listbar .btn{min-height:38px;padding:0 10px;flex-shrink:0}
   body.m93-filt-collapsed #view .toolbar,body.m93-filt-collapsed #view .status-pills,body.m93-filt-collapsed #view .pills{display:none!important}
+  /* mobile93-nudge2: ultra-clean single-layer mobile list pages */
+  body.m93-filt-collapsed #view .page-head,
+  body.m93-filt-collapsed #view .grid.g4,
+  body.m93-filt-collapsed #view .grid.g5,
+  body.m93-filt-collapsed #view .grid.g3,
+  body.m93-filt-collapsed #view .bulkbar{display:none!important}
+  body.m93-filt-collapsed #view .tabs,
+  body.m93-filt-collapsed #view .chips{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none!important;white-space:nowrap!important;gap:6px!important;padding:6px 10px!important;margin:0!important}
+  body.m93-filt-collapsed #view .tabs::-webkit-scrollbar,
+  body.m93-filt-collapsed #view .chips::-webkit-scrollbar{display:none!important}
+  body.m93-filt-collapsed #view .tabs > *,
+  body.m93-filt-collapsed #view .chips > *{flex:0 0 auto!important}
+  body.m93-filt-collapsed #view .card{margin:0!important;border-radius:0!important;border-left:0!important;border-right:0!important}
   #modal .m-foot.m93-two-only > :not(.m93-keep){display:none!important}
   #modal .m-foot.m93-two-only > .m93-keep{flex:1!important;min-height:46px!important;font-size:15px!important;font-weight:600!important}
 }

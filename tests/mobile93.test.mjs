@@ -41,4 +41,6 @@ test('mobile93-nudge: forced mbhWrap landing, single-row mobile list bar, and 2-
   assert.match(html, /function streamlineMobileOrderFooter\(\)/);
   assert.match(html, /m93-two-only/);
   assert.match(html, /m93-filt-collapsed/);
+  assert.match(html, /mobile93-nudge2: ultra-clean single-layer mobile list pages/);
+  assert.match(html, /body\.m93-filt-collapsed #view \.bulkbar\{display:none!important\}/);
 });
