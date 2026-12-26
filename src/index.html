@@ -1068,8 +1068,12 @@ nav{padding:2px 8px}
   body.l95-single #view .grid.g3,
   body.l95-single #view .bulkbar{display:none!important}
   body.l95-single #view.l95-bulk-on .bulkbar{display:flex!important}
-  body.l95-single #shListBar{display:flex!important;position:sticky;top:76px;z-index:20}
+  body.l95-single #shListBar{display:flex!important;position:static!important;margin:0 0 10px 0!important;z-index:1!important}
   body.l95-single #view .tabs{margin:0 0 8px 0!important;padding:0!important}
+  .sh-tabbar{position:sticky!important;top:44px!important;z-index:30!important;background:#fff!important}
+  .content{padding:16px 16px 24px!important;margin-top:0!important}
+  .content .page-head{margin-top:0!important;padding-top:2px!important}
+  .content .table-wrap thead th{position:static!important;z-index:1!important}
   #view table tbody tr{cursor:pointer}
   /* legacy95: full-page desktop segmented order form */
   .l95-fp{position:fixed;inset:44px 0 0 120px;background:#f5f6f8;z-index:88;display:flex;flex-direction:column;overflow:hidden}
@@ -1166,8 +1170,14 @@ nav{padding:2px 8px}
  .sh-listbar{height:40px;background:#fff;border:1px solid #eee;border-radius:6px;display:flex;align-items:center;gap:8px;padding:0 10px;margin-bottom:10px}
  .sh-listbar select{height:28px;border:1px solid #d9d9d9;border-radius:4px;font-size:12.5px}
  .sh-listbar .sp{flex:1}.sh-add{color:#2f7de1;font-weight:600;cursor:pointer;font-size:13px;background:none;border:0}
- .modal .m-foot{position:sticky;bottom:0;background:#fff;border-top:1px solid #eee}
- .modal .field{display:flex;align-items:center;gap:8px}.modal .field>span{width:90px;text-align:right;flex-shrink:0;font-size:12.5px;color:#555}
+ .modal .m-body{padding:16px 20px 26px!important}
+ .modal .m-foot{position:sticky;bottom:0;background:#fff;border-top:1px solid #eee;z-index:6!important}
+ .modal .form-grid{display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px 20px!important;align-items:center!important}
+ .modal .field{display:flex!important;flex-direction:row!important;align-items:center!important;gap:10px!important;min-width:0!important;margin:0!important}
+ .modal .field>span{width:118px!important;flex:0 0 118px!important;text-align:right!important;font-size:12.5px!important;color:#555!important;line-height:1.3!important;margin:0!important;white-space:normal!important;word-break:break-word!important}
+ .modal .field>input,.modal .field>select,.modal .field>textarea,.modal .field>.combo{flex:1 1 auto!important;min-width:0!important;width:100%!important}
+ .modal .field>input,.modal .field>select{height:32px!important}
+ .modal .field.span2,.modal .field.span1{grid-column:1 / -1!important}
  .tbl thead th{background:#f7f8fa;height:40px;font-size:12.5px;color:#555}
  .tbl td{height:38px;font-size:13px}
 }
@@ -2664,7 +2674,7 @@ function catStats(orders) {
 const ENT = {
   products: {title:'商品', fields:[
     {n:'sku', l:'商品编码', ph:'留空自动生成，例如 P20261114-001'}, {n:'name', l:'商品名称', req:1, span:1}, {n:'spec', l:'规格型号', span:1}, {n:'color', l:'颜色（选填）', ph:'例如 黑色、白色、深蓝'}, {n:'brand', l:'品牌（选填）', ph:'例如 华为、得力'},
-    {n:'category', l:'商品分类', type:'combo', opts:cats, ph:'可选择或直接输入'}, {n:'unit', l:'基本单位（库存、成本按它核算）', req:1, type:'combo', opts:units, def:defaultProdUnit},
+    {n:'category', l:'商品分类', type:'combo', opts:cats, ph:'可选择或直接输入'}, {n:'unit', l:'基本单位', req:1, type:'combo', opts:units, def:defaultProdUnit, ph:'库存、成本按它核算，如 个/箱/kg'},
     {n:'cost', l:'成本价（本位币）', type:'number', costOnly:1, ph:'选填，不填按 0'}, {n:'price', l:'销售价（销售币种）', type:'number', money:1, ph:'选填，不填按 0'},
     {n:'incomeCategory', l:'收入类别（选填）', ph:'例如：商品销售收入'}, {n:'costCategory', l:'成本类别（选填）', ph:'例如：主营业务成本'},
     {n:'stock', l:'期初库存', type:'number', def:0, lockOnEdit:1}, {n:'safety', l:'安全库存', type:'number', def:10},
@@ -24343,22 +24353,39 @@ const SH_MODS = [
   { id: 'set', zh: '设置', en: 'Settings', sw: 'Mipangilio', go: 'settings', pages: ['settings','feedback'] },
 ];
 const SH_PAGE_LABELS = {
-  dashboard: ['看板', 'Dashboard', 'Dashibodi'],
-  sales: ['销售', 'Sales', 'Mauzo'],
-  purchase: ['采购', 'Purchasing', 'Ununuzi'],
-  inventory: ['库存', 'Inventory', 'Hisa'],
-  products: ['商品', 'Products', 'Bidhaa'],
-  customers: ['客户', 'Customers', 'Wateja'],
-  suppliers: ['供应商', 'Suppliers', 'Wasambazaji'],
-  finance: ['财务', 'Finance', 'Fedha'],
-  reports: ['报表', 'Reports', 'Ripoti'],
-  projects: ['项目', 'Projects', 'Miradi'],
-  contracts: ['合同', 'Contracts', 'Mikataba'],
-  hr: ['人事', 'HR', 'Wafanyakazi'],
-  leave: ['请假', 'Leave', 'Likizo'],
-  settings: ['设置', 'Settings', 'Mipangilio'],
-  feedback: ['关于', 'About', 'Kuhusu'],
+  dashboard: ['工作台', 'Dashboard', 'Dashibodi'],
+  sales: ['销售管理', 'Sales', 'Mauzo'],
+  purchase: ['采购管理', 'Purchasing', 'Ununuzi'],
+  purchaseRequests: ['采购申请', 'Purchase Requests', 'Maombi ya Ununuzi'],
+  inventory: ['库存管理', 'Inventory', 'Hisa'],
+  products: ['商品管理', 'Products', 'Bidhaa'],
+  shipping: ['物流运费', 'Shipping', 'Usafirishaji'],
+  customers: ['客户管理', 'Customers', 'Wateja'],
+  suppliers: ['供应商管理', 'Suppliers', 'Wasambazaji'],
+  finance: ['财务管理', 'Finance', 'Fedha'],
+  accounting: ['多分录核算', 'GL Accounting', 'Uhasibu wa GL'],
+  expenses: ['报销管理', 'Expenses', 'Gharama'],
+  reports: ['统计报表', 'Reports', 'Ripoti'],
+  projects: ['项目管理', 'Projects', 'Miradi'],
+  contracts: ['合同管理', 'Contracts', 'Mikataba'],
+  production: ['生产订单', 'Production', 'Uzalishaji'],
+  engjobs: ['工程结算', 'Engineering Jobs', 'Kazi za Uhandisi'],
+  repairs: ['维修工单', 'Repairs', 'Matengenezo'],
+  agri: ['农业 / 粮食', 'Agri / Grain', 'Kilimo'],
+  myLeaves: ['我的请假', 'My Leaves', 'Likizo Zangu'],
+  office: ['行政办公', 'Office Admin', 'Ofisi'],
+  employees: ['人事管理', 'HR & Staff', 'Wafanyakazi'],
+  hr: ['人事管理', 'HR', 'Wafanyakazi'],
+  leave: ['我的请假', 'My Leaves', 'Likizo Zangu'],
+  settings: ['系统设置', 'Settings', 'Mipangilio'],
+  feedback: ['联系我们', 'Contact Us', 'Wasiliana Nasi'],
 };
+function syncSidebarActive(pageId) {
+  if (!pageId) return;
+  document.querySelectorAll('#nav .nav-item').forEach(el => {
+    el.classList.toggle('on', el.dataset.id === pageId);
+  });
+}
 function shActiveMod(p) {
   for (const m of SH_MODS) if (m.pages.includes(p)) return m.id;
   return 'biz';
@@ -24551,10 +24578,12 @@ function refreshShell6Header() {
   const tb = document.getElementById('shTabBar');
   if (tb) {
     tb.innerHTML = SH_OPEN_TABS.map(id => {
-      const lbl = SH_PAGE_LABELS[id] ? mbhTxt(...SH_PAGE_LABELS[id]) : id;
+      const navItem = typeof NAV !== 'undefined' ? NAV.find(n => n.id === id) : null;
+      const lbl = SH_PAGE_LABELS[id] ? mbhTxt(...SH_PAGE_LABELS[id]) : (navItem?.label || id);
       return `<div class="sh-tab ${id === p ? 'active' : ''}" data-sh-tab="${esc(id)}"><span>${esc(lbl)}</span>${SH_OPEN_TABS.length > 1 ? `<span class="sh-tx" data-sh-close="${esc(id)}">×</span>` : ''}</div>`;
     }).join('');
   }
+  syncSidebarActive(p);
   const remDot = document.getElementById('shRemDot');
   if (remDot && Number(ui.zwReminderCount || 0) > 0) {
     remDot.textContent = ui.zwReminderCount > 99 ? '99+' : String(ui.zwReminderCount);
@@ -25088,6 +25117,7 @@ setInterval(() => { try { ensureMobileListBar(); streamlineMobileOrderFooter(); 
 /* === legacy95: Full-Page Desktop Segmented Card Order Form & Delegated Row-Click Right Drawer === */
 function openShFullPageOrderForm(kind = 'sales', id = null, preset = null) {
   const isP = kind === 'purchase';
+  syncSidebarActive(isP ? 'purchase' : 'sales');
   const existing = id ? (isP ? (db.purchases || []) : (db.sales || [])).find(x => x.id === id) : null;
   const parties = isP ? (db.suppliers || []) : (db.customers || []);
   const whs = db.warehouses || [];
