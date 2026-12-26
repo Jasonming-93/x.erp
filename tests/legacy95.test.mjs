@@ -17,7 +17,7 @@ test('legacy95 1: order-level multi-ledger physical isolation covers sales, purc
   assert.match(srv, /if \(kind === 'sales' \|\| kind === 'purchase'\) assertLedgerAllowed\(o, C\.title\);/);
   assert.doesNotMatch(html, /销售\/采购订单级暂未全模块隔离/);
   assert.doesNotMatch(html, /sales\/purchase orders are NOT yet fully isolated/);
-  assert.match(html, /多账套物理隔离已开启/);
+  assert.match(html, /物理隔离已开启/);
 });
 
 test('legacy95 2: narrow-screen (<=768px) subscriptions render stacked cards without table scroll', () => {
@@ -28,15 +28,25 @@ test('legacy95 2: narrow-screen (<=768px) subscriptions render stacked cards wit
 });
 
 test('legacy95 3: desktop single-layer list toolbar + 460px filter drawer covers date & keyword', () => {
-  assert.match(html, /body\.l95-single #view \.toolbar/);
+  assert.match(html, /body\.l95-single #view \.page-head,/);
+  assert.match(html, /body\.l95-single #view \.toolbar,/);
+  assert.match(html, /body\.l95-single #view \.bulkbar\{display:none!important\}/);
   assert.match(html, /id="shFdf"/);
   assert.match(html, /id="shFdt"/);
   assert.match(html, /suppliers:\['供应商','Suppliers'\]/);
   assert.match(html, /contracts:\['合同','Contracts'\]/);
 });
 
-test('legacy95 4: desktop full-page segmented order form has Cancel, Save & New, Save and editable line items', () => {
+test('legacy95 4: desktop full-page segmented order form has all fields, Cancel, Save & New, Save and editable line items', () => {
   assert.match(html, /function openShFullPageOrderForm\(kind = 'sales', id = null, preset = null\)/);
+  assert.match(html, /id="l95Salesman"/);
+  assert.match(html, /id="l95ExtNo"/);
+  assert.match(html, /id="l95Proj"/);
+  assert.match(html, /id="l95Ct"/);
+  assert.match(html, /id="l95TaxMode"/);
+  assert.match(html, /id="l95Dep"/);
+  assert.match(html, /id="l95DepAcct"/);
+  assert.match(html, /id="l95Addr"/);
   assert.match(html, /id="l95AddLine"/);
   assert.match(html, /id="l95Cancel"/);
   assert.match(html, /id="l95SaveNew"/);

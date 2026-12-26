@@ -1057,14 +1057,19 @@ nav{padding:2px 8px}
   .btn.primary:hover{background:#1f6ac9!important}
   .sh-fab-yellow{position:fixed;right:20px;bottom:22px;width:44px;height:44px;border-radius:50%;background:#ffc93c;color:#333;font-size:20px;font-weight:700;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:50;cursor:pointer;border:0}
   .sh-fab-yellow:hover{filter:brightness(.96)}
-  /* legacy95: desktop single-layer list pages (hide duplicate toolbar/KPI stack when shListBar active) */
-  body.l95-single #view .page-head p,
+  /* legacy95-nudge: TRUE desktop single-layer list pages (hide page-head/KPI/pills/bulkbar/old toolbar; show shListBar at top) */
+  body.l95-single #view .page-head,
   body.l95-single #view .toolbar,
   body.l95-single #view .status-pills,
-  body.l95-single #view .pills{display:none!important}
+  body.l95-single #view .pills,
+  body.l95-single #view .chips,
   body.l95-single #view .grid.g4,
-  body.l95-single #view .grid.g5{gap:8px!important;margin-bottom:8px!important}
-  body.l95-single #view .kpi{padding:10px 12px!important}
+  body.l95-single #view .grid.g5,
+  body.l95-single #view .grid.g3,
+  body.l95-single #view .bulkbar{display:none!important}
+  body.l95-single #view.l95-bulk-on .bulkbar{display:flex!important}
+  body.l95-single #shListBar{display:flex!important;position:sticky;top:76px;z-index:20}
+  body.l95-single #view .tabs{margin:0 0 8px 0!important;padding:0!important}
   #view table tbody tr{cursor:pointer}
   /* legacy95: full-page desktop segmented order form */
   .l95-fp{position:fixed;inset:44px 0 0 120px;background:#f5f6f8;z-index:88;display:flex;flex-direction:column;overflow:hidden}
@@ -24789,10 +24794,7 @@ async function openZwLedgersManagerModal(tab = 'active') {
       ${!l.isDefault ? `<button type="button" class="btn sm" data-lg-toggle="${esc(l.id)}" data-lg-dis="${l.disabled ? '0' : '1'}">${l.disabled ? mbhTxt('启用', 'Enable', 'Washa') : mbhTxt('停用', 'Disable', 'Zima')}</button>` : ''}
     </td>
   </tr>`).join('') || `<tr><td colspan="5"><div class="empty">${mbhTxt('暂无账本', 'No ledgers', 'Hakuna daftari')}</div></td></tr>`;
-  openModal(`${modalHead(mbhTxt('账本管理 / 公司管理', 'Ledger & Company Management', 'Usimamizi wa Daftari'))}<div class="m-body">
-    <div style="background:#eaf7ef;border:1px solid #bbf7d0;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;color:#166534">
-      ${mbhTxt('多账套物理隔离已开启：销售订单（sales）、采购订单（purchases）、财务流水（finance）及看板/提醒汇总均按账套隔离，跨账套直访拦截 404；商品/客户/供应商等基础档案跨账套共享。', 'Multi-ledger isolation active: sales orders, purchase orders, finance entries, and dashboard/reminder summaries are strictly isolated per ledger (cross-ledger ID access returns 404). Master catalogs (products/customers/suppliers) are shared across ledgers.', 'Utengano wa daftari umewashwa: mauzo, ununuzi, fedha na muhtasari zimetengwa kwa daftari (404 kwa ufikiaji wa daftari lingine).')}
-    </div>
+  openModal(`${modalHead(mbhTxt('账本管理 / 公司管理', 'Ledger & Company Management', 'Usimamizi wa Daftari') + ' ' + badge(mbhTxt('物理隔离已开启', 'Isolation On'), 'green'))}<div class="m-body">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
       <div class="ops" style="gap:6px">
         <button type="button" class="btn sm ${tab === 'active' ? 'primary' : ''}" onclick="openZwLedgersManagerModal('active')">${mbhTxt('正常', 'Active', 'Hai')}</button>
@@ -24919,8 +24921,7 @@ async function openZwLedgersManagerModal(tab='active'){
   ui.zwLedgers=d.items||[];
   const rows=ui.zwLedgers.filter(l=>tab==='disabled'?!!l.disabled:!l.disabled);
   const trs=rows.map(l=>`<tr><td><b>${esc(l.name)}</b> ${l.id===d.activeLedgerId?badge(mbhTxt('当前','Active'),'blue'):''}</td><td>${esc(l.companyName||db.settings?.company||'-')}</td><td>${esc(l.currency||baseCurrency())}</td><td>${esc(l.startDate||l.createdAt||'-')}</td><td class="num">${l.summary?.entryCount||0}</td><td><button class="btn sm primary" data-lg-enter="${esc(l.id)}">${mbhTxt('进入','Enter')}</button> <button class="btn sm" data-lg-edit="${esc(l.id)}">${mbhTxt('编辑','Edit')}</button> ${!l.isDefault?`<button class="btn sm" data-lg-toggle="${esc(l.id)}" data-lg-dis="${l.disabled?'0':'1'}">${l.disabled?mbhTxt('启用','Enable'):mbhTxt('停用','Disable')}</button>`:''}</td></tr>`).join('')||`<tr><td colspan="6"><div class="empty">${mbhTxt('暂无账本','No ledgers')}</div></td></tr>`;
-  openModal(`${modalHead(mbhTxt('账本管理 / 公司管理','Ledger & Company Management'))}<div class="m-body">
-   <div style="background:#eaf7ef;border:1px solid #bbf7d0;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;color:#166534">${mbhTxt('多账套物理隔离已开启：sales / purchases / finance 与看板汇总均按账套隔离，跨账套访问拦截 404；基础档案共享。','Multi-ledger isolation active: sales, purchases, finance, and summaries are isolated per ledger (cross-ledger access returns 404). Master catalogs shared.')}</div>
+  openModal(`${modalHead(mbhTxt('账本管理 / 公司管理', 'Ledger & Company Management') + ' ' + badge(mbhTxt('物理隔离已开启', 'Isolation On'), 'green'))}<div class="m-body">
    <div style="display:flex;justify-content:space-between;margin-bottom:8px"><div class="ops"><button class="btn sm ${tab==='active'?'primary':''}" onclick="openZwLedgersManagerModal('active')">${mbhTxt('正常','Active')}</button><button class="btn sm ${tab==='disabled'?'primary':''}" onclick="openZwLedgersManagerModal('disabled')">${mbhTxt('停用','Disabled')}</button></div><button class="btn primary sm" id="shLgCreateBtn">+ ${mbhTxt('创建账本','Create Ledger')}</button></div>
    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>${mbhTxt('账套名','Ledger')}</th><th>${mbhTxt('公司名','Company')}</th><th>${mbhTxt('本币','Currency')}</th><th>${mbhTxt('初始日期','Start Date')}</th><th class="num">${mbhTxt('流水','Entries')}</th><th>${mbhTxt('操作','Actions')}</th></tr></thead><tbody>${trs}</tbody></table></div>
    <div id="shLgForm"></div></div><div class="m-foot"><button class="btn" data-act="closeModal">${mbhTxt('关闭','Close')}</button></div>`,'lg');
@@ -25097,10 +25098,18 @@ function openShFullPageOrderForm(kind = 'sales', id = null, preset = null) {
     date: preset?.date || existing?.date || today(),
     wh: preset?.wh || existing?.wh || (whs[0]?.id || ''),
     currency: defCur,
+    salesman: existing?.salesman || (ME?.name || ''),
+    extNo: existing?.extNo || existing?.customerOrderNo || '',
+    projectId: existing?.projectId || '',
+    contractId: existing?.contractId || '',
+    taxMode: existing?.taxMode || 'exclusive',
+    deposit: Number(existing?.deposit) || 0,
+    depositAccount: existing?.depositAccount || ((db.accounts || [])[0]?.id || ''),
+    address: existing?.address || '',
     remark: existing?.remark || '',
     discount: Number(existing?.discount) || 0,
     shippingFee: Number(existing?.shippingFee) || 0,
-    items: existing?.items?.length ? existing.items.map(i => ({ productId: i.productId, qty: +i.qty || 1, price: +i.price || 0 })) : [{ productId: prods[0]?.id || '', qty: 1, price: prods[0] ? +(isP ? prods[0].cost : prods[0].price) || 0 : 0 }],
+    items: existing?.items?.length ? existing.items.map(i => ({ productId: i.productId, qty: +i.qty || 1, price: +i.price || 0, tax: Number(i.tax) || 0 })) : [{ productId: prods[0]?.id || '', qty: 1, price: prods[0] ? +(isP ? prods[0].cost : prods[0].price) || 0 : 0, tax: 0 }],
   };
   document.getElementById('l95Fp')?.remove();
   const el = document.createElement('div');
@@ -25108,6 +25117,9 @@ function openShFullPageOrderForm(kind = 'sales', id = null, preset = null) {
   el.className = 'l95-fp';
   const partyOpts = parties.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
   const whOpts = whs.map(w => `<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');
+  const projOpts = `<option value="">${mbhTxt('不关联项目','No Project')}</option>` + (db.projects || []).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  const ctOpts = `<option value="">${mbhTxt('不关联合同','No Contract')}</option>` + (db.contracts || []).map(c => `<option value="${esc(c.id)}">${esc(c.no || c.title || c.id)}</option>`).join('');
+  const acctOptsHtml = (db.accounts || []).filter(a => !a.off).map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
   const prodOpts = sel => prods.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)} (${esc(p.sku || '')})</option>`).join('');
   const renderForm = () => {
     const subTot = state.items.reduce((s, i) => s + (+i.qty || 0) * (+i.price || 0), 0);
@@ -25124,33 +25136,49 @@ function openShFullPageOrderForm(kind = 'sales', id = null, preset = null) {
           <div class="sh-form-row"><label><span style="color:#f0544f">*</span> ${mbhTxt('单据日期', 'Order Date')}</label><input id="l95Date" type="date" value="${esc(state.date)}"></div>
           <div class="sh-form-row"><label>${mbhTxt('仓库', 'Warehouse')}</label><select id="l95Wh">${whOpts}</select></div>
           <div class="sh-form-row"><label>${mbhTxt('币种', 'Currency')}</label><select id="l95Cur"><option value="KES">KES</option><option value="USD">USD</option><option value="CNY">CNY</option></select></div>
-          <div class="sh-form-row" style="grid-column:1 / -1"><label>${mbhTxt('备注', 'Remarks')}</label><input id="l95Remark" value="${esc(state.remark)}" placeholder="${mbhTxt('选填备注', 'Optional note')}"></div>
+          <div class="sh-form-row"><label>${mbhTxt(isP ? '采购员' : '业务员', isP ? 'Buyer' : 'Salesperson')}</label><input id="l95Salesman" value="${esc(state.salesman)}"></div>
+          <div class="sh-form-row"><label>${mbhTxt('外部单号', 'External PO#')}</label><input id="l95ExtNo" value="${esc(state.extNo)}" placeholder="${mbhTxt('客户订单号 / 参考号','Ref No.')}"></div>
+          <div class="sh-form-row"><label>${mbhTxt('关联项目', 'Project')}</label><select id="l95Proj">${projOpts}</select></div>
+          <div class="sh-form-row"><label>${mbhTxt('关联合同', 'Contract')}</label><select id="l95Ct">${ctOpts}</select></div>
         </div>
       </div>
       <div class="sh-form-sec">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px">
           <div class="sh-form-sec-h" style="margin:0">${mbhTxt('商品明细', 'Line Items')}</div>
-          <button type="button" class="btn sm primary" id="l95AddLine">+ ${mbhTxt('添加商品行', 'Add Line')}</button>
+          <div style="display:flex;align-items:center;gap:8px">
+            <select id="l95TaxMode" class="inp" style="height:30px"><option value="exclusive">${mbhTxt('单价不含税','Tax Exclusive')}</option><option value="inclusive">${mbhTxt('单价含税','Tax Inclusive')}</option></select>
+            <button type="button" class="btn sm primary" id="l95AddLine">+ ${mbhTxt('添加商品行', 'Add Line')}</button>
+          </div>
         </div>
-        <div class="table-wrap"><table class="tbl compact"><thead><tr><th style="min-width:240px">${mbhTxt('商品', 'Product')}</th><th class="num" style="width:110px">${mbhTxt('数量', 'Qty')}</th><th class="num" style="width:130px">${mbhTxt('单价', 'Unit Price')}</th><th class="num" style="width:130px">${mbhTxt('小计', 'Subtotal')}</th><th style="width:70px">${mbhTxt('操作', 'Act')}</th></tr></thead><tbody>
+        <div class="table-wrap"><table class="tbl compact"><thead><tr><th style="min-width:220px">${mbhTxt('商品', 'Product')}</th><th class="num" style="width:100px">${mbhTxt('数量', 'Qty')}</th><th class="num" style="width:120px">${mbhTxt('单价', 'Unit Price')}</th><th class="num" style="width:90px">${mbhTxt('税率%', 'Tax%')}</th><th class="num" style="width:120px">${mbhTxt('小计', 'Subtotal')}</th><th style="width:56px">${mbhTxt('操作', 'Act')}</th></tr></thead><tbody>
         ${state.items.map((it, idx) => `<tr>
           <td><select class="inp" data-l95-p="${idx}" style="width:100%">${prodOpts(it.productId)}</select></td>
-          <td class="num"><input class="inp" type="number" min="0.01" step="any" data-l95-q="${idx}" value="${it.qty}" style="width:96px;text-align:right"></td>
-          <td class="num"><input class="inp" type="number" min="0" step="any" data-l95-pr="${idx}" value="${it.price}" style="width:116px;text-align:right"></td>
+          <td class="num"><input class="inp" type="number" min="0.01" step="any" data-l95-q="${idx}" value="${it.qty}" style="width:86px;text-align:right"></td>
+          <td class="num"><input class="inp" type="number" min="0" step="any" data-l95-pr="${idx}" value="${it.price}" style="width:106px;text-align:right"></td>
+          <td class="num"><input class="inp" type="number" min="0" max="100" step="any" data-l95-tx="${idx}" value="${it.tax || 0}" style="width:74px;text-align:right"></td>
           <td class="num"><b>${money((+it.qty || 0) * (+it.price || 0), state.currency)}</b></td>
           <td><button type="button" class="btn sm" data-l95-del="${idx}" style="color:#f0544f">×</button></td>
         </tr>`).join('')}
         </tbody></table></div>
       </div>
       <div class="sh-form-sec">
-        <div class="sh-form-sec-h">${mbhTxt('合计与结算', 'Totals & Settlement')}</div>
+        <div class="sh-form-sec-h">${mbhTxt('结算与收款', 'Settlement & Deposit')}</div>
         <div class="sh-form-grid">
           <div class="sh-form-row"><label>${mbhTxt('优惠/抹零', 'Discount')}</label><input id="l95Disc" type="number" min="0" step="any" value="${state.discount}"></div>
-          <div class="sh-form-row"><label>${mbhTxt('运费', 'Shipping')}</label><input id="l95Ship" type="number" min="0" step="any" value="${state.shippingFee}"></div>
+          <div class="sh-form-row"><label>${mbhTxt(isP ? '运杂费' : '运费', isP ? 'Freight' : 'Shipping')}</label><input id="l95Ship" type="number" min="0" step="any" value="${state.shippingFee}"></div>
+          ${!isP ? `<div class="sh-form-row"><label>${mbhTxt('已收定金', 'Deposit Paid')}</label><input id="l95Dep" type="number" min="0" step="any" value="${state.deposit}"></div>
+          <div class="sh-form-row"><label>${mbhTxt('定金账户', 'Deposit Acct')}</label><select id="l95DepAcct">${acctOptsHtml}</select></div>` : ''}
         </div>
         <div style="text-align:right;margin-top:12px;font-size:15px">
           ${mbhTxt('商品小计', 'Subtotal')}: <b>${money(subTot, state.currency)}</b> ·
           ${mbhTxt('应付/应收总额', 'Grand Total')}: <b style="font-size:22px;color:#2f7de1">${money(grand, state.currency)}</b>
+        </div>
+      </div>
+      <div class="sh-form-sec">
+        <div class="sh-form-sec-h">${mbhTxt('收货地址与备注附件', 'Address, Remarks & Attachments')}</div>
+        <div class="sh-form-grid">
+          <div class="sh-form-row" style="grid-column:1 / -1"><label>${mbhTxt('收货地址', 'Address')}</label><input id="l95Addr" value="${esc(state.address)}" placeholder="${mbhTxt('选填收货地址','Optional shipping address')}"></div>
+          <div class="sh-form-row" style="grid-column:1 / -1"><label>${mbhTxt('备注', 'Remarks')}</label><input id="l95Remark" value="${esc(state.remark)}" placeholder="${mbhTxt('选填备注', 'Optional note')}"></div>
         </div>
       </div>
     </div>
@@ -25162,20 +25190,32 @@ function openShFullPageOrderForm(kind = 'sales', id = null, preset = null) {
     el.querySelector('#l95Party').value = state.partyId;
     el.querySelector('#l95Wh').value = state.wh;
     el.querySelector('#l95Cur').value = state.currency;
+    el.querySelector('#l95Proj').value = state.projectId;
+    el.querySelector('#l95Ct').value = state.contractId;
+    el.querySelector('#l95TaxMode').value = state.taxMode;
+    if (el.querySelector('#l95DepAcct')) el.querySelector('#l95DepAcct').value = state.depositAccount;
     const syncTop = () => {
       state.partyId = el.querySelector('#l95Party').value;
       state.date = el.querySelector('#l95Date').value;
       state.wh = el.querySelector('#l95Wh').value;
       state.currency = el.querySelector('#l95Cur').value;
+      state.salesman = el.querySelector('#l95Salesman').value;
+      state.extNo = el.querySelector('#l95ExtNo').value;
+      state.projectId = el.querySelector('#l95Proj').value;
+      state.contractId = el.querySelector('#l95Ct').value;
+      state.taxMode = el.querySelector('#l95TaxMode').value;
+      state.address = el.querySelector('#l95Addr').value;
       state.remark = el.querySelector('#l95Remark').value;
       state.discount = Number(el.querySelector('#l95Disc').value) || 0;
       state.shippingFee = Number(el.querySelector('#l95Ship').value) || 0;
+      if (el.querySelector('#l95Dep')) state.deposit = Number(el.querySelector('#l95Dep').value) || 0;
+      if (el.querySelector('#l95DepAcct')) state.depositAccount = el.querySelector('#l95DepAcct').value;
     };
     el.querySelector('#l95FpClose').onclick = () => el.remove();
     el.querySelector('#l95Cancel').onclick = () => el.remove();
     el.querySelector('#l95AddLine').onclick = () => {
       syncTop();
-      state.items.push({ productId: prods[0]?.id || '', qty: 1, price: prods[0] ? +(isP ? prods[0].cost : prods[0].price) || 0 : 0 });
+      state.items.push({ productId: prods[0]?.id || '', qty: 1, price: prods[0] ? +(isP ? prods[0].cost : prods[0].price) || 0 : 0, tax: 0 });
       renderForm();
     };
     el.querySelectorAll('[data-l95-p]').forEach(s => s.onchange = () => {
@@ -25188,6 +25228,7 @@ function openShFullPageOrderForm(kind = 'sales', id = null, preset = null) {
     });
     el.querySelectorAll('[data-l95-q]').forEach(inp => inp.onchange = () => { syncTop(); state.items[+inp.dataset.l95Q].qty = Math.max(0.01, Number(inp.value) || 1); renderForm(); });
     el.querySelectorAll('[data-l95-pr]').forEach(inp => inp.onchange = () => { syncTop(); state.items[+inp.dataset.l95Pr].price = Math.max(0, Number(inp.value) || 0); renderForm(); });
+    el.querySelectorAll('[data-l95-tx]').forEach(inp => inp.onchange = () => { syncTop(); state.items[+inp.dataset.l95Tx].tax = Math.max(0, Math.min(100, Number(inp.value) || 0)); renderForm(); });
     el.querySelectorAll('[data-l95-del]').forEach(b => b.onclick = () => { syncTop(); if (state.items.length > 1) { state.items.splice(+b.dataset.l95Del, 1); renderForm(); } });
     const doSubmit = async keepOpen => {
       syncTop();
@@ -25196,7 +25237,9 @@ function openShFullPageOrderForm(kind = 'sales', id = null, preset = null) {
       if (!validItems.length) return toast(mbhTxt('请至少添加一条商品明细', 'Add at least one line item'), 'error');
       const payload = {
         partyId: state.partyId, date: state.date, wh: state.wh, currency: state.currency,
-        remark: state.remark, discount: state.discount, shippingFee: state.shippingFee,
+        salesman: state.salesman, extNo: state.extNo, projectId: state.projectId || undefined, contractId: state.contractId || undefined,
+        address: state.address, remark: state.remark, discount: state.discount, shippingFee: state.shippingFee,
+        deposit: !isP ? state.deposit : undefined, depositAccount: !isP ? state.depositAccount : undefined,
         items: validItems,
       };
       try {
