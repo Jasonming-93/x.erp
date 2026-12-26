@@ -25084,6 +25084,175 @@ function streamlineMobileOrderFooter() {
   }
 }
 setInterval(() => { try { ensureMobileListBar(); streamlineMobileOrderFooter(); } catch {} }, 400);
+/* === legacy95: Full-Page Desktop Segmented Card Order Form & Delegated Row-Click Right Drawer === */
+function openShFullPageOrderForm(kind = 'sales', id = null, preset = null) {
+  const isP = kind === 'purchase';
+  const existing = id ? (isP ? (db.purchases || []) : (db.sales || [])).find(x => x.id === id) : null;
+  const parties = isP ? (db.suppliers || []) : (db.customers || []);
+  const whs = db.warehouses || [];
+  const prods = db.products || [];
+  const defCur = preset?.currency || existing?.currency || baseCurrency() || 'KES';
+  const state = {
+    partyId: preset?.partyId || existing?.[isP ? 'supplierId' : 'customerId'] || (parties[0]?.id || ''),
+    date: preset?.date || existing?.date || today(),
+    wh: preset?.wh || existing?.wh || (whs[0]?.id || ''),
+    currency: defCur,
+    remark: existing?.remark || '',
+    discount: Number(existing?.discount) || 0,
+    shippingFee: Number(existing?.shippingFee) || 0,
+    items: existing?.items?.length ? existing.items.map(i => ({ productId: i.productId, qty: +i.qty || 1, price: +i.price || 0 })) : [{ productId: prods[0]?.id || '', qty: 1, price: prods[0] ? +(isP ? prods[0].cost : prods[0].price) || 0 : 0 }],
+  };
+  document.getElementById('l95Fp')?.remove();
+  const el = document.createElement('div');
+  el.id = 'l95Fp';
+  el.className = 'l95-fp';
+  const partyOpts = parties.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  const whOpts = whs.map(w => `<option value="${esc(w.id)}">${esc(w.name)}</option>`).join('');
+  const prodOpts = sel => prods.map(p => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)} (${esc(p.sku || '')})</option>`).join('');
+  const renderForm = () => {
+    const subTot = state.items.reduce((s, i) => s + (+i.qty || 0) * (+i.price || 0), 0);
+    const grand = Math.max(0, subTot - (+state.discount || 0) + (+state.shippingFee || 0));
+    el.innerHTML = `<div class="l95-fp-h">
+      <span>${existing ? mbhTxt(isP ? '编辑采购订单' : '编辑销售订单', isP ? 'Edit Purchase Order' : 'Edit Sales Order') : mbhTxt(isP ? '新建采购订单' : '新建销售订单', isP ? 'New Purchase Order' : 'New Sales Order')}${existing?.no ? ' · ' + esc(existing.no) : ''}</span>
+      <button type="button" class="btn sm" id="l95FpClose">${mbhTxt('返回列表', 'Back to List')}</button>
+    </div>
+    <div class="l95-fp-b">
+      <div class="sh-form-sec">
+        <div class="sh-form-sec-h">${mbhTxt('基本信息', 'Basic Information')}</div>
+        <div class="sh-form-grid">
+          <div class="sh-form-row"><label><span style="color:#f0544f">*</span> ${isP ? mbhTxt('供应商', 'Supplier') : mbhTxt('客户', 'Customer')}</label><select id="l95Party">${partyOpts}</select></div>
+          <div class="sh-form-row"><label><span style="color:#f0544f">*</span> ${mbhTxt('单据日期', 'Order Date')}</label><input id="l95Date" type="date" value="${esc(state.date)}"></div>
+          <div class="sh-form-row"><label>${mbhTxt('仓库', 'Warehouse')}</label><select id="l95Wh">${whOpts}</select></div>
+          <div class="sh-form-row"><label>${mbhTxt('币种', 'Currency')}</label><select id="l95Cur"><option value="KES">KES</option><option value="USD">USD</option><option value="CNY">CNY</option></select></div>
+          <div class="sh-form-row" style="grid-column:1 / -1"><label>${mbhTxt('备注', 'Remarks')}</label><input id="l95Remark" value="${esc(state.remark)}" placeholder="${mbhTxt('选填备注', 'Optional note')}"></div>
+        </div>
+      </div>
+      <div class="sh-form-sec">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div class="sh-form-sec-h" style="margin:0">${mbhTxt('商品明细', 'Line Items')}</div>
+          <button type="button" class="btn sm primary" id="l95AddLine">+ ${mbhTxt('添加商品行', 'Add Line')}</button>
+        </div>
+        <div class="table-wrap"><table class="tbl compact"><thead><tr><th style="min-width:240px">${mbhTxt('商品', 'Product')}</th><th class="num" style="width:110px">${mbhTxt('数量', 'Qty')}</th><th class="num" style="width:130px">${mbhTxt('单价', 'Unit Price')}</th><th class="num" style="width:130px">${mbhTxt('小计', 'Subtotal')}</th><th style="width:70px">${mbhTxt('操作', 'Act')}</th></tr></thead><tbody>
+        ${state.items.map((it, idx) => `<tr>
+          <td><select class="inp" data-l95-p="${idx}" style="width:100%">${prodOpts(it.productId)}</select></td>
+          <td class="num"><input class="inp" type="number" min="0.01" step="any" data-l95-q="${idx}" value="${it.qty}" style="width:96px;text-align:right"></td>
+          <td class="num"><input class="inp" type="number" min="0" step="any" data-l95-pr="${idx}" value="${it.price}" style="width:116px;text-align:right"></td>
+          <td class="num"><b>${money((+it.qty || 0) * (+it.price || 0), state.currency)}</b></td>
+          <td><button type="button" class="btn sm" data-l95-del="${idx}" style="color:#f0544f">×</button></td>
+        </tr>`).join('')}
+        </tbody></table></div>
+      </div>
+      <div class="sh-form-sec">
+        <div class="sh-form-sec-h">${mbhTxt('合计与结算', 'Totals & Settlement')}</div>
+        <div class="sh-form-grid">
+          <div class="sh-form-row"><label>${mbhTxt('优惠/抹零', 'Discount')}</label><input id="l95Disc" type="number" min="0" step="any" value="${state.discount}"></div>
+          <div class="sh-form-row"><label>${mbhTxt('运费', 'Shipping')}</label><input id="l95Ship" type="number" min="0" step="any" value="${state.shippingFee}"></div>
+        </div>
+        <div style="text-align:right;margin-top:12px;font-size:15px">
+          ${mbhTxt('商品小计', 'Subtotal')}: <b>${money(subTot, state.currency)}</b> ·
+          ${mbhTxt('应付/应收总额', 'Grand Total')}: <b style="font-size:22px;color:#2f7de1">${money(grand, state.currency)}</b>
+        </div>
+      </div>
+    </div>
+    <div class="l95-fp-f">
+      <button type="button" class="btn" id="l95Cancel">${mbhTxt('取消', 'Cancel')}</button>
+      ${!existing ? `<button type="button" class="btn" id="l95SaveNew">${mbhTxt('保存再记', 'Save & New')}</button>` : ''}
+      <button type="button" class="btn primary" id="l95Save">${mbhTxt('保存', 'Save')}</button>
+    </div>`;
+    el.querySelector('#l95Party').value = state.partyId;
+    el.querySelector('#l95Wh').value = state.wh;
+    el.querySelector('#l95Cur').value = state.currency;
+    const syncTop = () => {
+      state.partyId = el.querySelector('#l95Party').value;
+      state.date = el.querySelector('#l95Date').value;
+      state.wh = el.querySelector('#l95Wh').value;
+      state.currency = el.querySelector('#l95Cur').value;
+      state.remark = el.querySelector('#l95Remark').value;
+      state.discount = Number(el.querySelector('#l95Disc').value) || 0;
+      state.shippingFee = Number(el.querySelector('#l95Ship').value) || 0;
+    };
+    el.querySelector('#l95FpClose').onclick = () => el.remove();
+    el.querySelector('#l95Cancel').onclick = () => el.remove();
+    el.querySelector('#l95AddLine').onclick = () => {
+      syncTop();
+      state.items.push({ productId: prods[0]?.id || '', qty: 1, price: prods[0] ? +(isP ? prods[0].cost : prods[0].price) || 0 : 0 });
+      renderForm();
+    };
+    el.querySelectorAll('[data-l95-p]').forEach(s => s.onchange = () => {
+      syncTop();
+      const idx = +s.dataset.l95P;
+      const p = prods.find(x => x.id === s.value);
+      state.items[idx].productId = s.value;
+      if (p) state.items[idx].price = +(isP ? p.cost : p.price) || 0;
+      renderForm();
+    });
+    el.querySelectorAll('[data-l95-q]').forEach(inp => inp.onchange = () => { syncTop(); state.items[+inp.dataset.l95Q].qty = Math.max(0.01, Number(inp.value) || 1); renderForm(); });
+    el.querySelectorAll('[data-l95-pr]').forEach(inp => inp.onchange = () => { syncTop(); state.items[+inp.dataset.l95Pr].price = Math.max(0, Number(inp.value) || 0); renderForm(); });
+    el.querySelectorAll('[data-l95-del]').forEach(b => b.onclick = () => { syncTop(); if (state.items.length > 1) { state.items.splice(+b.dataset.l95Del, 1); renderForm(); } });
+    const doSubmit = async keepOpen => {
+      syncTop();
+      if (!state.partyId) return toast(mbhTxt('请选择往来单位', 'Select party'), 'error');
+      const validItems = state.items.filter(i => i.productId && +i.qty > 0);
+      if (!validItems.length) return toast(mbhTxt('请至少添加一条商品明细', 'Add at least one line item'), 'error');
+      const payload = {
+        partyId: state.partyId, date: state.date, wh: state.wh, currency: state.currency,
+        remark: state.remark, discount: state.discount, shippingFee: state.shippingFee,
+        items: validItems,
+      };
+      try {
+        if (existing) await api('PUT', `/api/orders/${kind}/${existing.id}`, payload);
+        else await api('POST', `/api/orders/${kind}`, payload);
+        toast(existing ? mbhTxt('已更新单据', 'Order updated') : mbhTxt('已保存单据', 'Order saved'), 'success');
+        if (typeof loadData === 'function') await loadData();
+        if (keepOpen) {
+          openShFullPageOrderForm(kind, null, { partyId: state.partyId, date: state.date, wh: state.wh, currency: state.currency });
+        } else {
+          el.remove();
+          if (typeof render === 'function') render();
+        }
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    el.querySelector('#l95Save').onclick = () => doSubmit(false);
+    const sn = el.querySelector('#l95SaveNew');
+    if (sn) sn.onclick = () => doSubmit(true);
+  };
+  renderForm();
+  document.body.appendChild(el);
+}
+function openShGenericRowDrawer(page, tr) {
+  const ths = [...(tr.closest('table')?.querySelectorAll('thead th') || [])].map(th => th.textContent.trim());
+  const tds = [...tr.querySelectorAll('td')].map(td => td.textContent.trim());
+  const pairs = ths.map((k, i) => [k, tds[i] || '']).filter(([k, v]) => k && v && !/操作|Action|附件/.test(k));
+  const title = pairs[0]?.[1] || page;
+  openShRightDrawer({
+    title: `${title}`,
+    bodyHtml: `<div class="sh-form-sec"><div class="sh-form-sec-h">${mbhTxt('记录详情', 'Record Details')}</div>
+      ${pairs.map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #f1f5f9;font-size:13px"><span style="color:#888;flex-shrink:0">${esc(k)}</span><b style="text-align:right;word-break:break-word">${esc(v)}</b></div>`).join('')}
+    </div>`,
+    footHtml: `<button type="button" class="btn" onclick="closeShRightDrawer()">${mbhTxt('关闭', 'Close')}</button>`
+  });
+}
+function initShRowClickDrawer() {
+  if (window._l95RowDrawerInit) return;
+  window._l95RowDrawerInit = true;
+  document.addEventListener('click', e => {
+    if (window.innerWidth <= 768) return;
+    const tr = e.target.closest('#view table tbody tr');
+    if (!tr) return;
+    if (e.target.closest('input, button, a, select, label, .ops, .tbtn, .link')) return;
+    const p = typeof current === 'function' ? current() : '';
+    if (!['sales','purchase','customers','suppliers','products','projects','contracts','finance'].includes(p)) return;
+    if (p === 'sales' || p === 'purchase') {
+      const link = tr.querySelector('a[data-id], [data-act="orderView"][data-id]');
+      const rawId = link?.dataset?.id || '';
+      const oid = rawId.includes('|') ? rawId.split('|')[1] : rawId;
+      if (oid) { openShOrderDetailDrawer(p, oid); return; }
+    }
+    openShGenericRowDrawer(p, tr);
+  });
+}
+document.addEventListener('DOMContentLoaded', () => setTimeout(initShRowClickDrawer, 600));
+initShRowClickDrawer();
 function shbTick(){try{shbHideOldDashboard();shbListBar();}catch(e){}}
 window.addEventListener('hashchange',()=>setTimeout(shbTick,450));
 document.addEventListener('DOMContentLoaded',()=>setTimeout(shbTick,1200));

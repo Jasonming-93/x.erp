@@ -39,7 +39,7 @@ test('shell6-b3: desktop dashboard 6-KPI brief, finance home 4-color tiles, and 
 
 test('shell6-b4: ledger manager has active/disabled tabs and explicit isolation notice', () => {
   assert.match(html, /async function openZwLedgersManagerModal\(/);
-  assert.match(html, /Isolation notice: Manual finance entries and home cash-flow summaries are isolated per ledger/);
+  assert.match(html, /Multi-ledger isolation active: sales orders, purchase orders, finance entries/);
   assert.match(srv, /if \(ctx\.body\?\.disabled !== undefined && !rec\.isDefault\) rec\.disabled = !!ctx\.body\.disabled;/);
 });
 
