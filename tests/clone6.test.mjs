@@ -33,7 +33,7 @@ test('clone6(4): collapsible left group tree + bottom summary bar + single-layer
   assert.match(html, /c6TreeWrap/);
   assert.match(html, /className='c6-tree'/);
   assert.match(html, /id='c6SumFoot'/);
-  assert.match(html, /body\.l95-single #view \.tabs\{display:none!important\}/);
+  assert.match(html, /body\.l95-single #view \.tabs,\s*\n\s*body\.l95-single #view \.ord-pills\{display:none!important\}/);
 });
 
 test('clone6(5): full-page 3-tab product form + redundant attachment column skipped on products', () => {
