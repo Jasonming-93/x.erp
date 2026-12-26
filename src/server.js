@@ -1806,6 +1806,12 @@ function cleanPaymentMeta(m) {
   if (m.providerRefundNo) out.providerRefundNo = str(m.providerRefundNo, 64);
   return Object.keys(out).length ? out : null;
 }
+const activeLedgerId = () => str(getMeta('settings', {}).activeLedgerId, 64) || 'default';
+const recLedgerId = r => (r && r.ledgerId) ? String(r.ledgerId) : 'default';
+const inActiveLedger = r => recLedgerId(r) === activeLedgerId();
+function assertLedgerAllowed(r, label = '单据') {
+  if (r && !inActiveLedger(r)) fail(`${label}不存在（属于其他账套）`, 404);
+}
 function listOrders(ctx, kind) {
   const C = ORD[kind] || fail('接口不存在', 404);
   const q = ctx.query || new URLSearchParams();
@@ -1815,6 +1821,7 @@ function listOrders(ctx, kind) {
   const all = allParties(ctx);
   const sc = userStoreScope(ctx);
   return list(C.col).filter(o => {
+    if ((kind === 'sales' || kind === 'purchase') && !inActiveLedger(o)) return false;
     if (sc && !sc.has(o.storeId || o.wh)) return false;
     if(!pmBusinessVisible(ctx,o))return false;
     if ((kind === 'sales' || kind === 'salesReturn') && !all && !isOwnOrder(o, ctx) && !canSeeCustomer(get('customers', o.customerId), ctx)) return false;
@@ -2030,6 +2037,7 @@ function saveOrder(ctx, kind, id, noTx = false) {
     Object.assign(data, uxOrderTerms(ctx, kind, data, id));
     if (id) {
       const o = get(C.col, id) || fail('单据不存在', 404);
+      if (kind === 'sales' || kind === 'purchase') assertLedgerAllowed(o, C.title);
       if ((kind === 'sales' || kind === 'salesReturn') && !allParties(ctx) && !isOwnOrder(o, ctx) && !canSeeCustomer(get('customers', o.customerId), ctx)) fail('只能修改自己负责的单据', 403);
       const linkedDocs = kind === 'sales' || kind === 'purchase' ? list('stockDocs').filter(d => d.srcOrderId === id && ['正常', '待审核'].includes(d.status)) : [];
       if(o.purchaseRequestSources && JSON.stringify(o.items.map(i=>[i.productId,i.qty]))!==JSON.stringify(items.map(i=>[i.productId,i.qty])))fail('申请来源采购不能直接修改数量，请作废后重新转单',409);
@@ -2101,12 +2109,13 @@ function saveOrder(ctx, kind, id, noTx = false) {
     }
     const initStatus = kind === 'sales' ? (needOrderApprove('sales') ? '待审核' : C.statuses[0]) : (kind === 'purchase' ? (needOrderApprove('purchase') ? '待审核' : '已审核') : C.statuses[0]);
     const initPaid = kind === 'sales' && deposit > 0 ? deposit : 0;
-    const o = { id: uid(), no: nextNo(C), ...data, status: initStatus, [C.paidKey]: initPaid, createdAt: today(), creator: ctx.user.name, creatorId: ctx.user.id };
+    const ordLedgerId = (kind === 'sales' || kind === 'purchase') ? (str(b.ledgerId, 64) || activeLedgerId()) : 'default';
+    const o = { id: uid(), no: nextNo(C), ...data, ...(ordLedgerId !== 'default' ? { ledgerId: ordLedgerId } : {}), status: initStatus, [C.paidKey]: initPaid, createdAt: today(), creator: ctx.user.name, creatorId: ctx.user.id };
     put(C.col, o);
     if (initPaid > 0) {
       const acct = pickAccount({ account: b.depositAccount || b.account });
       const depFx = fxMulti() ? { currency: o.currency, fxRate: o.fxRate, baseCurrency: o.baseCurrency, fxBookRate: o.fxRate } : { currency: FX.kind(fxSettings(), 'sales', o) };
-      put('finance', { id: uid(), date: b.date || today(), type: 'income', category: '销售定金', ...depFx, amount: initPaid, account: acct.id, method: acct.kind, ref: o.no, ...(o.storeId ? { storeId: o.storeId } : {}), note: `销售订单已收定金 ${o.no}`, operator: ctx.user.name });
+      put('finance', { id: uid(), date: b.date || today(), type: 'income', category: '销售定金', ...depFx, amount: initPaid, account: acct.id, method: acct.kind, ref: o.no, ...(o.storeId ? { storeId: o.storeId } : {}), ...(ordLedgerId !== 'default' ? { ledgerId: ordLedgerId } : {}), note: `销售订单已收定金 ${o.no}`, operator: ctx.user.name });
     }
     audit(ctx, '新建' + C.title, `${o.no} ${orderTotal(o)}`);
     return maskOrder(ctx, kind, o);
@@ -2830,6 +2839,7 @@ function deleteOrder(ctx, kind, id) {
   const C = ORD[kind] || fail('接口不存在', 404);
   return tx(() => {
     const o = get(C.col, id) || fail('单据不存在', 404);
+    if (kind === 'sales' || kind === 'purchase') assertLedgerAllowed(o, C.title);
     assertPeriodNotLocked(o.date, C.title);
     assertStoreAllowed(ctx, o.storeId || o.wh, C.title);
     if ((kind === 'sales' || kind === 'salesReturn') && !allParties(ctx) && !isOwnOrder(o, ctx) && !canSeeCustomer(get('customers', o.customerId), ctx)) fail('只能删除自己负责的单据', 403);
@@ -5919,6 +5929,10 @@ function visibleData(ctx) {
   const byDate = (a, b) => ((b.date || '') + (b.time || '')).localeCompare((a.date || '') + (a.time || ''));
   const data = {};
   COLS.forEach(c => { data[c] = want[c] ? list(c) : []; if (DATED.includes(c)) data[c].sort(byDate); });
+  // Order-level multi-ledger physical isolation for sales, purchases, finance
+  data.sales = data.sales.filter(inActiveLedger);
+  data.purchases = data.purchases.filter(inActiveLedger);
+  data.finance = data.finance.filter(inActiveLedger);
   data.schedules = data.schedules.filter(x => x.scope === 'team' || x.creatorId === ctx.user.id);
   data.todos = data.todos.filter(x => x.scope === 'team' || x.creatorId === ctx.user.id);
   if (!(ctx.user.role === 'admin' || P.has('hr') || P.has('purchase.approve'))) {
@@ -6282,6 +6296,7 @@ function addFinance(ctx) {
 function editFinance(ctx, id) {
   return tx(() => {
     const f = get('finance', id) || fail('记录不存在', 404);
+    assertLedgerAllowed(f, '财务流水');
     assertStoreAllowed(ctx, f.storeId, '财务流水');
     if (f.ref || list('partyPayments').some(pp => pp.financeId === f.id)) fail('单据或往来收付款生成的流水不能在这里修改，请到对应单据里处理');
     const storeId = 'storeId' in (ctx.body || {}) ? str(ctx.body.storeId, 64) : (f.storeId || '');
@@ -6295,6 +6310,7 @@ function editFinance(ctx, id) {
 function deleteFinance(ctx, id) {
   return tx(() => {
     const f = get('finance', id) || fail('记录不存在', 404);
+    assertLedgerAllowed(f, '财务流水');
     assertPeriodNotLocked(f.date, '财务流水');
     assertStoreAllowed(ctx, f.storeId, '财务流水');
     if (f.ref || list('partyPayments').some(pp => pp.financeId === f.id)) fail('由单据或往来收付款生成的记录不能直接删除');
@@ -12687,6 +12703,7 @@ const orderPerm = { perm: ctx => (ORD[ctx.params.kind] || ORD.purchase).perm };
 function getOrder(ctx, kind, id) {
   const C = ORD[kind] || fail('接口不存在', 404);
   const o = get(C.col, id) || fail('单据不存在', 404);
+  if (kind === 'sales' || kind === 'purchase') assertLedgerAllowed(o, C.title);
   assertStoreAllowed(ctx, o.storeId || o.wh, C.title);
   if ((kind === 'sales' || kind === 'salesReturn') && !allParties(ctx) && !isOwnOrder(o, ctx) && !canSeeCustomer(get('customers', o.customerId), ctx)) fail('无权查看该单据', 403);
   return maskOrder(ctx, kind, o);
@@ -18335,13 +18352,15 @@ function ensureDefaultLedger() {
 function ledgerSummary(ledgerId) {
   const id = ledgerId || 'default';
   const mk = today().slice(0, 7);
-  const fin = list('finance').filter(f => !f.nonCash && ((f.ledgerId || 'default') === id) && String(f.date || '').slice(0, 7) === mk);
+  const fin = list('finance').filter(f => !f.nonCash && recLedgerId(f) === id && String(f.date || '').slice(0, 7) === mk);
   const cashIn = round2(sum(fin.filter(f => f.type === 'income'), f => finBase(f)));
   const cashOut = round2(sum(fin.filter(f => f.type === 'expense'), f => finBase(f)));
-  const salesList = id === 'default' ? list('sales').filter(o => o.status !== '已作废' && String(o.date || '').slice(0, 7) === mk) : list('sales').filter(o => o.status !== '已作废' && (o.ledgerId || 'default') === id && String(o.date || '').slice(0, 7) === mk);
-  const monthIncome = id === 'default' ? round2(sum(salesList, o => orderTotal(o))) : cashIn;
-  const finAll = list('finance').filter(f => (f.ledgerId || 'default') === id);
-  return { ledgerId: id, month: mk, cashIn, cashOut, cashNet: round2(cashIn - cashOut), monthIncome, monthExp: cashOut, monthProfit: round2(monthIncome - cashOut), entryCount: finAll.length };
+  const salesAll = list('sales').filter(o => o.status !== '已作废' && recLedgerId(o) === id);
+  const purchasesAll = list('purchases').filter(o => o.status !== '已作废' && recLedgerId(o) === id);
+  const salesList = salesAll.filter(o => String(o.date || '').slice(0, 7) === mk);
+  const monthIncome = round2(sum(salesList, o => orderTotal(o)));
+  const finAll = list('finance').filter(f => recLedgerId(f) === id);
+  return { ledgerId: id, month: mk, cashIn, cashOut, cashNet: round2(cashIn - cashOut), monthIncome, monthExp: cashOut, monthProfit: round2(monthIncome - cashOut), entryCount: finAll.length, salesCount: salesAll.length, purchaseCount: purchasesAll.length };
 }
 route('GET', '/api/ledgers', () => {
   const items = ensureDefaultLedger();
@@ -18541,7 +18560,7 @@ route('GET', '/api/reminders', () => {
   const items = [];
   // Overdue / due-soon sales receivables
   for (const o of list('sales')) {
-    if (o.status === '已作废') continue;
+    if (o.status === '已作废' || !inActiveLedger(o)) continue;
     const tot = round2(orderTotal(o));
     const paid = round2(Number(o.received) || 0);
     const due = round2(tot - paid);
@@ -18555,7 +18574,7 @@ route('GET', '/api/reminders', () => {
   }
   // Overdue / due-soon purchase payables
   for (const o of list('purchases')) {
-    if (o.status === '已作废') continue;
+    if (o.status === '已作废' || !inActiveLedger(o)) continue;
     const tot = round2(orderTotal(o));
     const paid = round2(Number(o.paid) || 0);
     const due = round2(tot - paid);
@@ -18568,7 +18587,7 @@ route('GET', '/api/reminders', () => {
     }
   }
   // Pending finance approvals (stored on finance records as approvalStatus === 'pending')
-  const pendingApprovals = list('finance').filter(f => f && (f.approvalStatus || 'pending') === 'pending' && !f.nonCash);
+  const pendingApprovals = list('finance').filter(f => f && inActiveLedger(f) && (f.approvalStatus || 'pending') === 'pending' && !f.nonCash);
   for (const f of pendingApprovals.slice(0, 20)) {
     items.push({ id: 'app_' + f.id, kind: 'approval', level: 'info', title: '待审批流水', ref: f.ref || f.id, party: f.category || '', amount: round2(finBase(f)), date: f.date || t, target: 'approvals' });
   }
