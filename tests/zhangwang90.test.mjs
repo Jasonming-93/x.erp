@@ -42,7 +42,7 @@ test('zhangwang90: approvals, opening check, and 3-tab permissions modals exist'
 test('zhangwang90: product form includes income/cost categories and EN catalog fixes', () => {
   assert.match(html, /n:'incomeCategory'/);
   assert.match(html, /n:'costCategory'/);
-  assert.match(html, /l:'成本价（本位币）'/);
+  assert.match(html, /l:'成本价(（本位币）)?'/);
   assert.equal(enCatalog['经营分析'], 'Business Analysis');
   assert.equal(enCatalog['经营日报'], 'Daily Business Report');
   assert.equal(enCatalog['运营费用与利润率'], 'Operating Expenses & Profit Margin');

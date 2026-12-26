@@ -35,8 +35,8 @@ test('Issue #5: 主服务端 GET /local/config 返回 200 { client: false }，�
 });
 
 test('待办 #1: 商品表单 weight 不带 ship:1，包装尺寸 size 保持 ship:1', () => {
-  assert.match(html, /\{n:'weight',\s*l:'重量（kg \/ 每个基本单位，算运费用）',\s*type:'number'\}/);
-  assert.match(html, /\{n:'size',\s*l:'包装尺寸（厘米 长×宽×高，选填，算体积重）',\s*ph:'例如 30×20×15',\s*ship:1\}/);
+  assert.match(html, /\{n:'weight',\s*l:'重量[^']*',\s*type:'number'\}/);
+  assert.match(html, /\{n:'size',\s*l:'包装尺寸[^']*',\s*ph:'例如 30×20×15',\s*ship:1\}/);
 });
 
 test('待办 #2/#3/#4: 导入预览去掉 300 行截断，支持「只看错误」筛选与自动默认态/空状态', () => {

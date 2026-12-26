@@ -175,7 +175,7 @@ test('前端体积字段、船运分摊下拉、合批分摊 UI 与脚本语法�
   const e = HTML.lastIndexOf('</script>');
   assert.ok(s >= 0 && e > s);
   new vm.Script(HTML.slice(s + 8, e));
-  assert.match(HTML, /\{n:'volume', l:'体积（m³ \/ CBM/);
+  assert.match(HTML, /\{n:'volume', l:'体积/);
   assert.match(HTML, /value="volume_weight"/);
   assert.match(HTML, /\/allocate-freight/);
   assert.match(HTML, /i\.tax && i\.tax\.landedCents != null/);

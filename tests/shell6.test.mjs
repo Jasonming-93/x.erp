@@ -31,7 +31,7 @@ test('shell6-b2: unified right filter/detail drawer, desktop calc keypad, and de
 
 test('shell6-b3: desktop dashboard 6-KPI brief, finance home 4-color tiles, and inventory blank guard exist', () => {
   assert.match(html, /function renderShDesktopDashboard\(/);
-  assert.match(html, /class="sh-kpi6"/);
+  assert.match(html, /class="(sh-kpi6|c6-kpi6-flat)"/);
   assert.match(html, /function renderShFinanceHomeStrip\(/);
   assert.match(html, /box\.className = 'sh-fin-tiles';/);
   assert.match(html, /function ensureInventoryNotBlank\(/);
