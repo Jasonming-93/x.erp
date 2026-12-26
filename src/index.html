@@ -1166,6 +1166,64 @@ nav{padding:2px 8px}
   #modal .m-foot.m93-two-only > :not(.m93-keep){display:none!important}
   #modal .m-foot.m93-two-only > .m93-keep{flex:1!important;min-height:46px!important;font-size:15px!important;font-weight:600!important}
 }
+/* === clone6 CSS (desktop 6-item parity) === */
+@media(min-width:769px){
+  /* Item 1: move global search out of central topbar slot into floating icon popover */
+  .topbar .top-center{display:none!important;position:fixed!important;top:48px!important;right:110px!important;z-index:92!important;background:#fff!important;padding:8px 10px!important;border-radius:8px!important;box-shadow:0 8px 24px rgba(0,0,0,.16)!important;border:1px solid #e5e7eb!important;width:300px!important;flex:none!important}
+  .topbar .top-center.c6-open{display:flex!important}
+  .topbar .top-center .gsearch{width:100%!important;background:#f5f6f8!important;border:1px solid #d9d9d9!important;color:#333!important;height:34px!important}
+  .topbar .top-center .gsearch input{color:#333!important;font-size:13px!important}
+  .topbar .top-center .gsearch input::placeholder{color:#888!important}
+  .topbar .top-center .gsearch svg.i{color:#666!important}
+  .topbar .sh-mods{margin-left:10px!important;flex:1!important;justify-content:flex-start!important}
+  .topbar .top-actions{margin-left:auto!important;flex-shrink:0!important}
+  /* Item 2: crisp 120px sidebar short labels */
+  .sidebar .nav-item{white-space:nowrap!important}
+  /* Item 3: flatter white dashboard brief + SVG gauge & budget ring */
+  .c6-flat{background:#fff!important;border:1px solid #eee!important;border-radius:4px!important;box-shadow:none!important;padding:14px 18px!important;margin-bottom:10px!important}
+  .c6-kpi6-flat{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid #f2f3f5;margin-top:10px;padding-top:12px}
+  .c6-kpi6-item{padding:4px 12px;border-right:1px solid #f2f3f5;cursor:pointer;background:transparent!important;border-radius:0!important;transition:background .12s}
+  .c6-kpi6-item:last-child{border-right:0}
+  .c6-kpi6-item:hover{background:#f5f8fd!important}
+  .c6-kpi6-item small{display:block;font-size:12px;color:#666}
+  .c6-kpi6-item b{display:block;font-size:20px;font-weight:700;color:#222;margin-top:4px;font-variant-numeric:tabular-nums}
+  .c6-gauge-wrap{display:flex;align-items:center;gap:16px}
+  .c6-gauge-meta{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:#555}
+  .c6-subdued{background:#fafbfc!important;border:1px solid #eee!important;border-radius:4px!important;padding:10px 14px!important;display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:12.5px;color:#555;cursor:pointer}
+  .c6-subdued:hover{border-color:#2f7de1!important}
+  /* Item 4: left collapsible 190px group tree on sales/purchase desktop list */
+  .c6-tree-layout{display:flex!important;gap:10px!important;align-items:flex-start!important}
+  .c6-tree{width:190px;flex:0 0 190px;background:#fff;border:1px solid #eee;border-radius:4px;padding:8px 0;min-height:360px}
+  .c6-tree.collapsed{width:34px;flex:0 0 34px;overflow:hidden}
+  .c6-tree-h{display:flex;align-items:center;justify-content:space-between;padding:4px 10px 8px;border-bottom:1px solid #f0f2f5;font-size:12.5px;font-weight:700;color:#333}
+  .c6-tree-toggle{background:none;border:0;cursor:pointer;color:#666;font-size:13px;padding:0 4px}
+  .c6-tree-item{display:flex;align-items:center;justify-content:space-between;padding:7px 12px;font-size:12.5px;color:#444;cursor:pointer;border-left:2px solid transparent}
+  .c6-tree-item:hover{background:#f5f8fd;color:#2f7de1}
+  .c6-tree-item.active{background:#ebf3fd;color:#2f7de1;font-weight:600;border-left-color:#2f7de1}
+  .c6-tree-item small{color:#999;font-size:11px;font-variant-numeric:tabular-nums}
+  .c6-tree-main{flex:1;min-width:0}
+  body.l95-single #view .tabs{display:none!important}
+  body.l95-single .c6-sum-foot{display:flex;align-items:center;justify-content:flex-end;gap:20px;background:#fff;border:1px solid #eee;border-top:0;border-radius:0 0 4px 4px;padding:8px 14px;font-size:12.5px;color:#555;font-variant-numeric:tabular-nums}
+  /* Item 5: full-page 3-tab product form */
+  .c6-prod-tabs{display:flex;gap:4px;border-bottom:1px solid #e5e7eb;background:#fff;padding:0 18px}
+  .c6-prod-tab{padding:11px 16px;font-size:13.5px;color:#555;cursor:pointer;border-bottom:2px solid transparent;font-weight:500;background:none;border-top:0;border-left:0;border-right:0}
+  .c6-prod-tab:hover{color:#2f7de1}
+  .c6-prod-tab.active{color:#2f7de1;font-weight:700;border-bottom-color:#2f7de1}
+  .c6-prod-pane{display:none}
+  .c6-prod-pane.active{display:block}
+  .c6-pf-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px}
+  .c6-pf-row{display:flex;align-items:center;gap:10px;min-width:0}
+  .c6-pf-row.span2{grid-column:1 / -1}
+  .c6-pf-row label{width:130px;flex:0 0 130px;text-align:right;font-size:12.5px;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .c6-pf-row input,.c6-pf-row select,.c6-pf-row textarea{flex:1;min-width:0;border:1px solid #d9d9d9;border-radius:4px;padding:5px 9px;font-size:13px;background:#fff}
+  .c6-pf-row input,.c6-pf-row select{height:32px}
+  /* Item 6: zero-wrap single-line form labels on desktop */
+  .modal .field>span{width:128px!important;flex:0 0 128px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+  .sh-form-row label{width:112px!important;flex:0 0 112px!important;white-space:nowrap!important}
+}
+@media(max-width:768px){
+  #shSearchBtn,.c6-tree{display:none!important}
+}
 /* === End shell6 CSS === */
 @media(min-width:769px){
  .sh-listbar{height:40px;background:#fff;border:1px solid #eee;border-radius:6px;display:flex;align-items:center;gap:8px;padding:0 10px;margin-bottom:10px}
@@ -24381,11 +24439,54 @@ const SH_PAGE_LABELS = {
   settings: ['系统设置', 'Settings', 'Mipangilio'],
   feedback: ['联系我们', 'Contact Us', 'Wasiliana Nasi'],
 };
+const C6_SHORT_NAV = {
+  dashboard: ['仪表盘', 'Dashboard', 'Dashibodi'],
+  sales: ['销售', 'Sales', 'Mauzo'],
+  purchase: ['采购', 'Purchase', 'Ununuzi'],
+  purchaseRequests: ['请购', 'PR', 'PR'],
+  inventory: ['库存', 'Inventory', 'Hisa'],
+  products: ['商品', 'Products', 'Bidhaa'],
+  shipping: ['物流', 'Shipping', 'Usafiri'],
+  customers: ['客户', 'Customers', 'Wateja'],
+  suppliers: ['供应商', 'Suppliers', 'Wasambazaji'],
+  finance: ['财务', 'Finance', 'Fedha'],
+  accounting: ['核算', 'GL', 'GL'],
+  expenses: ['报销', 'Expenses', 'Gharama'],
+  reports: ['报表', 'Reports', 'Ripoti'],
+  projects: ['项目', 'Projects', 'Miradi'],
+  contracts: ['合同', 'Contracts', 'Mikataba'],
+  production: ['生产', 'Production', 'Uzalishaji'],
+  engjobs: ['工程', 'Jobs', 'Kazi'],
+  repairs: ['维修', 'Repairs', 'Matengenezo'],
+  myLeaves: ['请假', 'Leaves', 'Likizo'],
+  leave: ['请假', 'Leaves', 'Likizo'],
+  office: ['行政', 'Office', 'Ofisi'],
+  employees: ['人事', 'HR', 'HR'],
+  hr: ['人事', 'HR', 'HR'],
+  settings: ['设置', 'Settings', 'Mipangilio'],
+  feedback: ['联系', 'Contact', 'Wasiliana'],
+};
+function shortenDesktopSidebarLabels() {
+  if (window.innerWidth <= 768) return;
+  document.querySelectorAll('#nav .nav-item').forEach(el => {
+    const id = el.dataset.id || '';
+    const short = C6_SHORT_NAV[id];
+    if (!short) return;
+    const textNode = el.querySelector('span:not(.badge):not(.dot)');
+    if (textNode && !textNode.classList.contains('c6-short')) {
+      textNode.textContent = mbhTxt(...short);
+      textNode.classList.add('c6-short');
+    } else if (textNode) {
+      textNode.textContent = mbhTxt(...short);
+    }
+  });
+}
 function syncSidebarActive(pageId) {
   if (!pageId) return;
   document.querySelectorAll('#nav .nav-item').forEach(el => {
     el.classList.toggle('on', el.dataset.id === pageId);
   });
+  shortenDesktopSidebarLabels();
 }
 function shActiveMod(p) {
   for (const m of SH_MODS) if (m.pages.includes(p)) return m.id;
@@ -24467,8 +24568,43 @@ function ensureShell6Desktop() {
     };
   }
 
-  // 4. Right topbar quick buttons: Approvals + Reminders red dot
+  // 4. Right topbar quick buttons: Search popover + Approvals + Reminders red dot
   const actions = topbar.querySelector('.top-actions');
+  if (actions && !document.getElementById('shSearchBtn')) {
+    const sb = document.createElement('button');
+    sb.id = 'shSearchBtn';
+    sb.type = 'button';
+    sb.className = 'icon-btn';
+    sb.title = mbhTxt('全局快搜 (Ctrl/Cmd+K)', 'Quick Search (Ctrl/Cmd+K)', 'Tafuta');
+    sb.innerHTML = `<svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>`;
+    sb.onclick = e => {
+      e.stopPropagation();
+      const tc = topbar.querySelector('.top-center');
+      if (!tc) return;
+      const open = tc.classList.toggle('c6-open');
+      if (open) setTimeout(() => document.getElementById('gsearch')?.focus(), 20);
+    };
+    actions.prepend(sb);
+    document.addEventListener('click', e => {
+      const tc = topbar.querySelector('.top-center');
+      if (tc && tc.classList.contains('c6-open') && !tc.contains(e.target) && e.target !== sb && !sb.contains(e.target)) {
+        tc.classList.remove('c6-open');
+      }
+    });
+    if (!window._c6SearchShortcutBound) {
+      window._c6SearchShortcutBound = true;
+      document.addEventListener('keydown', e => {
+        if (window.innerWidth <= 768) return;
+        if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k') {
+          e.preventDefault();
+          const tc = document.querySelector('.topbar .top-center');
+          if (tc) { tc.classList.add('c6-open'); setTimeout(() => document.getElementById('gsearch')?.focus(), 20); }
+        } else if (e.key === 'Escape') {
+          document.querySelector('.topbar .top-center')?.classList.remove('c6-open');
+        }
+      });
+    }
+  }
   if (actions && !document.getElementById('shRemBtn')) {
     const rb = document.createElement('button');
     rb.id = 'shRemBtn';
@@ -24503,6 +24639,18 @@ function ensureShell6Flyout() {
   fly.className = 'sh-flyout';
   document.body.appendChild(fly);
   const menus = {
+    sales: { cols: 2, groups: [
+      { t: ['销售业务', 'Sales Ops', 'Mauzo'], items: [['销售订单','Sales Orders','go:sales'],['新建销售单','New Sales Order','fn:openNewSales'],['客户管理','Customers','go:customers'],['商品档案','Products','go:products']] },
+      { t: ['收款与报表', 'Cash & Reports', 'Fedha'], items: [['应收账款','Receivables','fin:recv'],['部分核销','Partial Write-Off','fn:openZwPartialWriteOffModal'],['销售报表','Sales Reports','go:reports']] },
+    ]},
+    purchase: { cols: 2, groups: [
+      { t: ['采购业务', 'Purchasing', 'Ununuzi'], items: [['采购订单','Purchase Orders','go:purchase'],['新建采购单','New Purchase Order','fn:openNewPurchase'],['供应商管理','Suppliers','go:suppliers'],['采购申请','Purchase Requests','go:purchaseRequests']] },
+      { t: ['付款与入库', 'Pay & Receive', 'Malipo'], items: [['应付账款','Payables','fin:pay'],['库存管理','Inventory','go:inventory'],['采购报表','Purchase Reports','go:reports']] },
+    ]},
+    reports: { cols: 2, groups: [
+      { t: ['财务报表', 'Financial', 'Fedha'], items: [['利润表','Profit & Loss','go:reports'],['现金流量','Cash Flow','fin:flow'],['账户净资产','Net Worth','fn:openZwNetWorthDesktop']] },
+      { t: ['经营分析', 'Analytics', 'Uchambuzi'], items: [['销售分析','Sales Analytics','go:reports'],['应收应付','AR / AP Aging','fin:recv'],['库存总览','Stock Overview','go:inventory']] },
+    ]},
     inventory: { cols: 3, groups: [
       { t: ['出入库管理', 'In/Out', 'Kuingiza/Kutoa'], items: [['采购入库','Purchase In','go:purchase'],['销售出库','Sales Out','go:sales'],['其他入库','Other In','go:inventory'],['其他出库','Other Out','go:inventory'],['调拨','Transfer','go:inventory'],['盘点','Stocktake','go:inventory'],['组装/拆分','Assemble','go:inventory']] },
       { t: ['查询分析', 'Queries', 'Hoja'], items: [['库存余额','Stock Balance','go:inventory'],['库存流水','Stock Logs','go:inventory'],['库存预警','Low Stock','go:inventory'],['商品档案','Products','go:products']] },
@@ -24553,6 +24701,8 @@ function ensureShell6Flyout() {
     else if (act === 'fn:openZwSubscriptionModal') openZwSubscriptionModal();
     else if (act === 'fn:openP1NotesModal') openP1NotesModal();
     else if (act === 'fn:openZwRemindersModal') openZwRemindersModal();
+    else if (act === 'fn:openNewSales') { if (typeof openShFullPageOrderForm === 'function') openShFullPageOrderForm('sales'); else go('sales'); }
+    else if (act === 'fn:openNewPurchase') { if (typeof openShFullPageOrderForm === 'function') openShFullPageOrderForm('purchase'); else go('purchase'); }
   };
   document.addEventListener('mouseover', e => {
     if (window.innerWidth <= 768) return;
