@@ -59,8 +59,10 @@ test('clone6-fix2: compact sales/purchase row actions More dropdown + nowrap ord
   assert.match(html, /function compactOrderRowActions\(\)/);
   assert.match(html, /className = 'c6-more-btn'/);
   assert.match(html, /className = 'c6-more-menu'/);
-  assert.match(html, /body\.l95-single #view \.tbl tbody tr td:nth-child\(2\)\{min-width:136px!important\}/);
-  assert.match(html, /body\.l95-single #view \.tbl tbody tr td:nth-child\(4\)\{min-width:96px!important\}/);
-  assert.match(html, /body\.l95-single #view \.tbl tbody tr td:nth-child\(3\)\{max-width:150px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important\}/);
+  assert.match(html, /body\.l95-single #view \.tbl tbody tr td:nth-child\(2\)\{min-width:118px!important\}/);
+  assert.match(html, /body\.l95-single #view \.tbl tbody tr td:nth-child\(4\)\{min-width:82px!important\}/);
+  assert.match(html, /body\.l95-single #view \.tbl tbody tr td:nth-child\(3\)\{max-width:116px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important\}/);
+  assert.match(html, /body\.l95-single #view \.tbl tbody tr td:nth-child\(8\)\{width:78px!important;max-width:78px!important;white-space:nowrap!important\}/);
+  assert.match(html, /body\.l95-single #view \.tbl tbody tr td:nth-child\(9\)\{white-space:nowrap!important;min-width:84px!important/);
   assert.match(html, /body\.l95-single #view \.ord-pills\{display:none!important\}/);
 });
