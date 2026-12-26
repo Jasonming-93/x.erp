@@ -1057,6 +1057,21 @@ nav{padding:2px 8px}
   .btn.primary:hover{background:#1f6ac9!important}
   .sh-fab-yellow{position:fixed;right:20px;bottom:22px;width:44px;height:44px;border-radius:50%;background:#ffc93c;color:#333;font-size:20px;font-weight:700;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:50;cursor:pointer;border:0}
   .sh-fab-yellow:hover{filter:brightness(.96)}
+  /* legacy95: desktop single-layer list pages (hide duplicate toolbar/KPI stack when shListBar active) */
+  body.l95-single #view .page-head p,
+  body.l95-single #view .toolbar,
+  body.l95-single #view .status-pills,
+  body.l95-single #view .pills{display:none!important}
+  body.l95-single #view .grid.g4,
+  body.l95-single #view .grid.g5{gap:8px!important;margin-bottom:8px!important}
+  body.l95-single #view .kpi{padding:10px 12px!important}
+  #view table tbody tr{cursor:pointer}
+  /* legacy95: full-page desktop segmented order form */
+  .l95-fp{position:fixed;inset:44px 0 0 120px;background:#f5f6f8;z-index:88;display:flex;flex-direction:column;overflow:hidden}
+  .l95-fp-h{height:48px;background:#fff;border-bottom:1px solid #eee;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-weight:700;font-size:15px}
+  .l95-fp-b{flex:1;overflow-y:auto;padding:14px 18px 80px}
+  .l95-fp-f{position:sticky;bottom:0;background:#fff;border-top:1px solid #eee;padding:10px 18px;display:flex;justify-content:flex-end;gap:10px;z-index:5}
+  .l95-sub-cards{display:none}
   /* Batch 2: Unified List / Drawer / Form styles */
   .sh-drawer-mask{position:fixed;inset:0;background:rgba(0,0,0,.22);z-index:110;display:none}
   .sh-drawer-mask.open{display:block}
@@ -1113,6 +1128,15 @@ nav{padding:2px 8px}
   .m93-det-f{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #eee;padding:8px 12px;display:flex;gap:8px;z-index:96}
   .m93-det-f .btn{flex:1;min-height:44px}
   .m93-listbar{display:flex;align-items:center;gap:6px;background:#fff;border-bottom:1px solid #eee;padding:8px 10px;position:sticky;top:0;z-index:20}
+  /* legacy95: mobile subscription cards (<=768px) */
+  .l95-sub-cards{display:flex!important;flex-direction:column;gap:10px}
+  .l95-sub-tbl{display:none!important}
+  .l95-sub-card{background:#fff;border:1px solid #eee;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px}
+  .l95-sub-card-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .l95-sub-card-meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:12.5px;color:#666}
+  .l95-sub-card-actions{display:flex;gap:8px;margin-top:4px}
+  .l95-sub-card-actions .btn{flex:1;min-height:44px}
+  .l95-sub-kpis{grid-template-columns:repeat(3,1fr)!important}
   .m93-listbar input{flex:1;min-width:0;height:38px;border:1px solid #e5e7eb;border-radius:8px;padding:0 10px;font-size:14px;background:#f5f6f8}
   .m93-listbar .btn{min-height:38px;padding:0 10px;flex-shrink:0}
   body.m93-filt-collapsed #view .toolbar,body.m93-filt-collapsed #view .status-pills,body.m93-filt-collapsed #view .pills{display:none!important}
@@ -24229,8 +24253,24 @@ async function openZwSubscriptionModal(filter = 'all') {
       ${!it.isSelf ? `<button type="button" class="btn sm" data-sub-susp="${esc(it.id)}" data-sub-sval="${it.suspended ? '0' : '1'}">${it.suspended ? mbhTxt('恢复', 'Restore', 'Rejesha') : mbhTxt('停服', 'Suspend', 'Sitisha')}</button>` : ''}
     </td>
   </tr>`).join('') || `<tr><td colspan="6"><div class="empty">${mbhTxt('暂无匹配客户', 'No matching subscribers', 'Hakuna wateja')}</div></td></tr>`;
+  const subCards = filtered.map(it => `<div class="l95-sub-card">
+    <div class="l95-sub-card-h">
+      <div><b>#${it.customerNo} ${esc(it.companyName)}</b> ${it.isSelf ? badge(mbhTxt('自己公司', 'Own Co.', 'Kampuni Yetu'), 'blue') : ''}${it.phone ? `<div class="sub-t">${esc(it.phone)}</div>` : ''}</div>
+      ${stBadge(it.status)}
+    </div>
+    <div class="l95-sub-card-meta">
+      <div>${mbhTxt('套餐','Plan','Mpango')}: <b>${esc(it.planName)}</b></div>
+      <div>${mbhTxt('定价','Price','Bei')}: <b>${esc(it.currency)} ${it.price}</b></div>
+      <div>${mbhTxt('到期','Expiry','Mwisho')}: <b>${esc(it.endDate)}</b></div>
+      <div>${mbhTxt('剩余','Left','Imebaki')}: <b>${daysLeft(it.endDate)}</b></div>
+    </div>
+    <div class="l95-sub-card-actions">
+      <button type="button" class="btn sm primary" data-sub-pay="${esc(it.id)}" data-sub-cur="${esc(it.currency)}" data-sub-price="${it.price}">${mbhTxt('登记续费', 'Renew', 'Rekodi Malipo')}</button>
+      ${!it.isSelf ? `<button type="button" class="btn sm" data-sub-susp="${esc(it.id)}" data-sub-sval="${it.suspended ? '0' : '1'}">${it.suspended ? mbhTxt('恢复', 'Restore', 'Rejesha') : mbhTxt('停服', 'Suspend', 'Sitisha')}</button>` : ''}
+    </div>
+  </div>`).join('') || `<div class="empty">${mbhTxt('暂无匹配客户', 'No matching subscribers', 'Hakuna wateja')}</div>`;
   openModal(`${modalHead(mbhTxt('订阅与到期管理', 'Subscriptions & Expiry', 'Usajili na Muda wa Mwisho'))}<div class="m-body">
-    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px">
+    <div class="l95-sub-kpis" style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px">
       <div class="todo" style="cursor:default"><div><small>${mbhTxt('客户数', 'Total', 'Wateja')}</small><b>${d.items.length}</b></div></div>
       <div class="todo" style="cursor:default"><div><small>${mbhTxt('正常', 'Active', 'Hai')}</small><b style="color:#2eab66">${d.activeCount ?? d.items.filter(x=>x.status==='active').length}</b></div></div>
       <div class="todo" style="cursor:default"><div><small>${mbhTxt('即将到期', 'Due Soon', 'Inakaribia')}</small><b style="color:#f5a623">${d.dueSoonCount}</b></div></div>
@@ -24240,7 +24280,8 @@ async function openZwSubscriptionModal(filter = 'all') {
     <div class="ops" style="gap:6px;margin-bottom:8px">
       ${[['all','全部','All'],['active','正常','Active'],['due_soon','即将到期','Due Soon'],['expired','逾期/停服','Expired']].map(([k,z,e]) => `<button type="button" class="btn sm ${filter===k?'primary':''}" onclick="openZwSubscriptionModal('${k}')">${mbhTxt(z,e)}</button>`).join('')}
     </div>
-    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>${mbhTxt('客户', 'Customer', 'Mteja')}</th><th>${mbhTxt('套餐', 'Plan', 'Mpango')}</th><th class="num">${mbhTxt('定价', 'Price', 'Bei')}</th><th>${mbhTxt('到期日', 'Expiry', 'Mwisho')}</th><th>${mbhTxt('状态', 'Status', 'Hali')}</th><th>${mbhTxt('操作', 'Action', 'Vitendo')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="l95-sub-cards">${subCards}</div>
+    <div class="table-wrap l95-sub-tbl"><table class="tbl compact"><thead><tr><th>${mbhTxt('客户', 'Customer', 'Mteja')}</th><th>${mbhTxt('套餐', 'Plan', 'Mpango')}</th><th class="num">${mbhTxt('定价', 'Price', 'Bei')}</th><th>${mbhTxt('到期日', 'Expiry', 'Mwisho')}</th><th>${mbhTxt('状态', 'Status', 'Hali')}</th><th>${mbhTxt('操作', 'Action', 'Vitendo')}</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div style="border-top:1px solid #e5e7eb;margin-top:12px;padding-top:10px">
       <div style="font-weight:600;margin-bottom:6px">${mbhTxt('新增订阅客户（无支付入口，定价配置化）', 'Add Subscriber (Manual Billing, Configurable Plans)', 'Ongeza Mteja wa Usajili')}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -24749,8 +24790,8 @@ async function openZwLedgersManagerModal(tab = 'active') {
     </td>
   </tr>`).join('') || `<tr><td colspan="5"><div class="empty">${mbhTxt('暂无账本', 'No ledgers', 'Hakuna daftari')}</div></td></tr>`;
   openModal(`${modalHead(mbhTxt('账本管理 / 公司管理', 'Ledger & Company Management', 'Usimamizi wa Daftari'))}<div class="m-body">
-    <div style="background:#fff7e6;border:1px solid #fde68a;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;color:#92400e">
-      ${mbhTxt('隔离范围说明：财务手工流水（finance）与手机/桌面看板首页汇总已按账本隔离；销售/采购订单级暂未全模块隔离，请勿误判为全账套物理隔离。', 'Isolation notice: Manual finance entries and home cash-flow summaries are isolated per ledger. Sales/purchase orders are NOT yet fully isolated across ledgers.', 'Tahadhari: Miamala ya fedha na muhtasari wa nyumbani zimetengwa kwa daftari. Oda za mauzo/ununuzi hazijatengwa kikamilifu bado.')}
+    <div style="background:#eaf7ef;border:1px solid #bbf7d0;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;color:#166534">
+      ${mbhTxt('多账套物理隔离已开启：销售订单（sales）、采购订单（purchases）、财务流水（finance）及看板/提醒汇总均按账套隔离，跨账套直访拦截 404；商品/客户/供应商等基础档案跨账套共享。', 'Multi-ledger isolation active: sales orders, purchase orders, finance entries, and dashboard/reminder summaries are strictly isolated per ledger (cross-ledger ID access returns 404). Master catalogs (products/customers/suppliers) are shared across ledgers.', 'Utengano wa daftari umewashwa: mauzo, ununuzi, fedha na muhtasari zimetengwa kwa daftari (404 kwa ufikiaji wa daftari lingine).')}
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
       <div class="ops" style="gap:6px">
@@ -24851,21 +24892,24 @@ function shbHideOldDashboard(){
     root.appendChild(ex);ex.querySelectorAll('[data-shb-go]').forEach(c=>c.onclick=()=>go(c.dataset.shbGo));
   }
 }
-const SHB_LISTS={sales:['销售单','Sales Orders'],purchase:['采购单','Purchase Orders'],products:['商品','Products'],inventory:['库存','Inventory'],finance:['收支流水','Cash Flow'],customers:['客户','Customers']};
+const SHB_LISTS={sales:['销售单','Sales Orders'],purchase:['采购单','Purchase Orders'],products:['商品','Products'],inventory:['库存','Inventory'],finance:['收支流水','Cash Flow'],customers:['客户','Customers'],suppliers:['供应商','Suppliers'],projects:['项目','Projects'],contracts:['合同','Contracts']};
 function shbListBar(){
-  if(window.innerWidth<=768)return;
-  const p=current(); if(!SHB_LISTS[p])return;
+  if(window.innerWidth<=768){document.body.classList.remove('l95-single');return;}
+  const p=current();
+  if(!SHB_LISTS[p]){document.body.classList.remove('l95-single');return;}
+  document.body.classList.add('l95-single');
   const view=document.getElementById('view'); if(!view||document.getElementById('shListBar'))return;
   const bar=document.createElement('div');bar.id='shListBar';bar.className='sh-listbar';
-  bar.innerHTML=`<select id="shStatusSel"><option value="">${mbhTxt('全部状态','All Status')}</option><option>${mbhTxt('待处理','Pending')}</option><option>${mbhTxt('已完成','Completed')}</option><option>${mbhTxt('已发货','Delivered')}</option></select><button type="button" class="btn sm" id="shFilterBtn">${mbhTxt('筛选','Filter','Chuja')}</button><span class="sub-t">${mbhTxt(...SHB_LISTS[p])}</span><span class="sp"></span><button type="button" class="sh-add" id="shAddBtn">+ ${mbhTxt('新增','Add','Ongeza')}</button>`;
+  bar.innerHTML=`<select id="shStatusSel"><option value="">${mbhTxt('全部状态','All Status')}</option><option>${mbhTxt('待处理','Pending')}</option><option>${mbhTxt('待发货','To Ship')}</option><option>${mbhTxt('已发货','Shipped')}</option><option>${mbhTxt('待审核','Pending Review')}</option><option>${mbhTxt('已入库','Received')}</option><option>${mbhTxt('已完成','Completed')}</option></select><button type="button" class="btn sm" id="shFilterBtn">${mbhTxt('筛选','Filter','Chuja')}</button><span class="sub-t">${mbhTxt(...SHB_LISTS[p])}</span><span class="sp"></span><button type="button" class="sh-add" id="shAddBtn">+ ${mbhTxt('新建','New','Mpya')}</button>`;
   view.prepend(bar);
-  const applyFilter=q=>{document.querySelectorAll('#view table tbody tr').forEach(tr=>{tr.style.display=!q||tr.textContent.toLowerCase().includes(q.toLowerCase())?'':'none';});};
-  document.getElementById('shStatusSel').onchange=e=>applyFilter(e.target.value==='全部状态'||e.target.value==='All Status'?'':e.target.value);
+  const applyFilter=(q,st,df,dt)=>{document.querySelectorAll('#view table tbody tr').forEach(tr=>{const t=tr.textContent.toLowerCase();let ok=true;if(q&&!t.includes(q.toLowerCase()))ok=false;if(st&&!t.includes(st.toLowerCase()))ok=false;if(df){const m=tr.textContent.match(/\d{4}-\d{2}-\d{2}/);if(m&&m[0]<df)ok=false;}if(dt){const m=tr.textContent.match(/\d{4}-\d{2}-\d{2}/);if(m&&m[0]>dt)ok=false;}tr.style.display=ok?'':'none';});};
+  document.getElementById('shStatusSel').onchange=e=>applyFilter('',e.target.value==='全部状态'||e.target.value==='All Status'?'':e.target.value);
   document.getElementById('shFilterBtn').onclick=()=>openShFilterDrawer(mbhTxt('筛选条件','Filters','Chuja'),
-    `<div class="sh-form-sec"><div class="sh-form-sec-h">${mbhTxt('筛选','Filter')}</div><div class="sh-form-row"><label>${mbhTxt('关键词','Keyword')}</label><input id="shFq" placeholder="${mbhTxt('单号/客户/商品','No./Customer/Product')}"></div><div class="sh-form-row" style="margin-top:8px"><label>${mbhTxt('状态','Status')}</label><input id="shFs" placeholder="${mbhTxt('状态文字','Status text')}"></div></div>`,
-    ()=>applyFilter((document.getElementById('shFq')?.value||'')||(document.getElementById('shFs')?.value||'')),
-    ()=>applyFilter(''));
+    `<div class="sh-form-sec"><div class="sh-form-sec-h">${mbhTxt('高级筛选','Advanced Filters')}</div><div class="sh-form-row"><label>${mbhTxt('关键词','Keyword')}</label><input id="shFq" placeholder="${mbhTxt('单号/客户/商品/备注','No./Party/Product')}"></div><div class="sh-form-row" style="margin-top:8px"><label>${mbhTxt('状态','Status')}</label><input id="shFs" placeholder="${mbhTxt('状态文字','Status text')}"></div><div class="sh-form-row" style="margin-top:8px"><label>${mbhTxt('开始日期','Date From')}</label><input id="shFdf" type="date"></div><div class="sh-form-row" style="margin-top:8px"><label>${mbhTxt('结束日期','Date To')}</label><input id="shFdt" type="date"></div></div>`,
+    ()=>applyFilter(document.getElementById('shFq')?.value||'',document.getElementById('shFs')?.value||'',document.getElementById('shFdf')?.value||'',document.getElementById('shFdt')?.value||''),
+    ()=>{applyFilter('','','','');});
   document.getElementById('shAddBtn').onclick=()=>{
+    if((p==='sales'||p==='purchase')&&typeof openShFullPageOrderForm==='function'){openShFullPageOrderForm(p);return;}
     const btn=[...document.querySelectorAll('#view button')].find(b=>/新建|新增|Add|New/.test(b.textContent)&&b.id!=='shAddBtn');
     if(btn)btn.click(); else toast(mbhTxt('请使用页面新增入口','Use the page add entry'),'info');
   };
@@ -24876,7 +24920,7 @@ async function openZwLedgersManagerModal(tab='active'){
   const rows=ui.zwLedgers.filter(l=>tab==='disabled'?!!l.disabled:!l.disabled);
   const trs=rows.map(l=>`<tr><td><b>${esc(l.name)}</b> ${l.id===d.activeLedgerId?badge(mbhTxt('当前','Active'),'blue'):''}</td><td>${esc(l.companyName||db.settings?.company||'-')}</td><td>${esc(l.currency||baseCurrency())}</td><td>${esc(l.startDate||l.createdAt||'-')}</td><td class="num">${l.summary?.entryCount||0}</td><td><button class="btn sm primary" data-lg-enter="${esc(l.id)}">${mbhTxt('进入','Enter')}</button> <button class="btn sm" data-lg-edit="${esc(l.id)}">${mbhTxt('编辑','Edit')}</button> ${!l.isDefault?`<button class="btn sm" data-lg-toggle="${esc(l.id)}" data-lg-dis="${l.disabled?'0':'1'}">${l.disabled?mbhTxt('启用','Enable'):mbhTxt('停用','Disable')}</button>`:''}</td></tr>`).join('')||`<tr><td colspan="6"><div class="empty">${mbhTxt('暂无账本','No ledgers')}</div></td></tr>`;
   openModal(`${modalHead(mbhTxt('账本管理 / 公司管理','Ledger & Company Management'))}<div class="m-body">
-   <div style="background:#fff7e6;border:1px solid #fde68a;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;color:#92400e">${mbhTxt('隔离范围：财务手工流水与看板汇总已按账本隔离；销售/采购订单级暂未全模块隔离。','Isolation: finance entries and dashboard summaries are per-ledger; sales/purchase orders are not yet fully isolated.')}</div>
+   <div style="background:#eaf7ef;border:1px solid #bbf7d0;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;color:#166534">${mbhTxt('多账套物理隔离已开启：sales / purchases / finance 与看板汇总均按账套隔离，跨账套访问拦截 404；基础档案共享。','Multi-ledger isolation active: sales, purchases, finance, and summaries are isolated per ledger (cross-ledger access returns 404). Master catalogs shared.')}</div>
    <div style="display:flex;justify-content:space-between;margin-bottom:8px"><div class="ops"><button class="btn sm ${tab==='active'?'primary':''}" onclick="openZwLedgersManagerModal('active')">${mbhTxt('正常','Active')}</button><button class="btn sm ${tab==='disabled'?'primary':''}" onclick="openZwLedgersManagerModal('disabled')">${mbhTxt('停用','Disabled')}</button></div><button class="btn primary sm" id="shLgCreateBtn">+ ${mbhTxt('创建账本','Create Ledger')}</button></div>
    <div class="table-wrap"><table class="tbl compact"><thead><tr><th>${mbhTxt('账套名','Ledger')}</th><th>${mbhTxt('公司名','Company')}</th><th>${mbhTxt('本币','Currency')}</th><th>${mbhTxt('初始日期','Start Date')}</th><th class="num">${mbhTxt('流水','Entries')}</th><th>${mbhTxt('操作','Actions')}</th></tr></thead><tbody>${trs}</tbody></table></div>
    <div id="shLgForm"></div></div><div class="m-foot"><button class="btn" data-act="closeModal">${mbhTxt('关闭','Close')}</button></div>`,'lg');
