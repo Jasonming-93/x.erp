@@ -2456,7 +2456,7 @@ function openListColCfg(key) {
     closeModal(); renderList(key); toast('列设置已保存');
   };
 }
-function mountList(key, cfg) { const col=typeof agFileCollection==='function'?agFileCollection(key):'';if(col&&cfg.columns&&!cfg.columns.some(c=>c.t==='单据附件'))cfg.columns.push({t:'单据附件',r:o=>{if(!o.id)return '';const cnt=typeof agDocFilesOf==='function'?agDocFilesOf(col,o.id).length:0;return `<button class="tbtn" data-act="agFiles" data-id="${col}|${o.id}">${cnt?`附件(${cnt})`:'附件／拍照'}</button>`;}});lists[key] = cfg; getState(key); renderList(key); }
+function mountList(key, cfg) { const col=typeof agFileCollection==='function'?agFileCollection(key):'';if(col&&key!=='products'&&cfg.columns&&!cfg.columns.some(c=>c.t==='单据附件'))cfg.columns.push({t:'单据附件',r:o=>{if(!o.id)return '';const cnt=typeof agDocFilesOf==='function'?agDocFilesOf(col,o.id).length:0;return `<button class="tbtn" data-act="agFiles" data-id="${col}|${o.id}">${cnt?`附件(${cnt})`:'附件／拍照'}</button>`;}});lists[key] = cfg; getState(key); renderList(key); }
 function bindRecordList(key,attribute,rows,open){
   const container=document.getElementById('list-'+key);
   container.onclick=e=>{const button=e.target.closest('['+attribute+']');if(!button||!container.contains(button))return;const record=rows.find(r=>r.id===button.getAttribute(attribute));if(record)open(record);};
@@ -2732,26 +2732,26 @@ function catStats(orders) {
 /* ================= 页面：商品 ================= */
 const ENT = {
   products: {title:'商品', fields:[
-    {n:'sku', l:'商品编码', ph:'留空自动生成，例如 P20261114-001'}, {n:'name', l:'商品名称', req:1, span:1}, {n:'spec', l:'规格型号', span:1}, {n:'color', l:'颜色（选填）', ph:'例如 黑色、白色、深蓝'}, {n:'brand', l:'品牌（选填）', ph:'例如 华为、得力'},
+    {n:'sku', l:'商品编码', ph:'留空自动生成，例如 P20261114-001'}, {n:'name', l:'商品名称', req:1, span:1}, {n:'spec', l:'规格型号', span:1}, {n:'color', l:'颜色', ph:'例如 黑色、白色、深蓝'}, {n:'brand', l:'品牌', ph:'例如 华为、得力'},
     {n:'category', l:'商品分类', type:'combo', opts:cats, ph:'可选择或直接输入'}, {n:'unit', l:'基本单位', req:1, type:'combo', opts:units, def:defaultProdUnit, ph:'库存、成本按它核算，如 个/箱/kg'},
-    {n:'cost', l:'成本价（本位币）', type:'number', costOnly:1, ph:'选填，不填按 0'}, {n:'price', l:'销售价（销售币种）', type:'number', money:1, ph:'选填，不填按 0'},
-    {n:'incomeCategory', l:'收入类别（选填）', ph:'例如：商品销售收入'}, {n:'costCategory', l:'成本类别（选填）', ph:'例如：主营业务成本'},
+    {n:'cost', l:'成本价', type:'number', costOnly:1, ph:'选填，不填按 0'}, {n:'price', l:'销售价', type:'number', money:1, ph:'选填，不填按 0'},
+    {n:'incomeCategory', l:'收入类别', ph:'例如：商品销售收入'}, {n:'costCategory', l:'成本类别', ph:'例如：主营业务成本'},
     {n:'stock', l:'期初库存', type:'number', def:0, lockOnEdit:1}, {n:'safety', l:'安全库存', type:'number', def:10},
-    {n:'batch', l:'批次 / 保质期管理', type:'select', opts:[['', '不启用'], ['1', '启用（入库记批次，出库先到期先出）']]}, {n:'dec', l:'允许小数数量（按重量 / 长度卖的商品）', type:'select', opts:[['', '否（只能整数）'], ['1', '是（最多四位小数）']]}, {n:'shelfDays', l:'保质期（天，选填）', type:'number', ph:'填了可按生产日期自动算有效期'},
+    {n:'batch', l:'批次管理', type:'select', opts:[['', '不启用'], ['1', '启用（入库记批次，出库先到期先出）']]}, {n:'dec', l:'允许小数', type:'select', opts:[['', '否（只能整数）'], ['1', '是（最多四位小数）']]}, {n:'shelfDays', l:'保质期 (天)', type:'number', ph:'填了可按生产日期自动算有效期'},
     {n:'serial', l:'序列号管理', type:'select', opts:[['', '不启用'], ['1', '启用（一件一个号，出入库逐件登记）']]},
-    {n:'isBundle', l:'固定套餐（销售按套餐报价，发货自动展开扣减 BOM 子商品库存）', type:'select', opts:[['', '普通商品'], ['1', '固定套餐（需配置 BOM 子商品）']]},
+    {n:'isBundle', l:'固定套餐', type:'select', opts:[['', '普通商品'], ['1', '固定套餐（需配置 BOM 子商品）']]},
     {n:'udiDi', l:'UDI 产品标识 DI（选填，用于医疗器械 UDI 扫码入库）', ph:'例如 06901234567892', med:1},
     {n:'regNo', l:'注册证号 / 备案号（选填，医疗器械等）', ph:'例如 国械注准2026xxxxxxx', span:1, med:1}, {n:'regHolder', l:'注册人 / 备案人（选填）', ph:'例如 某某医疗科技有限公司', med:1},
     {n:'manufacturer', l:'生产厂家（选填）', span:1, med:1}, {n:'prodLicense', l:'生产许可证号（选填）', ph:'例如 苏食药监械生产许xxxx号', med:1}, {n:'regExp', l:'注册证有效期至（选填）', type:'date', med:1},
     {n:'firstStatus', l:'首营品种状态', type:'select', opts:[['', '不标记'], ['待审核', '首营待审核'], ['已通过', '首营已审核']], med:1},
-    {n:'weight', l:'重量（kg / 每个基本单位，算运费用）', type:'number'}, {n:'volume', l:'体积（m³ / CBM，每个基本单位，船运分摊用；填包装尺寸可自动算）', type:'number', ph:'例如 0.009'}, {n:'size', l:'包装尺寸（厘米 长×宽×高，选填，算体积重）', ph:'例如 30×20×15', ship:1},
-    {n:'defaultBin', l:'默认货位（房间-货架-货位，选填）', type:'combo', opts:() => (db.warehouseBins || []).map(b => b.code), ph:'例如 A区-01架-02位'},
+    {n:'weight', l:'重量 (kg)', type:'number'}, {n:'volume', l:'体积 (m³)', type:'number', ph:'例如 0.009'}, {n:'size', l:'包装尺寸', ph:'例如 30×20×15', ship:1},
+    {n:'defaultBin', l:'默认货位', type:'combo', opts:() => (db.warehouseBins || []).map(b => b.code), ph:'例如 A区-01架-02位'},
     {n:'remark', l:'备注', type:'textarea', span:1}]},
   customers: {title:'客户', fields:[
-    {n:'name', l:'客户名称', req:1, span:1}, {n:'contact', l:'联系人', req:1}, {n:'whatsapp', l:'WhatsApp（+254）', ph:'如 +254712345678'}, {n:'phone', l:'联系电话', req:1}, {n:'email', l:'邮箱'},
-    {n:'paymentDays',l:'约定账期（天，0 为现结）',type:'number'},{n:'creditLimit',l:'信用额度（元，0 为不限制；需财务权限修改）',type:'number',money:1},
-    {n:'level', l:'客户等级（可选择或直接输入）', type:'combo', opts:() => custLevels(), ph:'如：VIP、批发、零售'}, {n:'openingBalance', l:'期初应收（元，选填）', type:'number', money:1, ph:'接管旧账时填写客户还欠多少'}, {n:'address', l:'地址', span:1},
-    {n:'invoiceTitle', l:'开票抬头（选填，留空默认用客户名称）'}, {n:'taxId', l:'纳税人识别号 / 税号（选填）'}, {n:'bankName', l:'开户银行（选填）'}, {n:'bankAccount', l:'银行账号（选填）'}, {n:'regAddress', l:'开票注册地址（选填）'}, {n:'regPhone', l:'开票注册电话（选填）'},
+    {n:'name', l:'客户名称', req:1, span:1}, {n:'contact', l:'联系人', req:1}, {n:'whatsapp', l:'WhatsApp', ph:'如 +254712345678'}, {n:'phone', l:'联系电话', req:1}, {n:'email', l:'邮箱'},
+    {n:'paymentDays',l:'约定账期 (天)',type:'number'},{n:'creditLimit',l:'信用额度',type:'number',money:1},
+    {n:'level', l:'客户等级', type:'combo', opts:() => custLevels(), ph:'如：VIP、批发、零售'}, {n:'openingBalance', l:'期初应收', type:'number', money:1, ph:'接管旧账时填写客户还欠多少'}, {n:'address', l:'地址', span:1},
+    {n:'invoiceTitle', l:'开票抬头'}, {n:'taxId', l:'税号'}, {n:'bankName', l:'开户银行'}, {n:'bankAccount', l:'银行账号'}, {n:'regAddress', l:'注册地址'}, {n:'regPhone', l:'注册电话'},
     {n:'remark', l:'备注', type:'textarea', span:1},
     {n:'bizLicense', l:'营业执照号（选填）', med:1}, {n:'licenseNo', l:'经营许可证 / 备案号（选填）', span:1, med:1}, {n:'licenseExp', l:'许可证有效期至（选填）', type:'date', med:1},
     {n:'firstStatus', l:'首营企业状态', type:'select', opts:[['', '不标记'], ['待审核', '首营待审核'], ['已通过', '首营已审核']], med:1}]},
@@ -25189,6 +25189,7 @@ function shbListBar(){
     ()=>{applyFilter('','','','',curGrp);});
   document.getElementById('shAddBtn').onclick=()=>{
     if((p==='sales'||p==='purchase')&&typeof openShFullPageOrderForm==='function'){openShFullPageOrderForm(p);return;}
+    if(p==='products'&&typeof openShFullPageProductForm==='function'){openShFullPageProductForm();return;}
     const btn=[...document.querySelectorAll('#view button')].find(b=>/新建|新增|Add|New/.test(b.textContent)&&b.id!=='shAddBtn');
     if(btn)btn.click(); else toast(mbhTxt('请使用页面新增入口','Use the page add entry'),'info');
   };
@@ -25538,6 +25539,132 @@ function openShFullPageOrderForm(kind = 'sales', id = null, preset = null) {
     if (sn) sn.onclick = () => doSubmit(true);
   };
   renderForm();
+  document.body.appendChild(el);
+}
+function openShFullPageProductForm(id = null, preset = null) {
+  if (window.innerWidth <= 768) { editEntity('products', id); return; }
+  syncSidebarActive('products');
+  document.getElementById('c6ProdForm')?.remove();
+  const existing = id ? (db.products || []).find(x => x.id === id) : null;
+  const src = Object.assign({ unit: typeof defaultProdUnit === 'function' ? defaultProdUnit() : 'pcs', stock: 0, safety: 10, cost: 0, price: 0 }, existing || {}, preset || {});
+  const curTabInit = 'basic';
+  const el = document.createElement('div');
+  el.id = 'c6ProdForm';
+  el.className = 'l95-fp';
+  const catOpts = (typeof cats === 'function' ? cats() : []) || [];
+  const unitOpts = (typeof units === 'function' ? units() : ['pcs','box','kg','L']) || ['pcs','box','kg','L'];
+  const binOpts = (db.warehouseBins || []).map(b => b.code);
+  el.innerHTML = `
+    <div class="l95-fp-h">
+      <span>${existing ? mbhTxt('编辑商品', 'Edit Product', 'Hariri Bidhaa') : mbhTxt('新增商品', 'New Product', 'Bidhaa Mpya')}</span>
+      <button type="button" class="btn sm" id="c6PfClose">✕ ${mbhTxt('关闭', 'Close', 'Funga')}</button>
+    </div>
+    <div class="c6-prod-tabs" id="c6ProdTabs">
+      <button type="button" class="c6-prod-tab ${curTabInit==='basic'?'active':''}" data-c6pt="basic">${mbhTxt('基本信息', 'Basic Info', 'Taarifa za Msingi')}</button>
+      <button type="button" class="c6-prod-tab" data-c6pt="attr">${mbhTxt('产品属性', 'Attributes', 'Sifa za Bidhaa')}</button>
+      <button type="button" class="c6-prod-tab" data-c6pt="price">${mbhTxt('价格策略', 'Pricing', 'Bei')}</button>
+    </div>
+    <div class="l95-fp-b">
+      <div class="c6-prod-pane active" data-c6pp="basic">
+        <div class="sh-form-sec"><div class="sh-form-sec-h">${mbhTxt('基本信息', 'Basic Info')}</div>
+          <div class="c6-pf-grid">
+            <div class="c6-pf-row"><label>${mbhTxt('商品编码', 'SKU')}</label><input id="pfSku" value="${esc(src.sku || '')}" placeholder="${mbhTxt('留空自动生成', 'Auto if blank')}"></div>
+            <div class="c6-pf-row"><label>${mbhTxt('商品名称', 'Name')} *</label><input id="pfName" value="${esc(src.name || '')}" placeholder="${mbhTxt('请输入商品名称', 'Product name')}"></div>
+            <div class="c6-pf-row"><label>${mbhTxt('规格型号', 'Spec')}</label><input id="pfSpec" value="${esc(src.spec || '')}"></div>
+            <div class="c6-pf-row"><label>${mbhTxt('颜色', 'Color')}</label><input id="pfColor" value="${esc(src.color || '')}"></div>
+            <div class="c6-pf-row"><label>${mbhTxt('品牌', 'Brand')}</label><input id="pfBrand" value="${esc(src.brand || '')}"></div>
+            <div class="c6-pf-row"><label>${mbhTxt('商品分类', 'Category')}</label><input id="pfCat" list="c6CatDL" value="${esc(src.category || '')}"><datalist id="c6CatDL">${catOpts.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+            <div class="c6-pf-row"><label>${mbhTxt('基本单位', 'Base Unit')} *</label><input id="pfUnit" list="c6UnitDL" value="${esc(src.unit || 'pcs')}"><datalist id="c6UnitDL">${unitOpts.map(u=>`<option value="${esc(u)}">`).join('')}</datalist></div>
+            <div class="c6-pf-row"><label>${mbhTxt('默认货位', 'Default Bin')}</label><input id="pfBin" list="c6BinDL" value="${esc(src.defaultBin || '')}"><datalist id="c6BinDL">${binOpts.map(b=>`<option value="${esc(b)}">`).join('')}</datalist></div>
+            <div class="c6-pf-row span2"><label>${mbhTxt('备注', 'Remark')}</label><textarea id="pfRemark" rows="2">${esc(src.remark || '')}</textarea></div>
+          </div>
+        </div>
+      </div>
+      <div class="c6-prod-pane" data-c6pp="attr">
+        <div class="sh-form-sec"><div class="sh-form-sec-h">${mbhTxt('库存与跟踪', 'Inventory & Tracking')}</div>
+          <div class="c6-pf-grid">
+            <div class="c6-pf-row"><label>${mbhTxt('期初库存', 'Opening Stock')}</label><input id="pfStock" type="number" step="any" value="${esc(src.stock ?? 0)}" ${existing?'disabled':''}></div>
+            <div class="c6-pf-row"><label>${mbhTxt('安全库存', 'Safety Stock')}</label><input id="pfSafety" type="number" step="any" value="${esc(src.safety ?? 10)}"></div>
+            <div class="c6-pf-row"><label>${mbhTxt('批次管理', 'Batch Tracking')}</label><select id="pfBatch"><option value="" ${!src.batch?'selected':''}>${mbhTxt('不启用', 'Off')}</option><option value="1" ${src.batch?'selected':''}>${mbhTxt('启用', 'On')}</option></select></div>
+            <div class="c6-pf-row"><label>${mbhTxt('保质期 (天)', 'Shelf Days')}</label><input id="pfShelf" type="number" value="${esc(src.shelfDays || '')}"></div>
+            <div class="c6-pf-row"><label>${mbhTxt('允许小数', 'Allow Decimals')}</label><select id="pfDec"><option value="" ${!src.dec?'selected':''}>${mbhTxt('否（整数）', 'No (Integer)')}</option><option value="1" ${src.dec?'selected':''}>${mbhTxt('是', 'Yes')}</option></select></div>
+            <div class="c6-pf-row"><label>${mbhTxt('序列号管理', 'Serial Tracking')}</label><select id="pfSerial"><option value="" ${!src.serial?'selected':''}>${mbhTxt('不启用', 'Off')}</option><option value="1" ${src.serial?'selected':''}>${mbhTxt('启用', 'On')}</option></select></div>
+            <div class="c6-pf-row"><label>${mbhTxt('固定套餐', 'Fixed Bundle')}</label><select id="pfBundle"><option value="" ${!src.isBundle?'selected':''}>${mbhTxt('普通商品', 'Standard')}</option><option value="1" ${src.isBundle?'selected':''}>${mbhTxt('固定套餐 (BOM)', 'Bundle (BOM)')}</option></select></div>
+          </div>
+        </div>
+        <div class="sh-form-sec"><div class="sh-form-sec-h">${mbhTxt('物流规格', 'Logistics Specs')}</div>
+          <div class="c6-pf-grid">
+            <div class="c6-pf-row"><label>${mbhTxt('重量 (kg)', 'Weight (kg)')}</label><input id="pfWeight" type="number" step="any" value="${esc(src.weight || '')}"></div>
+            <div class="c6-pf-row"><label>${mbhTxt('体积 (m³)', 'Volume (m³)')}</label><input id="pfVol" type="number" step="any" value="${esc(src.volume || '')}"></div>
+            <div class="c6-pf-row"><label>${mbhTxt('包装尺寸', 'Pack Size')}</label><input id="pfSize" value="${esc(src.size || '')}" placeholder="30×20×15"></div>
+          </div>
+        </div>
+      </div>
+      <div class="c6-prod-pane" data-c6pp="price">
+        <div class="sh-form-sec"><div class="sh-form-sec-h">${mbhTxt('价格与会计类别', 'Pricing & Categories')}</div>
+          <div class="c6-pf-grid">
+            <div class="c6-pf-row"><label>${mbhTxt('成本价', 'Cost Price')}</label><input id="pfCost" type="number" step="any" value="${esc(src.cost ?? 0)}"></div>
+            <div class="c6-pf-row"><label>${mbhTxt('销售价', 'Sale Price')}</label><input id="pfPrice" type="number" step="any" value="${esc(src.price ?? 0)}"></div>
+            <div class="c6-pf-row"><label>${mbhTxt('收入类别', 'Income Category')}</label><input id="pfIncCat" value="${esc(src.incomeCategory || '')}"></div>
+            <div class="c6-pf-row"><label>${mbhTxt('成本类别', 'Cost Category')}</label><input id="pfCostCat" value="${esc(src.costCategory || '')}"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="l95-fp-f">
+      <button type="button" class="btn" id="c6PfCancel">${mbhTxt('取消', 'Cancel', 'Ghairi')}</button>
+      ${!existing ? `<button type="button" class="btn" id="c6PfSaveNew">${mbhTxt('保存再记', 'Save & New')}</button>` : ''}
+      <button type="button" class="btn primary" id="c6PfSave">${mbhTxt('保存', 'Save', 'Hifadhi')}</button>
+    </div>`;
+  el.querySelectorAll('[data-c6pt]').forEach(btn => btn.onclick = () => {
+    const t = btn.dataset.c6pt;
+    el.querySelectorAll('[data-c6pt]').forEach(b => b.classList.toggle('active', b.dataset.c6pt === t));
+    el.querySelectorAll('[data-c6pp]').forEach(p => p.classList.toggle('active', p.dataset.c6pp === t));
+  });
+  const close = () => el.remove();
+  el.querySelector('#c6PfClose').onclick = close;
+  el.querySelector('#c6PfCancel').onclick = close;
+  const doSave = async keepOpen => {
+    const name = el.querySelector('#pfName').value.trim();
+    const unit = el.querySelector('#pfUnit').value.trim();
+    if (!name) { toast(mbhTxt('请填写商品名称', 'Product name is required'), 'error'); return; }
+    if (!unit) { toast(mbhTxt('请填写基本单位', 'Base unit is required'), 'error'); return; }
+    const payload = {
+      sku: el.querySelector('#pfSku').value.trim(),
+      name,
+      spec: el.querySelector('#pfSpec').value.trim(),
+      color: el.querySelector('#pfColor').value.trim(),
+      brand: el.querySelector('#pfBrand').value.trim(),
+      category: el.querySelector('#pfCat').value.trim(),
+      unit,
+      defaultBin: el.querySelector('#pfBin').value.trim(),
+      remark: el.querySelector('#pfRemark').value.trim(),
+      stock: existing ? existing.stock : (Number(el.querySelector('#pfStock').value) || 0),
+      safety: Number(el.querySelector('#pfSafety').value) || 0,
+      batch: el.querySelector('#pfBatch').value,
+      shelfDays: el.querySelector('#pfShelf').value ? Number(el.querySelector('#pfShelf').value) : '',
+      dec: el.querySelector('#pfDec').value,
+      serial: el.querySelector('#pfSerial').value,
+      isBundle: el.querySelector('#pfBundle').value,
+      weight: el.querySelector('#pfWeight').value ? Number(el.querySelector('#pfWeight').value) : '',
+      volume: el.querySelector('#pfVol').value ? Number(el.querySelector('#pfVol').value) : '',
+      size: el.querySelector('#pfSize').value.trim(),
+      cost: Number(el.querySelector('#pfCost').value) || 0,
+      price: Number(el.querySelector('#pfPrice').value) || 0,
+      incomeCategory: el.querySelector('#pfIncCat').value.trim(),
+      costCategory: el.querySelector('#pfCostCat').value.trim(),
+    };
+    try {
+      if (existing) await api('PUT', `/api/products/${existing.id}`, payload);
+      else await api('POST', '/api/products', payload);
+      toast(existing ? mbhTxt('已更新商品', 'Product updated') : mbhTxt('已保存商品', 'Product saved'), 'success');
+      if (typeof loadData === 'function') await loadData();
+      if (keepOpen) openShFullPageProductForm(null, { category: payload.category, unit: payload.unit });
+      else { el.remove(); if (typeof render === 'function') render(); }
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  el.querySelector('#c6PfSave').onclick = () => doSave(false);
+  el.querySelector('#c6PfSaveNew')?.addEventListener('click', () => doSave(true));
   document.body.appendChild(el);
 }
 function openShGenericRowDrawer(page, tr) {
