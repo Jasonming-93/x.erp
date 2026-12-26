@@ -1221,6 +1221,25 @@ nav{padding:2px 8px}
   /* Item 6: zero-wrap single-line form labels on desktop */
   .modal .field>span{width:128px!important;flex:0 0 128px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
   .sh-form-row label{width:112px!important;flex:0 0 112px!important;white-space:nowrap!important}
+  /* clone6-fix2: compact sales/purchase row height, nowrap order no/date, ellipsis party/product, More dropdown */
+  body.l95-single #view .tbl th{white-space:nowrap!important;padding:8px 8px!important}
+  body.l95-single #view .tbl td{padding:7px 8px!important;height:44px!important;vertical-align:middle!important;font-size:12.5px!important}
+  body.l95-single #view .tbl tbody tr td:nth-child(2),
+  body.l95-single #view .tbl tbody tr td:nth-child(4),
+  body.l95-single #view .tbl tbody tr td.num{white-space:nowrap!important}
+  body.l95-single #view .tbl tbody tr td:nth-child(2){min-width:136px!important}
+  body.l95-single #view .tbl tbody tr td:nth-child(4){min-width:96px!important}
+  body.l95-single #view .tbl tbody tr td:nth-child(3){max-width:150px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+  body.l95-single #view .tbl tbody tr td:nth-child(5){max-width:170px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+  body.l95-single #view .tbl td .ops{display:inline-flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:6px!important;white-space:nowrap!important}
+  body.l95-single #view .tbl td .ops .tbtn{white-space:nowrap!important;padding:2px 4px!important;font-size:12.5px!important}
+  .c6-more-btn{display:inline-flex;align-items:center;gap:2px;height:24px;padding:0 6px;font-size:12px;color:#2f7de1;background:#ebf3fd;border:1px solid #cfe0fa;border-radius:4px;cursor:pointer;white-space:nowrap}
+  .c6-more-btn:hover{background:#dbeafe}
+  .c6-more-menu{position:fixed;min-width:140px;background:#fff;border:1px solid #e5e7eb;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:4px;z-index:160;display:flex;flex-direction:column;gap:1px}
+  .c6-more-menu button{display:block;width:100%;text-align:left;padding:7px 10px;border:0;background:none;border-radius:4px;font-size:12.5px;color:#333;cursor:pointer;white-space:nowrap}
+  .c6-more-menu button:hover{background:#ebf3fd;color:#2f7de1}
+  .c6-more-menu button.danger-text{color:#dc2626}
+  .c6-more-menu button.danger-text:hover{background:#fef2f2;color:#b91c1c}
 }
 @media(max-width:768px){
   #shSearchBtn,.c6-tree{display:none!important}
@@ -25702,7 +25721,54 @@ function initShRowClickDrawer() {
 }
 document.addEventListener('DOMContentLoaded', () => setTimeout(initShRowClickDrawer, 600));
 initShRowClickDrawer();
-function shbTick(){try{shbHideOldDashboard();shbListBar();}catch(e){}}
+function compactOrderRowActions() {
+  if (window.innerWidth <= 768) return;
+  const p = typeof current === 'function' ? current() : '';
+  if (p !== 'sales' && p !== 'purchase') return;
+  document.querySelectorAll('#view .tbl tbody tr td .ops').forEach(ops => {
+    if (ops.dataset.c6Compacted === '1') return;
+    const btns = [...ops.querySelectorAll(':scope > button.tbtn')];
+    if (btns.length <= 3) return;
+    ops.dataset.c6Compacted = '1';
+    const keep = btns.slice(0, 2);
+    const rest = btns.slice(2);
+    rest.forEach(b => { b.style.display = 'none'; });
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'c6-more-btn';
+    moreBtn.textContent = mbhTxt('更多 ▾', 'More ▾');
+    moreBtn.onclick = e => {
+      e.stopPropagation();
+      document.querySelectorAll('.c6-more-menu').forEach(m => m.remove());
+      const menu = document.createElement('div');
+      menu.className = 'c6-more-menu';
+      rest.forEach(orig => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.textContent = orig.textContent.trim();
+        if (orig.classList.contains('danger-text')) item.className = 'danger-text';
+        item.onclick = ev => {
+          ev.stopPropagation();
+          menu.remove();
+          orig.click();
+        };
+        menu.appendChild(item);
+      });
+      document.body.appendChild(menu);
+      const r = moreBtn.getBoundingClientRect();
+      const mw = menu.offsetWidth || 140;
+      const mh = menu.offsetHeight || 180;
+      menu.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, r.right - mw)) + 'px';
+      menu.style.top = (r.bottom + mh + 8 > window.innerHeight ? Math.max(8, r.top - mh - 4) : r.bottom + 4) + 'px';
+    };
+    ops.appendChild(moreBtn);
+  });
+  if (!window._c6MoreCloseBound) {
+    window._c6MoreCloseBound = true;
+    document.addEventListener('click', () => document.querySelectorAll('.c6-more-menu').forEach(m => m.remove()));
+  }
+}
+function shbTick(){try{shbHideOldDashboard();shbListBar();compactOrderRowActions();}catch(e){}}
 window.addEventListener('hashchange',()=>setTimeout(shbTick,450));
 document.addEventListener('DOMContentLoaded',()=>setTimeout(shbTick,1200));
 setInterval(shbTick,2500);

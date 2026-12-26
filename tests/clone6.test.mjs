@@ -54,3 +54,13 @@ test('clone6(6): single-line modal labels & shortened product/customer field lab
   assert.match(html, /\{n:'shelfDays', l:'保质期 \(天\)'/);
   assert.doesNotMatch(html, /允许小数数量（按重量 \/ 长度卖的商品）/);
 });
+
+test('clone6-fix2: compact sales/purchase row actions More dropdown + nowrap order no/date + ellipsis party/product', () => {
+  assert.match(html, /function compactOrderRowActions\(\)/);
+  assert.match(html, /className = 'c6-more-btn'/);
+  assert.match(html, /className = 'c6-more-menu'/);
+  assert.match(html, /body\.l95-single #view \.tbl tbody tr td:nth-child\(2\)\{min-width:136px!important\}/);
+  assert.match(html, /body\.l95-single #view \.tbl tbody tr td:nth-child\(4\)\{min-width:96px!important\}/);
+  assert.match(html, /body\.l95-single #view \.tbl tbody tr td:nth-child\(3\)\{max-width:150px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important\}/);
+  assert.match(html, /body\.l95-single #view \.ord-pills\{display:none!important\}/);
+});
