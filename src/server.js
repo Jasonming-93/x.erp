@@ -345,7 +345,7 @@ function attendancePayrollGuard(old,next) {
 function audit(ctx, action, detail = '') { S.audit.run(new Date().toISOString(), ctx.user ? ctx.user.name : '-', action, String(detail).slice(0, 300), ctx.ip || ''); }
 
 /* ================= 业务常量 ================= */
-const COLS = ['documentFiles','priceRules','kits','contractConfirmations','orderDrafts', 'quotations', 'bankStatements', 'ledgers', 'subscriptions', 'budgets', 'goals', 'exchanges', 'productFields', 'returnReasons', 'gapRequests', 'purchaseRequests', 'purchaseRequestLinks', 'purchaseBatches', 'glBooks', 'glSubjects', 'glPeriods', 'glVouchers', 'glEvents', 'glMappings', 'products', 'customers', 'suppliers', 'employees', 'sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockLogs', 'stockDocs', 'checkDocs', 'finance', 'warehouses', 'warehouseBins', 'transferDocs', 'batches', 'serials', 'carriers', 'shipments', 'shipBills', 'shipLabels', 'accounts', 'acctTransfers', 'expenses', 'advances', 'partyPayments', 'projects', 'deliveries', 'invoices', 'grainDocs', 'grainVehicles', 'grainTransports', 'grainReturns', 'grainConfirmations', 'dryingSettlements', 'grainSettlements', 'contracts', 'contractTpls', 'attendance', 'leaves', 'payrolls', 'fixedAssets', 'engJobs', 'fieldPlots', 'farmLogs', 'repairOrders', 'productionOrders', 'productionRequests', 'outsourceOrders', 'schedules', 'todos', 'priceMonitors', 'adminSeals', 'adminSealLogs', 'adminVehicles', 'adminVehicleLogs'];
+const COLS = ['documentFiles','priceRules','kits','contractConfirmations','orderDrafts', 'quotations', 'bankStatements', 'ledgers', 'subscriptions', 'budgets', 'goals', 'bgAttachments', 'exchanges', 'productFields', 'returnReasons', 'gapRequests', 'purchaseRequests', 'purchaseRequestLinks', 'purchaseBatches', 'glBooks', 'glSubjects', 'glPeriods', 'glVouchers', 'glEvents', 'glMappings', 'products', 'customers', 'suppliers', 'employees', 'sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockLogs', 'stockDocs', 'checkDocs', 'finance', 'warehouses', 'warehouseBins', 'transferDocs', 'batches', 'serials', 'carriers', 'shipments', 'shipBills', 'shipLabels', 'accounts', 'acctTransfers', 'expenses', 'advances', 'partyPayments', 'projects', 'deliveries', 'invoices', 'grainDocs', 'grainVehicles', 'grainTransports', 'grainReturns', 'grainConfirmations', 'dryingSettlements', 'grainSettlements', 'contracts', 'contractTpls', 'attendance', 'leaves', 'payrolls', 'fixedAssets', 'engJobs', 'fieldPlots', 'farmLogs', 'repairOrders', 'productionOrders', 'productionRequests', 'outsourceOrders', 'schedules', 'todos', 'priceMonitors', 'adminSeals', 'adminSealLogs', 'adminVehicles', 'adminVehicleLogs'];
 const DATED = ['sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockLogs', 'stockDocs', 'checkDocs', 'finance', 'transferDocs', 'shipments', 'shipBills', 'acctTransfers', 'expenses', 'advances', 'partyPayments', 'deliveries', 'invoices', 'grainDocs', 'grainTransports', 'grainReturns', 'grainConfirmations', 'dryingSettlements', 'grainSettlements', 'contracts', 'attendance', 'payrolls', 'fixedAssets', 'engJobs', 'farmLogs', 'repairOrders', 'productionOrders', 'outsourceOrders'];
 const CATS = [];  // 新账套默认空分类，由用户自建；旧账套已有分类保留不删
 const LEVELS = ['VIP', 'A级', 'B级', 'C级'];
@@ -18630,13 +18630,178 @@ function cleanBudgetLines(raw) {
     note: str(l?.note, 120).trim(),
   })).filter(l => l.dept || l.category || l.amount > 0 || l.note);
 }
+const BG_ATT_DIR = path.join(DATA_DIR, 'attachments');
+const BG_ATT_MAX_BYTES = Math.max(1024, Number(process.env.MAX_UPLOAD_BYTES) || 10 * 1024 * 1024);
+const BG_ATT_ALLOWED = {
+  pdf: ['application/pdf'],
+  png: ['image/png'],
+  jpg: ['image/jpeg'],
+  jpeg: ['image/jpeg'],
+  webp: ['image/webp'],
+  xls: ['application/vnd.ms-excel', 'application/octet-stream'],
+  xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/octet-stream'],
+  csv: ['text/csv', 'application/csv', 'text/plain', 'application/vnd.ms-excel'],
+  doc: ['application/msword', 'application/octet-stream'],
+  docx: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/octet-stream'],
+  txt: ['text/plain'],
+  zip: ['application/zip', 'application/x-zip-compressed', 'application/octet-stream'],
+};
+const BG_ATT_REJECT_EXT = new Set(['exe','sh','bat','cmd','ps1','html','htm','js','mjs','cjs','svg','php','py','rb','jar','com','scr']);
+function bgAttPath(ledgerId, id, ext) {
+  const safeLid = String(ledgerId || 'default').replace(/[^a-zA-Z0-9_-]/g, '_') || 'default';
+  const safeId = String(id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+  const safeExt = String(ext || '').replace(/[^a-z0-9]/g, '').toLowerCase();
+  if (!safeId || !safeExt) fail('非法附件路径', 400);
+  const full = path.resolve(BG_ATT_DIR, safeLid, `${safeId}.${safeExt}`);
+  if (!full.startsWith(path.resolve(BG_ATT_DIR) + path.sep)) fail('非法文件路径（禁止穿越）', 400);
+  return full;
+}
+function checkBgAttHeader(ext, buf) {
+  if (!buf || buf.length < 4) return ext === 'txt' || ext === 'csv';
+  if (ext === 'pdf') return buf.subarray(0, 4).toString('ascii') === '%PDF';
+  if (ext === 'png') return buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  if (ext === 'jpg' || ext === 'jpeg') return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (ext === 'webp') return buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP';
+  if (ext === 'zip' || ext === 'xlsx' || ext === 'docx') return buf[0] === 0x50 && buf[1] === 0x4b;
+  return true;
+}
+function removeBgAttFile(rec) {
+  try {
+    const p = bgAttPath(rec.ledgerId || 'default', rec.id, rec.ext);
+    if (fs.existsSync(p)) fs.unlinkSync(p);
+  } catch {}
+}
+function bindBgAttachments(attachments, entityType, entityId, ledgerId) {
+  const boundIds = new Set();
+  for (const a of (Array.isArray(attachments) ? attachments : [])) {
+    if (!a || !a.id) continue;
+    const rec = get('bgAttachments', a.id);
+    if (!rec || recLedgerId(rec) !== (ledgerId || activeLedgerId())) continue;
+    rec.entityType = entityType;
+    rec.entityId = entityId;
+    put('bgAttachments', rec);
+    boundIds.add(rec.id);
+  }
+  return boundIds;
+}
+function deleteEntityBgAttachments(entityType, entityId) {
+  const rows = list('bgAttachments').filter(r => r && r.entityType === entityType && r.entityId === entityId);
+  for (const r of rows) {
+    removeBgAttFile(r);
+    del('bgAttachments', r.id);
+  }
+}
+function cleanupOrphanBgAttachments(maxAgeMs = 24 * 3600 * 1000) {
+  const now = Date.now();
+  let removed = 0;
+  for (const r of list('bgAttachments')) {
+    if (!r || r.entityId) continue;
+    const ts = Date.parse(r.createdAt || '') || 0;
+    if (now - ts >= maxAgeMs) {
+      removeBgAttFile(r);
+      del('bgAttachments', r.id);
+      removed++;
+    }
+  }
+  return removed;
+}
 function cleanBgAttachments(raw) {
   if (!Array.isArray(raw)) return [];
-  return raw.slice(0, 20).map(a => ({
-    name: str(a?.name, 120).trim(),
-    url: str(a?.url, 400).trim(),
-  })).filter(a => a.name || a.url);
+  return raw.slice(0, 20).map(a => {
+    if (typeof a === 'string') {
+      const u = str(a, 400).trim();
+      return u ? { name: u.split('/').pop()?.slice(0, 80) || u, url: u } : null;
+    }
+    if (a?.id) {
+      const rec = get('bgAttachments', a.id);
+      if (rec && inActiveLedger(rec)) {
+        return { id: rec.id, name: rec.name, size: rec.size, mime: rec.mime, ext: rec.ext };
+      }
+      return { id: str(a.id, 64), name: str(a.name, 120).trim(), size: Number(a.size) || 0, mime: str(a.mime, 100).trim() };
+    }
+    const name = str(a?.name, 120).trim();
+    const url = str(a?.url, 400).trim();
+    return (name || url) ? { name, url } : null;
+  }).filter(Boolean);
 }
+route('POST', '/api/bg-attachments', ctx => tx(() => {
+  const b = ctx.body || {};
+  const rawName = str(b.name, 180).trim();
+  if (!rawName) fail('文件名不能为空 / File name required', 400);
+  if (/[\/\\]|\.\./.test(rawName)) fail('非法文件名 / Invalid file name', 400);
+  const ext = (path.extname(rawName).replace(/^\./, '') || '').toLowerCase();
+  if (!ext || BG_ATT_REJECT_EXT.has(ext) || !BG_ATT_ALLOWED[ext]) {
+    fail(`不支持的文件类型 (.${ext || 'none'}) / Unsupported file type`, 400);
+  }
+  const mime = str(b.mime, 120).toLowerCase().trim() || BG_ATT_ALLOWED[ext][0];
+  if (!BG_ATT_ALLOWED[ext].includes(mime) && mime !== 'application/octet-stream') {
+    fail(`文件 MIME 类型不匹配 (${mime}) / File MIME mismatch`, 400);
+  }
+  const b64 = String(b.dataBase64 || '').replace(/^data:[^;]+;base64,/, '');
+  if (!b64) fail('文件内容为空 / Empty file content', 400);
+  const buf = Buffer.from(b64, 'base64');
+  if (!buf.length) fail('文件内容为空 / Empty file content', 400);
+  if (buf.length > BG_ATT_MAX_BYTES) {
+    fail(`文件超过大小上限（${Math.round(BG_ATT_MAX_BYTES / 1024 / 1024)}MB） / File exceeds limit`, 413);
+  }
+  if (!checkBgAttHeader(ext, buf)) {
+    fail('文件头校验失败（内容与扩展名不符） / File header mismatch', 400);
+  }
+  const id = 'att_' + crypto.randomBytes(12).toString('hex');
+  const lid = activeLedgerId();
+  const dest = bgAttPath(lid, id, ext);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.writeFileSync(dest, buf);
+  const rec = {
+    id,
+    name: rawName,
+    size: buf.length,
+    mime,
+    ext,
+    ledgerId: lid,
+    entityType: str(b.entityType, 32).trim(),
+    entityId: str(b.entityId, 64).trim(),
+    uploader: ctx.user?.name || ctx.user?.username || 'system',
+    createdAt: new Date().toISOString(),
+  };
+  put('bgAttachments', rec);
+  audit(ctx, '上传附件', `${rec.name} (${rec.size}B)`);
+  return { id: rec.id, name: rec.name, size: rec.size, mime: rec.mime, ext: rec.ext, createdAt: rec.createdAt };
+}), { perm: 'finance' });
+route('GET', '/api/bg-attachments/:id/download', ctx => {
+  const rec = get('bgAttachments', ctx.params.id) || fail('附件不存在', 404);
+  assertLedgerAllowed(rec, '附件');
+  const dest = bgAttPath(rec.ledgerId || 'default', rec.id, rec.ext);
+  if (!fs.existsSync(dest)) fail('附件文件不存在', 404);
+  const buf = fs.readFileSync(dest);
+  const safeAscii = String(rec.name || ('file.' + rec.ext)).replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '');
+  const encUtf8 = encodeURIComponent(rec.name || ('file.' + rec.ext));
+  return {
+    raw: {
+      type: rec.mime || 'application/octet-stream',
+      body: buf,
+      headers: {
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Disposition': `attachment; filename="${safeAscii}"; filename*=UTF-8''${encUtf8}`,
+      },
+    },
+  };
+});
+route('DELETE', '/api/bg-attachments/:id', ctx => tx(() => {
+  const rec = get('bgAttachments', ctx.params.id) || fail('附件不存在', 404);
+  assertLedgerAllowed(rec, '附件');
+  removeBgAttFile(rec);
+  del('bgAttachments', rec.id);
+  audit(ctx, '删除附件', rec.name);
+  return { ok: true, id: rec.id };
+}), { perm: 'finance' });
+route('POST', '/api/bg-attachments/cleanup', ctx => tx(() => {
+  const ageMs = Number(ctx.body?.maxAgeMs);
+  const removed = cleanupOrphanBgAttachments(Number.isFinite(ageMs) && ageMs >= 0 ? ageMs : 24 * 3600 * 1000);
+  return { ok: true, removed };
+}), { admin: true });
+try { cleanupOrphanBgAttachments(); } catch {}
 function calcBudgetSpentForMonth(mk, basis = 'settlement', ledgerId = null) {
   const targetLid = ledgerId || activeLedgerId();
   const fin = list('finance').filter(f => {
@@ -18782,6 +18947,7 @@ route('POST', '/api/budgets', ctx => tx(() => {
     updatedAt: new Date().toISOString(),
   };
   put('budgets', rec);
+  bindBgAttachments(rec.attachments, 'budget', rec.id, lid);
   audit(ctx, '新建预算', `${rec.no} ${rec.name} ${rec.month} ${rec.amount} (${rec.status})`);
   return decorateBudget(rec);
 }), { perm: 'finance' });
@@ -18833,12 +18999,14 @@ route('PUT', '/api/budgets/:id', ctx => tx(() => {
   if (Array.isArray(b.attachments)) rec.attachments = cleanBgAttachments(b.attachments);
   rec.updatedAt = new Date().toISOString();
   put('budgets', rec);
+  bindBgAttachments(rec.attachments, 'budget', rec.id, recLedgerId(rec));
   audit(ctx, '编辑预算', `${rec.no || rec.id} ${rec.name} ${rec.month} ${rec.amount} (${rec.status})`);
   return decorateBudget(rec);
 }), { perm: 'finance' });
 route('DELETE', '/api/budgets/:id', ctx => tx(() => {
   const rec = get('budgets', ctx.params.id) || fail('预算不存在', 404);
   assertLedgerAllowed(rec, '预算');
+  deleteEntityBgAttachments('budget', rec.id);
   del('budgets', rec.id);
   audit(ctx, '删除预算', `${rec.no || rec.id} ${rec.name}`);
   return { ok: true, id: rec.id };
@@ -18892,19 +19060,83 @@ function calcGoalActualForMonth(mk, metric, lid, matchTarget = null, dim = 'dept
     return fxMulti() ? (o.exchangeRate ? raw * Number(o.exchangeRate) : raw) : raw;
   }));
 }
+const normKey = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+function resolveGoalLineMatch(mk, metric, lid, rawTarget, dim, emps) {
+  const t = normKey(rawTarget);
+  if (!t) return { matchStatus: 'unmatched', actual: null, matchedBy: 'empty' };
+  const isOther = t === '其他' || t === 'other';
+  const periodSales = metric === 'sales' ? list('sales').filter(o => o && o.status !== '已作废' && recLedgerId(o) === lid && String(o.date || '').slice(0, 7) === mk) : [];
+  const periodFin = metric === 'cash' ? list('finance').filter(f => f && recLedgerId(f) === lid && !f.nonCash && f.type === 'income' && String(f.date || '').slice(0, 7) === mk) : [];
+  const sumSales = rows => round2(sum(rows, o => {
+    const items = Array.isArray(o.items) ? o.items : [];
+    const sub = sum(items, i => (Number(i.qty) || 0) * (Number(i.price) || 0));
+    const raw = Number(o.total) > 0 ? Number(o.total) : Math.max(0, sub - (Number(o.discount) || 0) + (Number(o.freight) || 0));
+    return fxMulti() ? (o.exchangeRate ? raw * Number(o.exchangeRate) : raw) : raw;
+  }));
+  const sumFin = rows => round2(sum(rows, f => fxMulti() ? finBaseCents(f) / 100 : (Number(f.amount) || 0)));
+  if (isOther) {
+    return { matchStatus: 'matched', actual: metric === 'cash' ? sumFin(periodFin) : sumSales(periodSales), matchedBy: 'all_other' };
+  }
+  if (dim === 'employee') {
+    const byId = emps.filter(e => String(e.id || '') === String(rawTarget).trim());
+    const byName = emps.filter(e => normKey(e.name) === t);
+    const empMatches = byId.length ? byId : byName;
+    if (empMatches.length > 1) return { matchStatus: 'ambiguous', actual: null, matchedBy: 'duplicate_employee_name' };
+    const emp = empMatches[0];
+    const matchNames = new Set([t]);
+    if (emp) { matchNames.add(normKey(emp.name)); }
+    const matchDoc = d => (emp && (d.salesmanId === emp.id || d.employeeId === emp.id))
+      || matchNames.has(normKey(d.salesman || ''))
+      || matchNames.has(normKey(d.creatorName || ''))
+      || matchNames.has(normKey(d.ownerName || ''))
+      || matchNames.has(normKey(d.operator || ''))
+      || matchNames.has(normKey(d.handler || ''));
+    const docs = metric === 'cash' ? periodFin.filter(matchDoc) : periodSales.filter(matchDoc);
+    if (!emp && docs.length === 0) return { matchStatus: 'unmatched', actual: null, matchedBy: 'not_found' };
+    return { matchStatus: 'matched', actual: metric === 'cash' ? sumFin(docs) : sumSales(docs), matchedBy: byId.length ? 'emp_id' : (emp ? 'emp_name' : 'doc_name') };
+  }
+  // dim === 'dept'
+  const deptEmps = emps.filter(e => normKey(e.dept) === t);
+  const deptEmpIds = new Set(deptEmps.map(e => e.id).filter(Boolean));
+  const deptEmpNames = new Set(deptEmps.map(e => normKey(e.name)).filter(Boolean));
+  const matchDeptDoc = d => normKey(d.dept) === t
+    || (d.salesmanId && deptEmpIds.has(d.salesmanId))
+    || (d.employeeId && deptEmpIds.has(d.employeeId))
+    || deptEmpNames.has(normKey(d.salesman || ''))
+    || deptEmpNames.has(normKey(d.creatorName || ''))
+    || deptEmpNames.has(normKey(d.ownerName || ''))
+    || deptEmpNames.has(normKey(d.operator || ''))
+    || deptEmpNames.has(normKey(d.handler || ''));
+  const docs = metric === 'cash' ? periodFin.filter(matchDeptDoc) : periodSales.filter(matchDeptDoc);
+  if (deptEmps.length === 0 && docs.length === 0) return { matchStatus: 'unmatched', actual: null, matchedBy: 'not_found' };
+  return { matchStatus: 'matched', actual: metric === 'cash' ? sumFin(docs) : sumSales(docs), matchedBy: deptEmps.length ? 'dept_emp_map' : 'doc_dept' };
+}
 function decorateGoal(rec) {
   const amt = round2(Number(rec.amount) || 0);
   const metric = GOAL_METRICS.has(rec.metric) ? rec.metric : 'sales';
   const dim = GOAL_DIMS.has(rec.dimension) ? rec.dimension : 'dept';
   const lid = recLedgerId(rec);
   const mk = rec.month || today().slice(0, 7);
-  const actual = calcGoalActualForMonth(mk, metric, lid, null, dim);
-  const rate = amt > 0 ? round2((actual / amt) * 100) : null;
+  const emps = list('employees');
+  const orgActual = calcGoalActualForMonth(mk, metric, lid, null, dim);
+  const rate = amt > 0 ? round2((orgActual / amt) * 100) : null;
+  const seenTargets = new Set();
+  let matchedLinesTotal = 0;
+  let hasDuplicate = false;
+  let hasUnmatched = false;
   const lines = (Array.isArray(rec.lines) ? rec.lines : []).map(l => {
-    const la = l.target ? calcGoalActualForMonth(mk, metric, lid, l.target, dim) : 0;
-    const lr = (Number(l.amount) || 0) > 0 ? round2((la / Number(l.amount)) * 100) : null;
-    return { ...l, actual: la, rate: lr };
+    const tk = normKey(l.target);
+    const duplicate = !!(tk && seenTargets.has(tk));
+    if (duplicate) hasDuplicate = true;
+    if (tk) seenTargets.add(tk);
+    const m = resolveGoalLineMatch(mk, metric, lid, l.target, dim, emps);
+    if (m.matchStatus === 'unmatched' || m.matchStatus === 'ambiguous') hasUnmatched = true;
+    if (m.matchStatus === 'matched' && !duplicate && m.actual != null) matchedLinesTotal += m.actual;
+    const lineAmt = Number(l.amount) || 0;
+    const lr = (m.actual != null && lineAmt > 0) ? round2((m.actual / lineAmt) * 100) : null;
+    return { ...l, actual: m.actual, rate: lr, matchStatus: m.matchStatus, matchedBy: m.matchedBy, duplicate };
   });
+  matchedLinesTotal = round2(matchedLinesTotal);
   return {
     ...rec,
     year: rec.year || String(mk).slice(0, 4),
@@ -18913,7 +19145,10 @@ function decorateGoal(rec) {
     metric,
     status: GOAL_STATUSES.has(rec.status) ? rec.status : 'active',
     amount: amt,
-    actualAmount: actual,
+    actualAmount: orgActual,
+    matchedLinesTotal,
+    hasDuplicate,
+    hasUnmatched,
     rate,
     actualBasis: metric === 'cash' ? 'finance_income_non_void' : 'sales_non_void',
     lines,
@@ -18980,6 +19215,7 @@ route('POST', '/api/goals', ctx => tx(() => {
     updatedAt: new Date().toISOString(),
   };
   put('goals', rec);
+  bindBgAttachments(rec.attachments, 'goal', rec.id, lid);
   audit(ctx, '新建业绩目标', `${rec.no} ${rec.name} ${rec.month} ${rec.amount} (${rec.status})`);
   return decorateGoal(rec);
 }), { perm: 'finance' });
@@ -19018,12 +19254,14 @@ route('PUT', '/api/goals/:id', ctx => tx(() => {
   if (Array.isArray(b.attachments)) rec.attachments = cleanBgAttachments(b.attachments);
   rec.updatedAt = new Date().toISOString();
   put('goals', rec);
+  bindBgAttachments(rec.attachments, 'goal', rec.id, recLedgerId(rec));
   audit(ctx, '编辑业绩目标', `${rec.no || rec.id} ${rec.name} ${rec.month} ${rec.amount} (${rec.status})`);
   return decorateGoal(rec);
 }), { perm: 'finance' });
 route('DELETE', '/api/goals/:id', ctx => tx(() => {
   const rec = get('goals', ctx.params.id) || fail('业绩目标不存在', 404);
   assertLedgerAllowed(rec, '业绩目标');
+  deleteEntityBgAttachments('goal', rec.id);
   del('goals', rec.id);
   audit(ctx, '删除业绩目标', `${rec.no || rec.id} ${rec.name}`);
   return { ok: true, id: rec.id };
