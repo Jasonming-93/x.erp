@@ -30,7 +30,7 @@ test('budgetgoal(2): /api/goals CRUD with real sales/cash actuals, rate zero-div
   assert.match(srv, /route\('PUT', '\/api\/goals\/:id'/);
   assert.match(srv, /route\('DELETE', '\/api\/goals\/:id'/);
   assert.match(srv, /assertLedgerAllowed\(rec, '业绩目标'\)/);
-  assert.match(srv, /const rate = amt > 0 \? round2\(\(actual \/ amt\) \* 100\) : null;/);
+  assert.match(srv, /const rate = amt > 0 \? round2\(\((actual|orgActual) \/ amt\) \* 100\) : null;/);
   assert.match(html, /async function openBgGoalsPage\(/);
   assert.match(html, /function openBgGoalForm\(/);
   assert.match(html, /row\.id = 'bgMobGoalEntry'/);
