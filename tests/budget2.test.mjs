@@ -31,7 +31,7 @@ test('budget2(2-ui): Budget CRUD modal, mobile stacked cards & entry, flyout lin
   assert.match(html, /async function openB2BudgetModal\(/);
   assert.match(html, /function openB2BudgetForm\(/);
   assert.match(html, /async function deleteB2Budget\(/);
-  assert.match(html, /id="b2MobBudgetEntry"/);
+  assert.match(html, /row\.id = 'b2MobBudgetEntry'/);
   assert.match(html, /class="b2-budget-cards"/);
   assert.match(html, /fn:openB2BudgetModal/);
   assert.match(html, /id="b2DashBudgetCard"/);
