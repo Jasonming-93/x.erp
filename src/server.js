@@ -345,7 +345,7 @@ function attendancePayrollGuard(old,next) {
 function audit(ctx, action, detail = '') { S.audit.run(new Date().toISOString(), ctx.user ? ctx.user.name : '-', action, String(detail).slice(0, 300), ctx.ip || ''); }
 
 /* ================= 业务常量 ================= */
-const COLS = ['documentFiles','priceRules','kits','contractConfirmations','orderDrafts', 'quotations', 'bankStatements', 'ledgers', 'subscriptions', 'budgets', 'exchanges', 'productFields', 'returnReasons', 'gapRequests', 'purchaseRequests', 'purchaseRequestLinks', 'purchaseBatches', 'glBooks', 'glSubjects', 'glPeriods', 'glVouchers', 'glEvents', 'glMappings', 'products', 'customers', 'suppliers', 'employees', 'sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockLogs', 'stockDocs', 'checkDocs', 'finance', 'warehouses', 'warehouseBins', 'transferDocs', 'batches', 'serials', 'carriers', 'shipments', 'shipBills', 'shipLabels', 'accounts', 'acctTransfers', 'expenses', 'advances', 'partyPayments', 'projects', 'deliveries', 'invoices', 'grainDocs', 'grainVehicles', 'grainTransports', 'grainReturns', 'grainConfirmations', 'dryingSettlements', 'grainSettlements', 'contracts', 'contractTpls', 'attendance', 'leaves', 'payrolls', 'fixedAssets', 'engJobs', 'fieldPlots', 'farmLogs', 'repairOrders', 'productionOrders', 'productionRequests', 'outsourceOrders', 'schedules', 'todos', 'priceMonitors', 'adminSeals', 'adminSealLogs', 'adminVehicles', 'adminVehicleLogs'];
+const COLS = ['documentFiles','priceRules','kits','contractConfirmations','orderDrafts', 'quotations', 'bankStatements', 'ledgers', 'subscriptions', 'budgets', 'goals', 'exchanges', 'productFields', 'returnReasons', 'gapRequests', 'purchaseRequests', 'purchaseRequestLinks', 'purchaseBatches', 'glBooks', 'glSubjects', 'glPeriods', 'glVouchers', 'glEvents', 'glMappings', 'products', 'customers', 'suppliers', 'employees', 'sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockLogs', 'stockDocs', 'checkDocs', 'finance', 'warehouses', 'warehouseBins', 'transferDocs', 'batches', 'serials', 'carriers', 'shipments', 'shipBills', 'shipLabels', 'accounts', 'acctTransfers', 'expenses', 'advances', 'partyPayments', 'projects', 'deliveries', 'invoices', 'grainDocs', 'grainVehicles', 'grainTransports', 'grainReturns', 'grainConfirmations', 'dryingSettlements', 'grainSettlements', 'contracts', 'contractTpls', 'attendance', 'leaves', 'payrolls', 'fixedAssets', 'engJobs', 'fieldPlots', 'farmLogs', 'repairOrders', 'productionOrders', 'productionRequests', 'outsourceOrders', 'schedules', 'todos', 'priceMonitors', 'adminSeals', 'adminSealLogs', 'adminVehicles', 'adminVehicleLogs'];
 const DATED = ['sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockLogs', 'stockDocs', 'checkDocs', 'finance', 'transferDocs', 'shipments', 'shipBills', 'acctTransfers', 'expenses', 'advances', 'partyPayments', 'deliveries', 'invoices', 'grainDocs', 'grainTransports', 'grainReturns', 'grainConfirmations', 'dryingSettlements', 'grainSettlements', 'contracts', 'attendance', 'payrolls', 'fixedAssets', 'engJobs', 'farmLogs', 'repairOrders', 'productionOrders', 'outsourceOrders'];
 const CATS = [];  // 新账套默认空分类，由用户自建；旧账套已有分类保留不删
 const LEVELS = ['VIP', 'A级', 'B级', 'C级'];
@@ -5929,11 +5929,12 @@ function visibleData(ctx) {
   const byDate = (a, b) => ((b.date || '') + (b.time || '')).localeCompare((a.date || '') + (a.time || ''));
   const data = {};
   COLS.forEach(c => { data[c] = want[c] ? list(c) : []; if (DATED.includes(c)) data[c].sort(byDate); });
-  // Order-level multi-ledger physical isolation for sales, purchases, finance, budgets
+  // Order-level multi-ledger physical isolation for sales, purchases, finance, budgets, goals
   data.sales = data.sales.filter(inActiveLedger);
   data.purchases = data.purchases.filter(inActiveLedger);
   data.finance = data.finance.filter(inActiveLedger);
   data.budgets = data.budgets.filter(inActiveLedger);
+  data.goals = data.goals.filter(inActiveLedger);
   data.schedules = data.schedules.filter(x => x.scope === 'team' || x.creatorId === ctx.user.id);
   data.todos = data.todos.filter(x => x.scope === 'team' || x.creatorId === ctx.user.id);
   if (!(ctx.user.role === 'admin' || P.has('hr') || P.has('purchase.approve'))) {
@@ -6290,6 +6291,9 @@ function addFinance(ctx) {
     assertStoreAllowed(ctx, storeId, '财务流水');
     const _cf = cleanFinance(ctx.body); assertPeriodNotLocked(_cf.date, '财务流水');
     const ledgerId = 'ledgerId' in (ctx.body || {}) ? (str(ctx.body.ledgerId, 64) || 'default') : (getMeta('settings', {}).activeLedgerId || 'default');
+    if (_cf.type === 'expense' && !_cf.nonCash && typeof checkBudgetBlockForExpense === 'function') {
+      checkBudgetBlockForExpense(_cf.date, _cf.amount, _cf.category, ledgerId);
+    }
     const r = { id: uid(), ..._cf, ...(storeId ? { storeId } : {}), ...(ledgerId && ledgerId !== 'default' ? { ledgerId } : {}), ref: '', operator: ctx.user.name }; put('finance', r); audit(ctx, '记账', `${r.type === 'income' ? '收入' : '支出'} ${r.category} ${r.amount}`);
     return r;
   });
@@ -18610,45 +18614,110 @@ route('GET', '/api/reminders', () => {
   return { counts, items: items.slice(0, 100) };
 });
 
-// === budget2: Ledger-isolated Budget CRUD (/api/budgets) ===
+// === budget2 / budgetgoal: Ledger-isolated Budget CRUD (/api/budgets) ===
 const BUDGET_SCOPES = new Set(['org_expense', 'project_expense', 'project_purchase']);
+const BUDGET_BASES = new Set(['settlement', 'payment']);
+const BUDGET_CYCLES = new Set(['monthly', 'quarterly', 'yearly']);
+const BUDGET_WARN_MODES = new Set(['warn', 'block']);
+const BUDGET_STATUSES = new Set(['draft', 'active', 'disabled']);
 const BUDGET_EXCL_FIN_CATS = new Set(['采购付款', '供应商预付款', '账户转账']);
-function calcBudgetSpentForMonth(mk) {
-  const fin = list('finance').filter(f =>
-    f && inActiveLedger(f) && !f.nonCash && f.type === 'expense' &&
-    String(f.date || '').slice(0, 7) === mk && !BUDGET_EXCL_FIN_CATS.has(f.category)
-  );
+function cleanBudgetLines(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 100).map(l => ({
+    dept: str(l?.dept, 60).trim(),
+    category: str(l?.category, 60).trim(),
+    amount: round2(Math.max(0, Number(l?.amount) || 0)),
+    note: str(l?.note, 120).trim(),
+  })).filter(l => l.dept || l.category || l.amount > 0 || l.note);
+}
+function cleanBgAttachments(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 20).map(a => ({
+    name: str(a?.name, 120).trim(),
+    url: str(a?.url, 400).trim(),
+  })).filter(a => a.name || a.url);
+}
+function calcBudgetSpentForMonth(mk, basis = 'settlement', ledgerId = null) {
+  const targetLid = ledgerId || activeLedgerId();
+  const fin = list('finance').filter(f => {
+    if (!f || f.nonCash || f.type !== 'expense' || BUDGET_EXCL_FIN_CATS.has(f.category)) return false;
+    if (recLedgerId(f) !== targetLid) return false;
+    const dStr = basis === 'payment' ? String(f.paidDate || f.date || '') : String(f.date || '');
+    return dStr.slice(0, 7) === mk;
+  });
   return round2(sum(fin, f => fxMulti() ? finBaseCents(f) / 100 : (Number(f.amount) || 0)));
+}
+function checkBudgetBlockForExpense(dateStr, addAmt, category, ledgerId) {
+  if (BUDGET_EXCL_FIN_CATS.has(category)) return;
+  const mk = String(dateStr || today()).slice(0, 7);
+  const lid = ledgerId || activeLedgerId();
+  const blocking = list('budgets').filter(r =>
+    r && recLedgerId(r) === lid && (r.status || 'active') === 'active' &&
+    r.month === mk && r.warnMode === 'block'
+  );
+  if (!blocking.length) return;
+  const tot = round2(sum(blocking, r => Number(r.amount) || 0));
+  if (tot <= 0) return;
+  const spent = calcBudgetSpentForMonth(mk, blocking[0].basis || 'settlement', lid);
+  if (spent + (Number(addAmt) || 0) > tot + 0.001) {
+    fail(`超出已生效预算上限（禁止提交）：预计已用 ${round2(spent + (Number(addAmt) || 0))} / 预算 ${tot}`, 400);
+  }
 }
 function decorateBudget(rec) {
   const amt = round2(Number(rec.amount) || 0);
-  const spent = calcBudgetSpentForMonth(rec.month || today().slice(0, 7));
+  const basis = BUDGET_BASES.has(rec.basis) ? rec.basis : 'settlement';
+  const spent = calcBudgetSpentForMonth(rec.month || today().slice(0, 7), basis, recLedgerId(rec));
   const usedPct = amt > 0 ? round2((spent / amt) * 100) : 0;
   const warnPct = Math.max(1, Math.min(100, Number(rec.warnPct) || 80));
   const overBudget = amt > 0 && spent > amt;
+  const warnMode = BUDGET_WARN_MODES.has(rec.warnMode) ? rec.warnMode : 'warn';
+  const status = BUDGET_STATUSES.has(rec.status) ? rec.status : 'active';
   const warnState = overBudget ? 'over' : (amt > 0 && usedPct >= warnPct ? 'warn' : 'ok');
-  return { ...rec, amount: amt, warnPct, spent, remaining: round2(amt - spent), usedPct, overBudget, warnState };
+  return {
+    ...rec,
+    basis,
+    year: rec.year || String(rec.month || today()).slice(0, 4),
+    cycle: BUDGET_CYCLES.has(rec.cycle) ? rec.cycle : 'monthly',
+    dimensions: rec.dimensions && typeof rec.dimensions === 'object' ? rec.dimensions : { dept: true, category: true },
+    sourceDocs: Array.isArray(rec.sourceDocs) && rec.sourceDocs.length ? rec.sourceDocs : ['expense'],
+    lines: Array.isArray(rec.lines) ? rec.lines : [],
+    attachments: Array.isArray(rec.attachments) ? rec.attachments : [],
+    warnMode,
+    status,
+    amount: amt,
+    warnPct,
+    spent,
+    remaining: round2(amt - spent),
+    usedPct,
+    overBudget,
+    warnState,
+  };
 }
 route('GET', '/api/budgets', ctx => {
   const _q = ctx.query || new URLSearchParams();
   const qMonth = String(_q.get('month') || '').trim();
   const qScope = String(_q.get('scope') || '').trim();
   const qStatus = String(_q.get('status') || '').trim();
+  const qBasis = String(_q.get('basis') || '').trim();
   let rows = list('budgets').filter(inActiveLedger);
   if (qMonth && /^\d{4}-\d{2}$/.test(qMonth)) rows = rows.filter(r => r.month === qMonth);
   if (qScope && BUDGET_SCOPES.has(qScope)) rows = rows.filter(r => r.scope === qScope);
-  if (qStatus && (qStatus === 'active' || qStatus === 'disabled')) rows = rows.filter(r => (r.status || 'active') === qStatus);
+  if (qStatus && BUDGET_STATUSES.has(qStatus)) rows = rows.filter(r => (r.status || 'active') === qStatus);
+  if (qBasis && BUDGET_BASES.has(qBasis)) rows = rows.filter(r => (r.basis || 'settlement') === qBasis);
   rows.sort((a, b) => String(b.month || '').localeCompare(String(a.month || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   const items = rows.map(decorateBudget);
   const curMk = qMonth && /^\d{4}-\d{2}$/.test(qMonth) ? qMonth : today().slice(0, 7);
+  const effBasis = BUDGET_BASES.has(qBasis) ? qBasis : 'settlement';
+  // Only status === 'active' (submitted) budgets count toward the dashboard ring; drafts are excluded
   const activeCur = list('budgets').filter(r => inActiveLedger(r) && (r.status || 'active') === 'active' && r.month === curMk);
   const curTotal = round2(sum(activeCur, r => Number(r.amount) || 0));
-  const curSpent = calcBudgetSpentForMonth(curMk);
+  const curSpent = calcBudgetSpentForMonth(curMk, effBasis);
   const curPct = curTotal > 0 ? round2((curSpent / curTotal) * 100) : 0;
   return {
     activeLedgerId: activeLedgerId(),
     baseCurrency: fxBase(),
     month: curMk,
+    basis: effBasis,
     items,
     summary: {
       count: items.length,
@@ -18666,31 +18735,54 @@ route('POST', '/api/budgets', ctx => tx(() => {
   if (!name) fail('预算名称不能为空');
   const month = str(b.month, 10).trim();
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail('预算期间须为有效年月（YYYY-MM）');
-  const amount = round2(Number(b.amount));
+  const lines = cleanBudgetLines(b.lines);
+  const linesSum = round2(sum(lines, l => Number(l.amount) || 0));
+  const rawAmt = lines.length ? linesSum : Number(b.amount);
+  const amount = round2(rawAmt);
   if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) fail('预算金额须大于 0');
   const scope = BUDGET_SCOPES.has(b.scope) ? b.scope : 'org_expense';
+  const basis = BUDGET_BASES.has(b.basis) ? b.basis : 'settlement';
+  const cycle = BUDGET_CYCLES.has(b.cycle) ? b.cycle : 'monthly';
+  const year = /^\d{4}$/.test(String(b.year || '')) ? String(b.year) : month.slice(0, 4);
+  const dimensions = {
+    dept: b.dimensions?.dept !== false,
+    category: b.dimensions?.category !== false,
+  };
+  const sourceDocs = Array.isArray(b.sourceDocs) && b.sourceDocs.length
+    ? b.sourceDocs.map(x => str(x, 30)).filter(Boolean).slice(0, 10)
+    : ['expense'];
+  const warnMode = BUDGET_WARN_MODES.has(b.warnMode) ? b.warnMode : 'warn';
   const warnPctRaw = b.warnPct === '' || b.warnPct == null ? 80 : Number(b.warnPct);
   if (!Number.isFinite(warnPctRaw) || warnPctRaw < 1 || warnPctRaw > 100) fail('预警阈值须在 1-100 之间');
-  const status = b.status === 'disabled' ? 'disabled' : 'active';
-  const note = str(b.note, 300).trim();
+  const status = BUDGET_STATUSES.has(b.status) ? b.status : 'active';
+  const note = str(b.note, 200).trim();
+  const attachments = cleanBgAttachments(b.attachments);
   const lid = activeLedgerId();
-  const seq = list('budgets').filter(r => r.ledgerId === lid && r.month === month).length + 1;
+  const seq = list('budgets').filter(r => recLedgerId(r) === lid && r.month === month).length + 1;
   const rec = {
     id: uid(),
     no: `BG-${month.replace('-', '')}-${String(seq).padStart(3, '0')}`,
     ledgerId: lid,
     name,
+    year,
+    cycle,
     month,
+    basis,
+    dimensions,
+    sourceDocs,
+    lines,
     amount,
     scope,
+    warnMode,
     warnPct: Math.round(warnPctRaw),
     status,
     note,
+    attachments,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
   put('budgets', rec);
-  audit(ctx, '新建预算', `${rec.no} ${rec.name} ${rec.month} ${rec.amount}`);
+  audit(ctx, '新建预算', `${rec.no} ${rec.name} ${rec.month} ${rec.amount} (${rec.status})`);
   return decorateBudget(rec);
 }), { perm: 'finance' });
 route('PUT', '/api/budgets/:id', ctx => tx(() => {
@@ -18707,22 +18799,41 @@ route('PUT', '/api/budgets/:id', ctx => tx(() => {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail('预算期间须为有效年月（YYYY-MM）');
     rec.month = month;
   }
-  if (b.amount !== undefined) {
+  if (b.year !== undefined && /^\d{4}$/.test(String(b.year))) rec.year = String(b.year);
+  if (b.cycle !== undefined && BUDGET_CYCLES.has(b.cycle)) rec.cycle = b.cycle;
+  if (b.basis !== undefined && BUDGET_BASES.has(b.basis)) rec.basis = b.basis;
+  if (b.dimensions && typeof b.dimensions === 'object') {
+    rec.dimensions = { dept: b.dimensions.dept !== false, category: b.dimensions.category !== false };
+  }
+  if (Array.isArray(b.sourceDocs)) {
+    rec.sourceDocs = b.sourceDocs.map(x => str(x, 30)).filter(Boolean).slice(0, 10);
+  }
+  if (Array.isArray(b.lines)) {
+    rec.lines = cleanBudgetLines(b.lines);
+    if (rec.lines.length) {
+      const s = round2(sum(rec.lines, l => Number(l.amount) || 0));
+      if (s <= 0) fail('预算明细合计金额须大于 0');
+      rec.amount = s;
+    }
+  }
+  if (b.amount !== undefined && (!Array.isArray(b.lines) || !b.lines.length)) {
     const amount = round2(Number(b.amount));
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) fail('预算金额须大于 0');
     rec.amount = amount;
   }
   if (b.scope !== undefined && BUDGET_SCOPES.has(b.scope)) rec.scope = b.scope;
+  if (b.warnMode !== undefined && BUDGET_WARN_MODES.has(b.warnMode)) rec.warnMode = b.warnMode;
   if (b.warnPct !== undefined) {
     const warnPctRaw = b.warnPct === '' || b.warnPct == null ? 80 : Number(b.warnPct);
     if (!Number.isFinite(warnPctRaw) || warnPctRaw < 1 || warnPctRaw > 100) fail('预警阈值须在 1-100 之间');
     rec.warnPct = Math.round(warnPctRaw);
   }
-  if (b.status === 'active' || b.status === 'disabled') rec.status = b.status;
-  if (b.note !== undefined) rec.note = str(b.note, 300).trim();
+  if (b.status !== undefined && BUDGET_STATUSES.has(b.status)) rec.status = b.status;
+  if (b.note !== undefined) rec.note = str(b.note, 200).trim();
+  if (Array.isArray(b.attachments)) rec.attachments = cleanBgAttachments(b.attachments);
   rec.updatedAt = new Date().toISOString();
   put('budgets', rec);
-  audit(ctx, '编辑预算', `${rec.no || rec.id} ${rec.name} ${rec.month} ${rec.amount}`);
+  audit(ctx, '编辑预算', `${rec.no || rec.id} ${rec.name} ${rec.month} ${rec.amount} (${rec.status})`);
   return decorateBudget(rec);
 }), { perm: 'finance' });
 route('DELETE', '/api/budgets/:id', ctx => tx(() => {
@@ -18730,6 +18841,191 @@ route('DELETE', '/api/budgets/:id', ctx => tx(() => {
   assertLedgerAllowed(rec, '预算');
   del('budgets', rec.id);
   audit(ctx, '删除预算', `${rec.no || rec.id} ${rec.name}`);
+  return { ok: true, id: rec.id };
+}), { perm: 'finance' });
+
+// === budgetgoal: Ledger-isolated Performance Goals CRUD (/api/goals) ===
+const GOAL_DIMS = new Set(['dept', 'employee']);
+const GOAL_METRICS = new Set(['sales', 'cash']);
+const GOAL_STATUSES = new Set(['draft', 'active', 'disabled']);
+function cleanGoalLines(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 100).map(l => ({
+    target: str(l?.target, 80).trim(),
+    amount: round2(Math.max(0, Number(l?.amount) || 0)),
+    note: str(l?.note, 120).trim(),
+  })).filter(l => l.target || l.amount > 0 || l.note);
+}
+function calcGoalActualForMonth(mk, metric, lid, matchTarget = null, dim = 'dept') {
+  const targetLid = lid || activeLedgerId();
+  const emps = list('employees');
+  const matchParty = (name, deptFallback) => {
+    if (!matchTarget || matchTarget === '其他' || matchTarget === 'Other') return true;
+    const t = String(matchTarget).trim().toLowerCase();
+    if (!t) return true;
+    const n = String(name || '').trim().toLowerCase();
+    if (dim === 'employee') return n === t;
+    const emp = emps.find(e => String(e.name || '').trim().toLowerCase() === n);
+    const d = String(deptFallback || emp?.dept || '').trim().toLowerCase();
+    return d === t;
+  };
+  if (metric === 'cash') {
+    const fin = list('finance').filter(f =>
+      f && recLedgerId(f) === targetLid && !f.nonCash && f.type === 'income' &&
+      String(f.date || '').slice(0, 7) === mk &&
+      matchParty(f.operator || f.handler || '', f.dept || '')
+    );
+    return round2(sum(fin, f => fxMulti() ? finBaseCents(f) / 100 : (Number(f.amount) || 0)));
+  }
+  const sales = list('sales').filter(o => {
+    if (!o || o.status === '已作废' || recLedgerId(o) !== targetLid) return false;
+    if (String(o.date || '').slice(0, 7) !== mk) return false;
+    if (!matchTarget) return true;
+    return matchParty(o.salesman || o.creatorName || o.ownerName || '', o.dept || '');
+  });
+  return round2(sum(sales, o => {
+    const items = Array.isArray(o.items) ? o.items : [];
+    const sub = sum(items, i => (Number(i.qty) || 0) * (Number(i.price) || 0));
+    const disc = Number(o.discount) || 0;
+    const fr = Number(o.freight) || 0;
+    const raw = Number(o.total) > 0 ? Number(o.total) : Math.max(0, sub - disc + fr);
+    return fxMulti() ? (o.exchangeRate ? raw * Number(o.exchangeRate) : raw) : raw;
+  }));
+}
+function decorateGoal(rec) {
+  const amt = round2(Number(rec.amount) || 0);
+  const metric = GOAL_METRICS.has(rec.metric) ? rec.metric : 'sales';
+  const dim = GOAL_DIMS.has(rec.dimension) ? rec.dimension : 'dept';
+  const lid = recLedgerId(rec);
+  const mk = rec.month || today().slice(0, 7);
+  const actual = calcGoalActualForMonth(mk, metric, lid, null, dim);
+  const rate = amt > 0 ? round2((actual / amt) * 100) : null;
+  const lines = (Array.isArray(rec.lines) ? rec.lines : []).map(l => {
+    const la = l.target ? calcGoalActualForMonth(mk, metric, lid, l.target, dim) : 0;
+    const lr = (Number(l.amount) || 0) > 0 ? round2((la / Number(l.amount)) * 100) : null;
+    return { ...l, actual: la, rate: lr };
+  });
+  return {
+    ...rec,
+    year: rec.year || String(mk).slice(0, 4),
+    cycle: 'monthly',
+    dimension: dim,
+    metric,
+    status: GOAL_STATUSES.has(rec.status) ? rec.status : 'active',
+    amount: amt,
+    actualAmount: actual,
+    rate,
+    actualBasis: metric === 'cash' ? 'finance_income_non_void' : 'sales_non_void',
+    lines,
+    attachments: Array.isArray(rec.attachments) ? rec.attachments : [],
+  };
+}
+route('GET', '/api/goals', ctx => {
+  const _q = ctx.query || new URLSearchParams();
+  const qMonth = String(_q.get('month') || '').trim();
+  const qStatus = String(_q.get('status') || '').trim();
+  let rows = list('goals').filter(inActiveLedger);
+  if (qMonth && /^\d{4}-\d{2}$/.test(qMonth)) rows = rows.filter(r => r.month === qMonth);
+  if (qStatus && GOAL_STATUSES.has(qStatus)) rows = rows.filter(r => (r.status || 'active') === qStatus);
+  rows.sort((a, b) => String(b.month || '').localeCompare(String(a.month || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  const items = rows.map(decorateGoal);
+  const totTarget = round2(sum(items, r => Number(r.amount) || 0));
+  const totActual = round2(sum(items, r => Number(r.actualAmount) || 0));
+  return {
+    activeLedgerId: activeLedgerId(),
+    baseCurrency: fxBase(),
+    items,
+    summary: {
+      count: items.length,
+      totalTarget: totTarget,
+      totalActual: totActual,
+      avgRate: totTarget > 0 ? round2((totActual / totTarget) * 100) : null,
+    },
+  };
+}, { perm: 'finance' });
+route('POST', '/api/goals', ctx => tx(() => {
+  const b = ctx.body || {};
+  const name = str(b.name, 80).trim();
+  if (!name) fail('目标名称不能为空');
+  const month = str(b.month, 10).trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail('目标期间须为有效年月（YYYY-MM）');
+  const lines = cleanGoalLines(b.lines);
+  const linesSum = round2(sum(lines, l => Number(l.amount) || 0));
+  const amount = round2(lines.length ? linesSum : Number(b.amount));
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) fail('目标金额须大于 0');
+  const dimension = GOAL_DIMS.has(b.dimension) ? b.dimension : 'dept';
+  const metric = GOAL_METRICS.has(b.metric) ? b.metric : 'sales';
+  const status = GOAL_STATUSES.has(b.status) ? b.status : 'active';
+  const year = /^\d{4}$/.test(String(b.year || '')) ? String(b.year) : month.slice(0, 4);
+  const note = str(b.note, 200).trim();
+  const attachments = cleanBgAttachments(b.attachments);
+  const lid = activeLedgerId();
+  const seq = list('goals').filter(r => recLedgerId(r) === lid && r.month === month).length + 1;
+  const rec = {
+    id: uid(),
+    no: `TG-${month.replace('-', '')}-${String(seq).padStart(3, '0')}`,
+    ledgerId: lid,
+    name,
+    year,
+    cycle: 'monthly',
+    month,
+    dimension,
+    metric,
+    lines,
+    amount,
+    status,
+    note,
+    attachments,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  put('goals', rec);
+  audit(ctx, '新建业绩目标', `${rec.no} ${rec.name} ${rec.month} ${rec.amount} (${rec.status})`);
+  return decorateGoal(rec);
+}), { perm: 'finance' });
+route('PUT', '/api/goals/:id', ctx => tx(() => {
+  const rec = get('goals', ctx.params.id) || fail('业绩目标不存在', 404);
+  assertLedgerAllowed(rec, '业绩目标');
+  const b = ctx.body || {};
+  if (b.name !== undefined) {
+    const name = str(b.name, 80).trim();
+    if (!name) fail('目标名称不能为空');
+    rec.name = name;
+  }
+  if (b.month !== undefined) {
+    const month = str(b.month, 10).trim();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail('目标期间须为有效年月（YYYY-MM）');
+    rec.month = month;
+  }
+  if (b.year !== undefined && /^\d{4}$/.test(String(b.year))) rec.year = String(b.year);
+  if (b.dimension !== undefined && GOAL_DIMS.has(b.dimension)) rec.dimension = b.dimension;
+  if (b.metric !== undefined && GOAL_METRICS.has(b.metric)) rec.metric = b.metric;
+  if (Array.isArray(b.lines)) {
+    rec.lines = cleanGoalLines(b.lines);
+    if (rec.lines.length) {
+      const s = round2(sum(rec.lines, l => Number(l.amount) || 0));
+      if (s <= 0) fail('目标明细合计金额须大于 0');
+      rec.amount = s;
+    }
+  }
+  if (b.amount !== undefined && (!Array.isArray(b.lines) || !b.lines.length)) {
+    const amount = round2(Number(b.amount));
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) fail('目标金额须大于 0');
+    rec.amount = amount;
+  }
+  if (b.status !== undefined && GOAL_STATUSES.has(b.status)) rec.status = b.status;
+  if (b.note !== undefined) rec.note = str(b.note, 200).trim();
+  if (Array.isArray(b.attachments)) rec.attachments = cleanBgAttachments(b.attachments);
+  rec.updatedAt = new Date().toISOString();
+  put('goals', rec);
+  audit(ctx, '编辑业绩目标', `${rec.no || rec.id} ${rec.name} ${rec.month} ${rec.amount} (${rec.status})`);
+  return decorateGoal(rec);
+}), { perm: 'finance' });
+route('DELETE', '/api/goals/:id', ctx => tx(() => {
+  const rec = get('goals', ctx.params.id) || fail('业绩目标不存在', 404);
+  assertLedgerAllowed(rec, '业绩目标');
+  del('goals', rec.id);
+  audit(ctx, '删除业绩目标', `${rec.no || rec.id} ${rec.name}`);
   return { ok: true, id: rec.id };
 }), { perm: 'finance' });
 
