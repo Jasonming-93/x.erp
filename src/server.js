@@ -18630,9 +18630,10 @@ function decorateBudget(rec) {
   return { ...rec, amount: amt, warnPct, spent, remaining: round2(amt - spent), usedPct, overBudget, warnState };
 }
 route('GET', '/api/budgets', ctx => {
-  const qMonth = String(qGet(ctx, 'month') || '').trim();
-  const qScope = String(qGet(ctx, 'scope') || '').trim();
-  const qStatus = String(qGet(ctx, 'status') || '').trim();
+  const _q = ctx.query || new URLSearchParams();
+  const qMonth = String(_q.get('month') || '').trim();
+  const qScope = String(_q.get('scope') || '').trim();
+  const qStatus = String(_q.get('status') || '').trim();
   let rows = list('budgets').filter(inActiveLedger);
   if (qMonth && /^\d{4}-\d{2}$/.test(qMonth)) rows = rows.filter(r => r.month === qMonth);
   if (qScope && BUDGET_SCOPES.has(qScope)) rows = rows.filter(r => r.scope === qScope);
