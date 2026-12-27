@@ -1211,16 +1211,6 @@ nav{padding:2px 8px}
   .list-sum-bar .b2-sum-r{margin-left:auto;display:inline-flex;align-items:center;gap:10px;flex-wrap:nowrap;color:#555}
   .list-sum-bar .b2-sum-sep{color:#d1d5db}
   .b2-mob-budget-row{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;min-height:48px;background:#fff;border-bottom:1px solid #f2f3f5;cursor:pointer}
-  .b2-budget-cards{display:none}
-  @media(max-width:768px){
-    .list-sum-bar{white-space:normal!important;flex-wrap:wrap!important;gap:4px 10px!important;font-size:12px!important;padding:8px 10px!important}
-    .list-sum-bar .b2-sum-r{margin-left:0!important;flex-wrap:wrap!important;gap:4px 10px!important}
-    .b2-budget-tbl-wrap{display:none!important}
-    .b2-budget-cards{display:flex!important;flex-direction:column;gap:8px}
-    .b2-bcard{background:#fff;border:1px solid #eee;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:6px}
-    .b2-bcard-actions{display:flex;gap:8px;margin-top:4px}
-    .b2-bcard-actions .btn{flex:1;min-height:44px!important}
-  }
   body.l95-single .c6-sum-foot{display:none!important}
   /* Item 5: full-page 3-tab product form */
   .c6-prod-tabs{display:flex;gap:4px;border-bottom:1px solid #e5e7eb;background:#fff;padding:0 18px}
@@ -1269,8 +1259,16 @@ nav{padding:2px 8px}
   .c6-more-menu button.danger-text{color:#dc2626}
   .c6-more-menu button.danger-text:hover{background:#fef2f2;color:#b91c1c}
 }
+.b2-budget-cards{display:none}
 @media(max-width:768px){
   #shSearchBtn,.c6-tree{display:none!important}
+  .list-sum-bar{white-space:normal!important;flex-wrap:wrap!important;gap:4px 10px!important;font-size:12px!important;padding:8px 10px!important}
+  .list-sum-bar .b2-sum-r{margin-left:0!important;flex-wrap:wrap!important;gap:4px 10px!important}
+  .b2-budget-tbl-wrap{display:none!important}
+  .b2-budget-cards{display:flex!important;flex-direction:column;gap:8px}
+  .b2-bcard{background:#fff;border:1px solid #eee;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:6px}
+  .b2-bcard-actions{display:flex;gap:8px;margin-top:4px}
+  .b2-bcard-actions .btn{flex:1;min-height:44px!important}
 }
 /* === End shell6 CSS === */
 @media(min-width:769px){
