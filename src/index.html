@@ -1211,6 +1211,19 @@ nav{padding:2px 8px}
   .list-sum-bar .b2-sum-r{margin-left:auto;display:inline-flex;align-items:center;gap:10px;flex-wrap:nowrap;color:#555}
   .list-sum-bar .b2-sum-sep{color:#d1d5db}
   .b2-mob-budget-row{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;min-height:48px;background:#fff;border-bottom:1px solid #f2f3f5;cursor:pointer}
+  /* legacy3: EN mode widens desktop sidebar to 156px so "Human Resources" & all nav names never truncate */
+  body.c6-en .sidebar{width:156px!important}
+  body.c6-en .main{margin-left:156px!important}
+  body.c6-en .sh-tabbar{left:156px!important}
+  body.c6-en .sh-flyout{left:156px!important}
+  body.c6-en .bg-fp,body.c6-en .l95-fp{left:156px!important}
+  body.c6-en .app.collapsed .sidebar{width:56px!important}
+  body.c6-en .app.collapsed .main{margin-left:56px!important}
+  body.c6-en .app.collapsed .sh-tabbar{left:56px!important}
+  body.c6-en .sidebar .nav-item{font-size:12.5px!important}
+  .bg-att-row{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid #e5e7eb;border-radius:6px;background:#fafbfc;margin-bottom:6px;font-size:12.5px;flex-wrap:wrap}
+  .bg-att-row .bg-att-name{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+  @media(max-width:768px){.bg-att-row .btn{min-height:44px!important}}
   body.l95-single .c6-sum-foot{display:none!important}
   /* Item 5: full-page 3-tab product form */
   .c6-prod-tabs{display:flex;gap:4px;border-bottom:1px solid #e5e7eb;background:#fff;padding:0 18px}
@@ -24797,9 +24810,15 @@ function ensureShell6Flyout() {
 }
 function refreshShell6Header() {
   if (window.innerWidth <= 768) return;
+  const _loc = String(globalThis.XerpI18n?.getLanguage?.() || globalThis.XerpI18n?.getLocale?.() || '').toLowerCase();
+  document.body.classList.toggle('c6-en', _loc.startsWith('en'));
   const p = typeof current === 'function' ? current() : 'dashboard';
   const activeMod = shActiveMod(p);
-  document.querySelectorAll('.sh-mod').forEach(b => b.classList.toggle('active', b.dataset.shMod === activeMod));
+  document.querySelectorAll('.sh-mod').forEach(b => {
+    const m = SH_MODS.find(x => x.id === b.dataset.shMod);
+    if (m) b.textContent = mbhTxt(m.zh, m.en, m.sw);
+    b.classList.toggle('active', b.dataset.shMod === activeMod);
+  });
   const coEl = document.getElementById('shCoName');
   const lgEl = document.getElementById('shLgName');
   if (coEl) coEl.textContent = db.settings?.company || 'x.erp';
@@ -25990,7 +26009,7 @@ function openB2BudgetForm(rec = null, onDone = null) {
   const initLines = Array.isArray(rec?.lines) && rec.lines.length
     ? rec.lines.map(l => ({ dept: l.dept || '', category: l.category || '', amount: l.amount ?? '', note: l.note || '' }))
     : [{ dept: '', category: mbhTxt('运营支出', 'Operating Expense'), amount: rec?.amount ?? '', note: '' }];
-  const initAtt = Array.isArray(rec?.attachments) ? rec.attachments.map(a => ({ name: a.name || '', url: a.url || '' })) : [];
+  const initAtt = Array.isArray(rec?.attachments) ? rec.attachments.map(a => typeof a === 'string' ? { name: a.split('/').pop() || a, url: a } : (a?.id ? { id: a.id, name: a.name, size: a.size, mime: a.mime, ext: a.ext } : { name: a?.name || '', url: a?.url || '' })) : [];
   const state = {
     name: rec?.name || '',
     year: yr,
@@ -26053,8 +26072,7 @@ function openB2BudgetForm(rec = null, onDone = null) {
         </div>
         <div class="sh-form-sec"><div class="sh-form-sec-h">${mbhTxt('备注与附件', 'Notes & Attachments')}</div>
           <div class="c6-pf-row span2" style="margin-bottom:10px"><label>${mbhTxt('备注 (200字)', 'Note (200)')}</label><textarea id="bgNote" maxlength="200" rows="2">${esc(state.note)}</textarea></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><small class="sub-t">${mbhTxt('附件链接 / 说明', 'Attachments (Name / URL)')}</small><button type="button" class="btn sm" id="bgAddAtt">+ ${mbhTxt('添加附件', 'Add Attachment')}</button></div>
-          ${state.attachments.map((a, i) => `<div style="display:flex;gap:6px;margin-bottom:6px"><input data-bga="name" data-i="${i}" value="${esc(a.name)}" placeholder="${mbhTxt('附件名称','File name')}" style="flex:1;height:32px;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px"><input data-bga="url" data-i="${i}" value="${esc(a.url)}" placeholder="https://..." style="flex:2;height:32px;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px"><button type="button" class="tbtn danger-text" data-bgadel="${i}">${mbhTxt('删','Del')}</button></div>`).join('')}
+          ${bgRenderAttBox(state, 'bg')}
         </div>
       </div>
       <div class="bg-fp-f">
@@ -26090,9 +26108,7 @@ function openB2BudgetForm(rec = null, onDone = null) {
     el.querySelector('#bgAddLine').onclick = () => { syncTop(); state.lines.push({ dept:'', category:'', amount:'', note:'' }); renderFp(); };
     el.querySelector('#bgAddOther').onclick = () => { syncTop(); state.lines.push({ dept: mbhTxt('其他','Other'), category: mbhTxt('其他','Other'), amount:'', note:'' }); renderFp(); };
     el.querySelector('#bgClearLines').onclick = () => { syncTop(); state.lines = [{ dept:'', category:'', amount:'', note:'' }]; renderFp(); };
-    el.querySelectorAll('[data-bga]').forEach(inp => inp.oninput = () => { state.attachments[+inp.dataset.i][inp.dataset.bga] = inp.value; });
-    el.querySelectorAll('[data-bgadel]').forEach(b => b.onclick = () => { syncTop(); state.attachments.splice(+b.dataset.bgadel, 1); renderFp(); });
-    el.querySelector('#bgAddAtt').onclick = () => { syncTop(); state.attachments.push({ name:'', url:'' }); renderFp(); };
+    bgBindAttBox(el, state, 'bg', () => { syncTop(); renderFp(); });
     const cancel = () => { if (onDone) openB2BudgetModal(); else closeBgFp(); };
     el.querySelector('#bgPfClose').onclick = cancel;
     el.querySelector('#bgCancel').onclick = cancel;
@@ -26172,7 +26188,7 @@ async function openBgGoalsPage(opts = {}) {
   const rateStr = r => r == null ? '—' : `${r.toFixed(1)}%`;
   const rowsHtml = items.map(g => `<tr>
     <td style="white-space:nowrap">${esc(g.no || '-')}</td>
-    <td><b>${esc(g.name)}</b><div class="sub-t">${esc(dimLbl(g.dimension))} · ${esc(metLbl(g.metric))}</div></td>
+    <td><b>${esc(g.name)}</b> ${g.hasUnmatched ? badge(mbhTxt('含未匹配', 'Unmatched'), 'orange') : ''} ${g.hasDuplicate ? badge(mbhTxt('重复行', 'Dup'), 'orange') : ''}<div class="sub-t">${esc(dimLbl(g.dimension))} · ${esc(metLbl(g.metric))}</div></td>
     <td style="white-space:nowrap">${esc(g.month)}</td>
     <td style="white-space:nowrap">${stLbl(g.status)}</td>
     <td class="num" style="white-space:nowrap">${money(g.amount)}</td>
@@ -26254,8 +26270,8 @@ function openBgGoalForm(rec = null, onDone = null) {
     dimension: rec?.dimension || 'dept',
     metric: rec?.metric || 'sales',
     note: rec?.note || '',
-    lines: Array.isArray(rec?.lines) && rec.lines.length ? rec.lines.map(l => ({ target: l.target || '', amount: l.amount ?? '', note: l.note || '', actual: l.actual, rate: l.rate })) : [{ target: '', amount: rec?.amount ?? '', note: '' }],
-    attachments: Array.isArray(rec?.attachments) ? rec.attachments.map(a => ({ name: a.name || '', url: a.url || '' })) : [],
+    lines: Array.isArray(rec?.lines) && rec.lines.length ? rec.lines.map(l => ({ target: l.target || '', amount: l.amount ?? '', note: l.note || '', actual: l.actual, rate: l.rate, matchStatus: l.matchStatus, duplicate: l.duplicate })) : [{ target: '', amount: rec?.amount ?? '', note: '' }],
+    attachments: Array.isArray(rec?.attachments) ? rec.attachments.map(a => typeof a === 'string' ? { name: a.split('/').pop() || a, url: a } : (a?.id ? { id: a.id, name: a.name, size: a.size, mime: a.mime, ext: a.ext } : { name: a?.name || '', url: a?.url || '' })) : [],
   };
   const renderFp = () => {
     const lineTot = sum(state.lines, l => Number(l.amount) || 0);
@@ -26289,17 +26305,20 @@ function openBgGoalForm(rec = null, onDone = null) {
             ${state.lines.map((l, i) => `<tr>
               <td><input data-ggl="target" data-i="${i}" value="${esc(l.target)}" placeholder="${state.dimension==='employee'?mbhTxt('职员名','Employee'):mbhTxt('部门名','Dept')}"></td>
               <td><input data-ggl="amount" data-i="${i}" type="number" step="0.01" min="0" value="${esc(l.amount)}" placeholder="0.00"></td>
-              ${isEdit?`<td style="white-space:nowrap;color:#2f7de1">${money(l.actual||0)} (${l.rate==null?'—':l.rate.toFixed(1)+'%'})</td>`:''}
+              ${isEdit?`<td style="white-space:nowrap">${l.matchStatus==='unmatched'
+                ? `${badge(mbhTxt('未匹配','Unmatched'),'orange')} <span class="sub-t">—</span>`
+                : l.matchStatus==='ambiguous'
+                  ? `${badge(mbhTxt('重名歧义','Ambiguous'),'red')} <span class="sub-t">—</span>`
+                  : `<span style="color:#2f7de1">${money(l.actual||0)}</span> (${l.rate==null?'—':l.rate.toFixed(1)+'%'}) ${badge(mbhTxt('已匹配','Matched'),'green')}${l.duplicate?' '+badge(mbhTxt('重复','Dup'),'orange'):''}`}</td>`:''}
               <td><input data-ggl="note" data-i="${i}" value="${esc(l.note)}" placeholder="${mbhTxt('可选','Optional')}"></td>
               <td><button type="button" class="tbtn danger-text" data-ggldel="${i}">${mbhTxt('删','Del')}</button></td>
             </tr>`).join('')}
           </tbody></table></div>
-          <div style="text-align:right;margin-top:8px;font-size:13.5px">${mbhTxt('目标合计', 'Total Target')}: <b id="bggLinesSum">${money(lineTot)}</b></div>
+          <div style="display:flex;justify-content:flex-end;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:13px">${isEdit?`<span class="sub-t">${mbhTxt('全组织总额','Org Total')}: <b>${money(rec.actualAmount||0)}</b></span><span class="sub-t">${mbhTxt('已匹配明细合计','Matched Lines Sum')}: <b>${money(rec.matchedLinesTotal||0)}</b></span>`:''}<span>${mbhTxt('目标合计', 'Total Target')}: <b id="bggLinesSum">${money(lineTot)}</b></span></div>
         </div>
         <div class="sh-form-sec"><div class="sh-form-sec-h">${mbhTxt('备注与附件', 'Notes & Attachments')}</div>
           <div class="c6-pf-row span2" style="margin-bottom:10px"><label>${mbhTxt('备注 (200字)', 'Note (200)')}</label><textarea id="bggNote" maxlength="200" rows="2">${esc(state.note)}</textarea></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><small class="sub-t">${mbhTxt('附件链接 / 说明', 'Attachments (Name / URL)')}</small><button type="button" class="btn sm" id="bggAddAtt">+ ${mbhTxt('添加附件', 'Add Attachment')}</button></div>
-          ${state.attachments.map((a, i) => `<div style="display:flex;gap:6px;margin-bottom:6px"><input data-gga="name" data-i="${i}" value="${esc(a.name)}" placeholder="${mbhTxt('附件名称','File name')}" style="flex:1;height:32px;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px"><input data-gga="url" data-i="${i}" value="${esc(a.url)}" placeholder="https://..." style="flex:2;height:32px;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px"><button type="button" class="tbtn danger-text" data-ggadel="${i}">${mbhTxt('删','Del')}</button></div>`).join('')}
+          ${bgRenderAttBox(state, 'bgg')}
         </div>
       </div>
       <div class="bg-fp-f">
@@ -26326,9 +26345,7 @@ function openBgGoalForm(rec = null, onDone = null) {
     el.querySelector('#bggAddLine').onclick = () => { syncTop(); state.lines.push({ target:'', amount:'', note:'' }); renderFp(); };
     el.querySelector('#bggAddOther').onclick = () => { syncTop(); state.lines.push({ target: mbhTxt('其他','Other'), amount:'', note:'' }); renderFp(); };
     el.querySelector('#bggClearLines').onclick = () => { syncTop(); state.lines = [{ target:'', amount:'', note:'' }]; renderFp(); };
-    el.querySelectorAll('[data-gga]').forEach(inp => inp.oninput = () => { state.attachments[+inp.dataset.i][inp.dataset.gga] = inp.value; });
-    el.querySelectorAll('[data-ggadel]').forEach(b => b.onclick = () => { syncTop(); state.attachments.splice(+b.dataset.ggadel, 1); renderFp(); });
-    el.querySelector('#bggAddAtt').onclick = () => { syncTop(); state.attachments.push({ name:'', url:'' }); renderFp(); };
+    bgBindAttBox(el, state, 'bgg', () => { syncTop(); renderFp(); });
     const cancel = () => { if (onDone) openBgGoalsPage(); else closeBgFp(); };
     el.querySelector('#bggfClose').onclick = cancel;
     el.querySelector('#bggCancel').onclick = cancel;
@@ -26353,6 +26370,70 @@ function openBgGoalForm(rec = null, onDone = null) {
     el.querySelector('#bggSaveSubmit').onclick = () => doSave('active');
   };
   renderFp();
+}
+function bgFmtBytes(n) {
+  const b = Number(n) || 0;
+  if (b >= 1024 * 1024) return (b / 1024 / 1024).toFixed(2) + ' MB';
+  if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
+  return b + ' B';
+}
+function bgRenderAttBox(state, prefix) {
+  const rows = (state.attachments || []).map((a, i) => {
+    if (a?.id) {
+      return `<div class="bg-att-row"><span class="bg-att-name">📎 ${esc(a.name || a.id)}</span><small class="sub-t">${bgFmtBytes(a.size)}</small><a class="btn sm" href="/api/bg-attachments/${encodeURIComponent(a.id)}/download" target="_blank" rel="noopener">${mbhTxt('下载','Download')}</a><button type="button" class="btn sm" style="color:#dc2626" data-${prefix}-attdel="${i}">${mbhTxt('删除','Delete')}</button></div>`;
+    }
+    return `<div class="bg-att-row"><span class="bg-att-name">🔗 <a href="${esc(a.url || '#')}" target="_blank" rel="noopener">${esc(a.name || a.url || '-')}</a></span><small class="sub-t">${mbhTxt('历史链接','Legacy link')}</small><button type="button" class="btn sm" style="color:#dc2626" data-${prefix}-attdel="${i}">${mbhTxt('删除','Delete')}</button></div>`;
+  }).join('') || `<div class="sub-t" style="font-size:12px;padding:4px 0">${mbhTxt('暂无附件','No attachments')}</div>`;
+  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+    <small class="sub-t">${mbhTxt('真文件上传（单文件 ≤ 10MB，支持 PDF/图片/Office/CSV/TXT/ZIP）','File Upload (Max 10MB: PDF/Image/Office/CSV/TXT/ZIP)')}</small>
+    <label class="btn sm primary" style="cursor:pointer;min-height:36px;display:inline-flex;align-items:center;gap:4px">
+      + ${mbhTxt('上传文件','Upload Files')}
+      <input type="file" id="${prefix}FileInput" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.xls,.xlsx,.csv,.doc,.docx,.txt,.zip" style="display:none">
+    </label>
+  </div>${rows}`;
+}
+function bgBindAttBox(el, state, prefix, rerender) {
+  const inp = el.querySelector(`#${prefix}FileInput`);
+  if (inp) inp.onchange = async () => {
+    const files = [...(inp.files || [])];
+    for (const f of files) {
+      if (f.size > 10 * 1024 * 1024) {
+        toast(mbhTxt(`文件超过 10MB 上限：${f.name}`, `File exceeds 10MB limit: ${f.name}`), 'error');
+        continue;
+      }
+      try {
+        const dataBase64 = await new Promise((res, rej) => {
+          const fr = new FileReader();
+          fr.onload = () => res(String(fr.result || ''));
+          fr.onerror = () => rej(new Error('Read failed'));
+          fr.readAsDataURL(f);
+        });
+        const uploaded = await api('POST', '/api/bg-attachments', {
+          name: f.name,
+          mime: f.type || 'application/octet-stream',
+          dataBase64,
+          entityType: prefix === 'bgg' ? 'goal' : 'budget',
+        });
+        state.attachments.push(uploaded);
+        toast(mbhTxt(`已上传：${f.name}`, `Uploaded: ${f.name}`), 'success');
+      } catch (e) {
+        toast(e.message || mbhTxt('上传失败', 'Upload failed'), 'error');
+      }
+    }
+    inp.value = '';
+    rerender();
+  };
+  el.querySelectorAll(`[data-${prefix}-attdel]`).forEach(btn => btn.onclick = async () => {
+    const i = +btn.getAttribute(`data-${prefix}-attdel`);
+    const a = state.attachments[i];
+    if (!a) return;
+    if (!confirm(mbhTxt(`确认删除附件「${a.name || a.url}」？`, `Delete attachment "${a.name || a.url}"?`))) return;
+    if (a.id) {
+      await api('DELETE', `/api/bg-attachments/${a.id}`).catch(e => toast(e.message, 'error'));
+    }
+    state.attachments.splice(i, 1);
+    rerender();
+  });
 }
 function shbTick(){try{shbHideOldDashboard();shbListBar();compactOrderRowActions();document.querySelectorAll('.c6-sum-foot,#c6SumFoot').forEach(e=>e.remove());}catch(e){}}
 window.addEventListener('hashchange',()=>setTimeout(shbTick,450));
