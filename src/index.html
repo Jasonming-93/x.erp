@@ -1573,7 +1573,7 @@ const LS = {
 };
 const prefs = Object.assign({theme:'light', side:'dark', pageSize:10, language:'zh-CN'}, LS.get('prefs', {}));
 const NATIVE = window.XerpApp || null;  // 在 x.erp 安卓客户端里运行时，由客户端注入（扫码、保存文件、打印、切换服务器）
-let db = {settings:{theme:prefs.theme, pageSize:prefs.pageSize}, products:[], customers:[], suppliers:[], employees:[], sales:[], purchases:[], salesReturns:[], purchaseReturns:[], stockLogs:[], stockDocs:[], checkDocs:[], finance:[], partyPayments:[], projects:[], warehouses:[], transferDocs:[], batches:[], serials:[], carriers:[], shipments:[], shipBills:[], deliveries:[], invoices:[], grainDocs:[], grainVehicles:[], grainTransports:[], grainReturns:[], grainConfirmations:[], dryingSettlements:[], grainSettlements:[], outsourceOrders:[]};
+let db = {settings:{theme:prefs.theme, pageSize:prefs.pageSize}, budgets:[], products:[], customers:[], suppliers:[], employees:[], sales:[], purchases:[], salesReturns:[], purchaseReturns:[], stockLogs:[], stockDocs:[], checkDocs:[], finance:[], partyPayments:[], projects:[], warehouses:[], transferDocs:[], batches:[], serials:[], carriers:[], shipments:[], shipBills:[], deliveries:[], invoices:[], grainDocs:[], grainVehicles:[], grainTransports:[], grainReturns:[], grainConfirmations:[], dryingSettlements:[], grainSettlements:[], outsourceOrders:[]};
 let ME = null, META = {modules:{}, perms:[], templates:{}, docTypes:{in:[], out:[]}, defaultWh:'w1'}, CLIENT_MODE = false, SERVER_ADDR = '', pending = 0, dataSig = '', PORTAL = null, PORTAL_COMPANIES = [], PORTAL_COMPANY = null, PORTAL_ADMIN = false;
 /* ---------- 仓库 / 批次 ---------- */
 const whs = () => db.warehouses.length ? db.warehouses.filter(w=>!w.archived&&!w.systemTransit).sort((a, b) => (b.id === META.defaultWh) - (a.id === META.defaultWh) || String(a.code || '').localeCompare(String(b.code || ''))) : [{id:META.defaultWh, name:'主仓库'}];
@@ -23054,6 +23054,14 @@ function renderMobileBookkeepingHome() {
   refreshZwReminderBadge();
   syncZwActiveLedger();
   wrap.querySelector('#mbhGoAcctMgr').onclick = () => renderMobileSubpage('networth');
+  if (!wrap.querySelector('#b2MobBudgetEntry')) {
+    const row = document.createElement('div');
+    row.id = 'b2MobBudgetEntry';
+    row.className = 'mbh-row b2-mob-budget-row';
+    row.innerHTML = `<span style="display:flex;align-items:center;gap:10px"><span class="mbh-ico-circle" style="background:#f5a623;color:#fff;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px">B</span><b>${mbhTxt('预算管理', 'Budgets', 'Bajeti')}</b></span><span style="color:#999">›</span>`;
+    row.onclick = () => openB2BudgetModal();
+    wrap.querySelector('#mbhGoAcctMgr').closest('.mbh-card')?.appendChild(row) || wrap.querySelector('#mbhGoAcctMgr').after(row);
+  }
   wrap.querySelector('#mbhPencilBtn').onclick = () => { ensureM2FabStack(); document.getElementById('m2FabBackdrop')?.classList.toggle('open'); document.getElementById('m2FabStack')?.classList.toggle('open'); };
   wrap.querySelectorAll('[data-mbh-go]').forEach(el => el.onclick = () => go(el.dataset.mbhGo));
   wrap.querySelectorAll('[data-mbh-fin]').forEach(el => el.onclick = () => { ui.finTab = el.dataset.mbhFin; ui.m2FinForceDesk = false; go('finance'); setTimeout(() => { if (isMobileHomeViewport()) renderMobileFinancePage(); }, 50); });
@@ -24696,7 +24704,7 @@ function ensureShell6Flyout() {
       { t: ['付款与入库', 'Pay & Receive', 'Malipo'], items: [['应付账款','Payables','fin:pay'],['库存管理','Inventory','go:inventory'],['采购报表','Purchase Reports','go:reports']] },
     ]},
     reports: { cols: 2, groups: [
-      { t: ['财务报表', 'Financial', 'Fedha'], items: [['利润表','Profit & Loss','go:reports'],['现金流量','Cash Flow','fin:flow'],['账户净资产','Net Worth','fn:openZwNetWorthDesktop']] },
+      { t: ['财务报表', 'Financial', 'Fedha'], items: [['利润表','Profit & Loss','go:reports'],['现金流量','Cash Flow','fin:flow'],['账户净资产','Net Worth','fn:openZwNetWorthDesktop'],['预算管理','Budgets','fn:openB2BudgetModal']] },
       { t: ['经营分析', 'Analytics', 'Uchambuzi'], items: [['销售分析','Sales Analytics','go:reports'],['应收应付','AR / AP Aging','fin:recv'],['库存总览','Stock Overview','go:inventory']] },
     ]},
     inventory: { cols: 3, groups: [
@@ -24707,7 +24715,7 @@ function ensureShell6Flyout() {
     finance: { cols: 3, groups: [
       { t: ['资金与账务', 'Cash & Accounts', 'Fedha'], items: [['收支流水','Cash Flow','fin:flow'],['资金账户','Accounts','fin:acct'],['账户净资产','Net Worth','fn:openZwNetWorthDesktop'],['银行CSV对账','Bank CSV Match','fn:openZwBankReconcileModal']] },
       { t: ['往来核销', 'AR / AP', 'Madeni'], items: [['应收账款','Receivables','fin:recv'],['应付账款','Payables','fin:pay'],['部分核销','Partial Write-Off','fn:openZwPartialWriteOffModal'],['发票管理','Invoices','fin:inv']] },
-      { t: ['快捷工具', 'Tools', 'Zana'], items: [['记账计算器','Calc Keypad','fn:openZwCalcModal'],['审批与摊销','Approvals','fn:openZwApprovalsModal'],['月结封账','Period Lock','fn:openP1PeriodLockModal'],['固定资产','Fixed Assets','fin:assets']] },
+      { t: ['快捷工具', 'Tools', 'Zana'], items: [['预算管理','Budgets','fn:openB2BudgetModal'],['记账计算器','Calc Keypad','fn:openZwCalcModal'],['审批与摊销','Approvals','fn:openZwApprovalsModal'],['月结封账','Period Lock','fn:openP1PeriodLockModal'],['固定资产','Fixed Assets','fin:assets']] },
     ]},
     settings: { cols: 3, groups: [
       { t: ['组织权限', 'Org & Roles', 'Ruhusa'], items: [['组织架构/部门','Departments','fn:openP1DeptsModal'],['角色与权限','Permissions','fn:openZwPermTabsModal'],['公司管理/账本','Ledgers','fn:openZwLedgersManagerModal'],['订阅管理','Subscriptions','fn:openZwSubscriptionModal']] },
@@ -24751,6 +24759,7 @@ function ensureShell6Flyout() {
     else if (act === 'fn:openZwRemindersModal') openZwRemindersModal();
     else if (act === 'fn:openNewSales') { if (typeof openShFullPageOrderForm === 'function') openShFullPageOrderForm('sales'); else go('sales'); }
     else if (act === 'fn:openNewPurchase') { if (typeof openShFullPageOrderForm === 'function') openShFullPageOrderForm('purchase'); else go('purchase'); }
+    else if (act === 'fn:openB2BudgetModal') openB2BudgetModal();
   };
   document.addEventListener('mouseover', e => {
     if (window.innerWidth <= 768) return;
@@ -24912,16 +24921,20 @@ function renderShDesktopDashboard() {
   const maxIo = Math.max(1, cashIn, cashOut);
   const accts = (db.accounts || []).filter(a => !a.off).sort((a, b) => zwAcctSortRank(a) - zwAcctSortRank(b)).slice(0, 5);
   // Real budget lookup (never invent numbers)
-  const budgetList = Array.isArray(db.budgets) ? db.budgets.filter(b => !b.month || String(b.month).slice(0, 7) === mk) : [];
-  const budgetTot = budgetList.length ? sum(budgetList, b => +b.amount || +b.limit || 0) : (+db.settings?.monthlyBudget || +db.settings?.budget || 0);
+  const _b2ExclCats = new Set(['采购付款', '供应商预付款', '账户转账']);
+  const budgetList = Array.isArray(db.budgets) ? db.budgets.filter(b => (b.status || 'active') === 'active' && String(b.month || '').slice(0, 7) === mk) : [];
+  const budgetTot = budgetList.length ? sum(budgetList, b => Math.max(0, +b.amount || 0)) : (+db.settings?.monthlyBudget || +db.settings?.budget || 0);
+  const budgetSpent = sum(finM.filter(f => f.type === 'expense' && !_b2ExclCats.has(f.category)), f => financeBase(f));
   const hasBudget = budgetTot > 0;
-  const budgetPct = hasBudget ? Math.min(100, Math.round((cashOut / budgetTot) * 100)) : 0;
+  const budgetRawPct = hasBudget ? Math.round((budgetSpent / budgetTot) * 100) : 0;
+  const budgetArcPct = hasBudget ? Math.min(100, budgetRawPct) : 0;
+  const budgetOver = hasBudget && budgetSpent > budgetTot;
   // SVG semi-circle gauge arc (r=52, half circumference = PI*52 ≈ 163.36)
   const gLen = 163.36;
   const gDash = (gLen * pct / 100).toFixed(1);
   // SVG ring (r=40, circumference = 2*PI*40 ≈ 251.33)
   const rLen = 251.33;
-  const rDash = hasBudget ? (rLen * budgetPct / 100).toFixed(1) : '0';
+  const rDash = hasBudget ? (rLen * budgetArcPct / 100).toFixed(1) : '0';
   const root = document.createElement('div');
   root.id = 'shDashRoot';
   root.innerHTML = `
@@ -24988,21 +25001,25 @@ function renderShDesktopDashboard() {
           </div>
         </div>
       </div>
-      <div class="c6-flat" style="cursor:pointer" onclick="go('finance')">
-        <div style="font-size:13.5px;font-weight:700;margin-bottom:10px;border-left:3px solid #2f7de1;padding-left:8px">${mbhTxt('预算执行环', 'Budget Ring', 'Mzunguko wa Bajeti')}</div>
+      <div class="c6-flat" style="cursor:pointer" id="b2DashBudgetCard" onclick="openB2BudgetModal()">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <span style="font-size:13.5px;font-weight:700;border-left:3px solid #2f7de1;padding-left:8px">${mbhTxt('预算执行环', 'Budget Ring', 'Mzunguko wa Bajeti')}</span>
+          <a class="link" style="font-size:12px" onclick="event.stopPropagation();openB2BudgetModal()">${mbhTxt('管理预算', 'Manage', 'Simamia')} ›</a>
+        </div>
         <div class="c6-gauge-wrap">
           <svg id="c6BudgetRing" width="102" height="102" viewBox="0 0 102 102" aria-label="Budget Ring">
             <circle cx="51" cy="51" r="40" fill="none" stroke="#eef1f5" stroke-width="10"/>
-            ${hasBudget ? `<circle cx="51" cy="51" r="40" fill="none" stroke="${budgetPct > 90 ? '#f0544f' : '#2f7de1'}" stroke-width="10" stroke-linecap="round" transform="rotate(-90 51 51)" stroke-dasharray="${rDash} ${rLen}"/>` : ''}
-            <text x="51" y="55" text-anchor="middle" font-size="${hasBudget ? '18' : '11'}" font-weight="700" fill="${hasBudget ? '#222' : '#999'}">${hasBudget ? budgetPct + '%' : mbhTxt('未设', 'N/A')}</text>
+            ${hasBudget ? `<circle cx="51" cy="51" r="40" fill="none" stroke="${budgetOver ? '#f0544f' : budgetRawPct >= 80 ? '#f5a623' : '#2f7de1'}" stroke-width="10" stroke-linecap="round" transform="rotate(-90 51 51)" stroke-dasharray="${rDash} ${rLen}"/>` : ''}
+            <text x="51" y="55" text-anchor="middle" font-size="${hasBudget ? '17' : '11'}" font-weight="700" fill="${budgetOver ? '#f0544f' : hasBudget ? '#222' : '#999'}">${hasBudget ? (budgetOver ? '100%+' : budgetRawPct + '%') : mbhTxt('未设', 'N/A')}</text>
           </svg>
           <div class="c6-gauge-meta">
             ${hasBudget
-              ? `<div>${mbhTxt('本月支出', 'Cash Out')}: <b style="color:#f0544f">${moneyK(cashOut)}</b></div>
+              ? `<div>${mbhTxt('已用支出', 'Spent')}: <b style="color:${budgetOver ? '#f0544f' : '#2f7de1'}">${moneyK(budgetSpent)}</b> ${budgetOver ? badge(mbhTxt('超支', 'Over', 'Imezidi'), 'red') : ''}</div>
                  <div>${mbhTxt('本月预算', 'Budget')}: <b>${moneyK(budgetTot)}</b></div>
-                 <small class="sub-t">${mbhTxt('真实支出 / 预算', 'Actual / Budget')}</small>`
+                 <small class="sub-t">${mbhTxt('真实支出 / 预算', 'Actual / Budget')} (${budgetRawPct}%)</small>`
               : `<div style="color:#888;font-weight:600">${mbhTxt('暂无预算', 'No budget configured', 'Hakuna bajeti')}</div>
-                 <small class="sub-t">${mbhTxt('未配置预算前不显示估算值', 'No estimated values shown without real budget')}</small>`}
+                 <small class="sub-t">${mbhTxt('未配置预算前不显示估算值', 'No estimated values shown without real budget')}</small>
+                 <button type="button" class="btn sm primary" style="margin-top:4px;align-self:flex-start" onclick="event.stopPropagation();openB2BudgetForm(null,()=>refreshB2Dashboard())">+ ${mbhTxt('设置预算', 'Set Budget', 'Weka Bajeti')}</button>`}
           </div>
         </div>
       </div>
@@ -25808,6 +25825,163 @@ function compactOrderRowActions() {
     window._c6MoreCloseBound = true;
     document.addEventListener('click', () => document.querySelectorAll('.c6-more-menu').forEach(m => m.remove()));
   }
+}
+/* === budget2: Budget CRUD Modal + Mobile Cards + Real-Data Ring Refresh === */
+const B2_SCOPE_LABEL = {
+  org_expense: ['组织支出', 'Org Expense', 'Gharama za Shirika'],
+  project_expense: ['项目支出', 'Project Expense', 'Gharama za Mradi'],
+  project_purchase: ['项目采购', 'Project Purchase', 'Ununuzi wa Mradi'],
+};
+function refreshB2Dashboard() {
+  if (document.getElementById('shDashRoot')) {
+    document.getElementById('shDashRoot').remove();
+    renderShDesktopDashboard();
+    if (typeof shbHideOldDashboard === 'function') shbHideOldDashboard();
+  }
+}
+async function openB2BudgetModal(opts = {}) {
+  const fMonth = opts.month ?? '';
+  const fStatus = opts.status ?? '';
+  const fScope = opts.scope ?? '';
+  const qs = new URLSearchParams();
+  if (fMonth) qs.set('month', fMonth);
+  if (fStatus) qs.set('status', fStatus);
+  if (fScope) qs.set('scope', fScope);
+  const res = await api('GET', '/api/budgets' + (qs.toString() ? '?' + qs.toString() : '')).catch(e => {
+    toast(e.message || mbhTxt('加载预算失败', 'Failed to load budgets'), 'error');
+    return { items: [], summary: { count: 0, totalAmount: 0, activeMonthSpent: 0 }, baseCurrency: baseCurrency() };
+  });
+  const items = res.items || [];
+  if (!fMonth && !fStatus && !fScope) db.budgets = items;
+  const cur = res.baseCurrency || baseCurrency();
+  const sLabel = sc => mbhTxt(...(B2_SCOPE_LABEL[sc] || B2_SCOPE_LABEL.org_expense));
+  const stBadge = rec => rec.status === 'disabled' ? badge(mbhTxt('停用', 'Disabled'), 'gray') : (rec.overBudget ? badge(mbhTxt('超支', 'Over'), 'red') : (rec.warnState === 'warn' ? badge(mbhTxt('预警', 'Warn'), 'orange') : badge(mbhTxt('启用', 'Active'), 'green')));
+  const rowsHtml = items.map(r => `<tr>
+    <td style="white-space:nowrap">${esc(r.no || '-')}</td>
+    <td><b>${esc(r.name)}</b></td>
+    <td style="white-space:nowrap">${esc(sLabel(r.scope))}</td>
+    <td style="white-space:nowrap">${esc(r.month)}</td>
+    <td style="white-space:nowrap">${r.warnPct || 80}%</td>
+    <td style="white-space:nowrap">${stBadge(r)}</td>
+    <td class="num" style="white-space:nowrap">${money(r.amount)}</td>
+    <td class="num" style="white-space:nowrap;color:${r.overBudget ? '#f0544f' : '#333'}">${money(r.spent || 0)} (${Math.round(r.usedPct || 0)}%)</td>
+    <td style="white-space:nowrap">
+      <button type="button" class="tbtn" data-b2-edit="${esc(r.id)}">${mbhTxt('编辑', 'Edit')}</button>
+      <button type="button" class="tbtn danger-text" data-b2-del="${esc(r.id)}" data-b2-name="${esc(r.name)}">${mbhTxt('删除', 'Delete')}</button>
+    </td>
+  </tr>`).join('') || `<tr><td colspan="9"><div class="empty">${mbhTxt('暂无预算记录', 'No budgets yet', 'Hakuna bajeti')}</div></td></tr>`;
+  const cardsHtml = items.map(r => `<div class="b2-bcard">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>${esc(r.name)}</b>${stBadge(r)}</div>
+    <div style="font-size:12px;color:#666">${esc(r.no || '')} · ${esc(sLabel(r.scope))} · ${esc(r.month)} · ${mbhTxt('预警', 'Warn')} ${r.warnPct || 80}%</div>
+    <div style="display:flex;justify-content:space-between;font-size:13px">
+      <span>${mbhTxt('预算', 'Budget')}: <b>${money(r.amount)}</b></span>
+      <span>${mbhTxt('已用', 'Spent')}: <b style="color:${r.overBudget ? '#f0544f' : '#2f7de1'}">${money(r.spent || 0)} (${Math.round(r.usedPct || 0)}%)</b></span>
+    </div>
+    <div class="b2-bcard-actions">
+      <button type="button" class="btn sm" data-b2-edit="${esc(r.id)}">${mbhTxt('编辑', 'Edit')}</button>
+      <button type="button" class="btn sm" style="color:#dc2626;border-color:#fca5a5" data-b2-del="${esc(r.id)}" data-b2-name="${esc(r.name)}">${mbhTxt('删除', 'Delete')}</button>
+    </div>
+  </div>`).join('') || `<div class="empty">${mbhTxt('暂无预算记录', 'No budgets yet', 'Hakuna bajeti')}</div>`;
+  const sumTot = res.summary?.totalAmount || 0;
+  const sumSpent = res.summary?.activeMonthSpent || 0;
+  openModal(`${modalHead(mbhTxt('预算管理', 'Budget Management', 'Usimamizi wa Bajeti'))}
+    <div class="m-body">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+        <input id="b2FMonth" type="month" value="${esc(fMonth)}" style="height:34px;border:1px solid #d9d9d9;border-radius:4px;padding:0 8px">
+        <select id="b2FScope" style="height:34px;border:1px solid #d9d9d9;border-radius:4px;padding:0 6px">
+          <option value="">${mbhTxt('全部范围', 'All Scopes')}</option>
+          <option value="org_expense" ${fScope==='org_expense'?'selected':''}>${mbhTxt('组织支出', 'Org Expense')}</option>
+          <option value="project_expense" ${fScope==='project_expense'?'selected':''}>${mbhTxt('项目支出', 'Project Expense')}</option>
+          <option value="project_purchase" ${fScope==='project_purchase'?'selected':''}>${mbhTxt('项目采购', 'Project Purchase')}</option>
+        </select>
+        <select id="b2FStatus" style="height:34px;border:1px solid #d9d9d9;border-radius:4px;padding:0 6px">
+          <option value="">${mbhTxt('全部状态', 'All Status')}</option>
+          <option value="active" ${fStatus==='active'?'selected':''}>${mbhTxt('启用', 'Active')}</option>
+          <option value="disabled" ${fStatus==='disabled'?'selected':''}>${mbhTxt('停用', 'Disabled')}</option>
+        </select>
+        <button type="button" class="btn sm" id="b2FiltBtn">${mbhTxt('筛选', 'Filter')}</button>
+        <button type="button" class="btn sm primary" id="b2AddBtn" style="margin-left:auto;min-height:36px">+ ${mbhTxt('新增预算', 'New Budget', 'Bajeti Mpya')}</button>
+      </div>
+      <div class="table-wrap b2-budget-tbl-wrap"><table class="tbl compact"><thead><tr><th>${mbhTxt('单据编号', 'No.')}</th><th>${mbhTxt('预算名称', 'Name')}</th><th>${mbhTxt('范围', 'Scope')}</th><th>${mbhTxt('期间', 'Period')}</th><th>${mbhTxt('预警', 'Warn')}</th><th>${mbhTxt('状态', 'Status')}</th><th class="num">${mbhTxt('预算金额', 'Budget')}</th><th class="num">${mbhTxt('已用 / 进度', 'Spent / %')}</th><th>${mbhTxt('操作', 'Actions')}</th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
+      <div class="b2-budget-cards">${cardsHtml}</div>
+      <div class="list-sum-bar" style="border:1px solid #eee;border-radius:4px;margin-top:8px;background:#f8fafc;display:flex;align-items:center">
+        <span class="b2-sum-l">${mbhTxt('合计', 'Total')}（${esc(cur)}）</span>
+        <span class="b2-sum-r"><span>${mbhTxt('笔数', 'Count')}：<b>${items.length}</b></span><span class="b2-sum-sep">·</span><span>${mbhTxt('预算总额', 'Budget Total')}：<b>${money(sumTot)}</b></span><span class="b2-sum-sep">·</span><span>${mbhTxt('当月已用', 'Month Spent')}：<b>${money(sumSpent)}</b></span></span>
+      </div>
+    </div>
+    <div class="m-foot"><button type="button" class="btn" data-act="closeModal">${mbhTxt('关闭', 'Close', 'Funga')}</button></div>`, 'lg');
+  const reload = () => openB2BudgetModal({ month: document.getElementById('b2FMonth')?.value || '', scope: document.getElementById('b2FScope')?.value || '', status: document.getElementById('b2FStatus')?.value || '' });
+  document.getElementById('b2FiltBtn')?.addEventListener('click', reload);
+  document.getElementById('b2AddBtn')?.addEventListener('click', () => openB2BudgetForm(null, () => { refreshB2Dashboard(); openB2BudgetModal(opts); }));
+  document.querySelectorAll('[data-b2-edit]').forEach(btn => btn.onclick = () => {
+    const rec = items.find(x => x.id === btn.dataset.b2Edit);
+    if (rec) openB2BudgetForm(rec, () => { refreshB2Dashboard(); openB2BudgetModal(opts); });
+  });
+  document.querySelectorAll('[data-b2-del]').forEach(btn => btn.onclick = () => deleteB2Budget(btn.dataset.b2Del, btn.dataset.b2Name, () => { refreshB2Dashboard(); openB2BudgetModal(opts); }));
+}
+function openB2BudgetForm(rec = null, onDone = null) {
+  const isEdit = !!(rec && rec.id);
+  const mk = rec?.month || today().slice(0, 7);
+  openModal(`${modalHead(isEdit ? mbhTxt('编辑预算', 'Edit Budget', 'Hariri Bajeti') : mbhTxt('新增预算', 'New Budget', 'Bajeti Mpya'))}
+    <div class="m-body">
+      <div class="form-grid">
+        <label class="field span2"><span>${mbhTxt('预算名称', 'Name')} *</span><input id="b2Name" value="${esc(rec?.name || '')}" placeholder="${mbhTxt('例如：12月运营支出预算', 'e.g. Dec Operating Budget')}"></label>
+        <label class="field"><span>${mbhTxt('预算期间', 'Period')} *</span><input id="b2Month" type="month" value="${esc(mk)}"></label>
+        <label class="field"><span>${mbhTxt('预算金额', 'Amount')} *</span><input id="b2Amount" type="number" step="0.01" min="0.01" value="${esc(rec?.amount ?? '')}" placeholder="0.00"></label>
+        <label class="field"><span>${mbhTxt('预算范围', 'Scope')}</span><select id="b2Scope">
+          <option value="org_expense" ${(rec?.scope||'org_expense')==='org_expense'?'selected':''}>${mbhTxt('组织支出', 'Org Expense')}</option>
+          <option value="project_expense" ${rec?.scope==='project_expense'?'selected':''}>${mbhTxt('项目支出', 'Project Expense')}</option>
+          <option value="project_purchase" ${rec?.scope==='project_purchase'?'selected':''}>${mbhTxt('项目采购', 'Project Purchase')}</option>
+        </select></label>
+        <label class="field"><span>${mbhTxt('预警阈值 (%)', 'Warn %')}</span><input id="b2WarnPct" type="number" min="1" max="100" value="${esc(rec?.warnPct ?? 80)}"></label>
+        <label class="field"><span>${mbhTxt('状态', 'Status')}</span><select id="b2Status">
+          <option value="active" ${(rec?.status||'active')==='active'?'selected':''}>${mbhTxt('启用', 'Active')}</option>
+          <option value="disabled" ${rec?.status==='disabled'?'selected':''}>${mbhTxt('停用', 'Disabled')}</option>
+        </select></label>
+        <label class="field span2"><span>${mbhTxt('备注', 'Note')}</span><textarea id="b2Note" rows="2">${esc(rec?.note || '')}</textarea></label>
+      </div>
+    </div>
+    <div class="m-foot">
+      <button type="button" class="btn" id="b2FormCancel" style="min-height:44px">${mbhTxt('取消', 'Cancel', 'Ghairi')}</button>
+      <button type="button" class="btn primary" id="b2FormSave" style="min-height:44px">${mbhTxt('保存', 'Save', 'Hifadhi')}</button>
+    </div>`, 'md');
+  document.getElementById('b2FormCancel')?.addEventListener('click', () => {
+    if (onDone) openB2BudgetModal();
+    else closeModal();
+  });
+  document.getElementById('b2FormSave')?.addEventListener('click', async () => {
+    const name = document.getElementById('b2Name')?.value.trim() || '';
+    const month = document.getElementById('b2Month')?.value.trim() || '';
+    const amount = Number(document.getElementById('b2Amount')?.value);
+    const scope = document.getElementById('b2Scope')?.value || 'org_expense';
+    const warnPct = Number(document.getElementById('b2WarnPct')?.value || 80);
+    const status = document.getElementById('b2Status')?.value || 'active';
+    const note = document.getElementById('b2Note')?.value.trim() || '';
+    if (!name) return toast(mbhTxt('请填写预算名称', 'Budget name is required'), 'error');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return toast(mbhTxt('请选择有效年月', 'Please select a valid YYYY-MM period'), 'error');
+    if (!Number.isFinite(amount) || amount <= 0) return toast(mbhTxt('预算金额必须大于 0', 'Budget amount must be > 0'), 'error');
+    try {
+      const payload = { name, month, amount, scope, warnPct, status, note };
+      if (isEdit) await api('PUT', `/api/budgets/${rec.id}`, payload);
+      else await api('POST', '/api/budgets', payload);
+      const fresh = await api('GET', '/api/budgets').catch(() => ({ items: [] }));
+      db.budgets = fresh.items || [];
+      toast(isEdit ? mbhTxt('已更新预算', 'Budget updated') : mbhTxt('已新增预算', 'Budget created'), 'success');
+      if (onDone) onDone();
+      else { refreshB2Dashboard(); closeModal(); }
+    } catch (e) { toast(e.message, 'error'); }
+  });
+}
+async function deleteB2Budget(id, name, onDone) {
+  if (!confirm(mbhTxt(`确认删除预算「${name}」？删除后不可恢复。`, `Delete budget "${name}"? This cannot be undone.`))) return;
+  try {
+    await api('DELETE', `/api/budgets/${id}`);
+    const fresh = await api('GET', '/api/budgets').catch(() => ({ items: [] }));
+    db.budgets = fresh.items || [];
+    toast(mbhTxt('已删除预算', 'Budget deleted'), 'success');
+    if (onDone) onDone();
+    else refreshB2Dashboard();
+  } catch (e) { toast(e.message, 'error'); }
 }
 function shbTick(){try{shbHideOldDashboard();shbListBar();compactOrderRowActions();}catch(e){}}
 window.addEventListener('hashchange',()=>setTimeout(shbTick,450));
