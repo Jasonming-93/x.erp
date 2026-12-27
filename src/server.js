@@ -18781,7 +18781,7 @@ route('GET', '/api/bg-attachments/:id/download', ctx => {
   const safeAscii = String(rec.name || ('file.' + rec.ext)).replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '');
   const encUtf8 = encodeURIComponent(rec.name || ('file.' + rec.ext));
   return {
-    raw: {
+    [RAW]: {
       type: rec.mime || 'application/octet-stream',
       body: buf,
       headers: {
