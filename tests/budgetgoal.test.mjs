@@ -23,7 +23,7 @@ test('budgetgoal(1): upgraded /api/budgets supports basis, lines, draft/active, 
 });
 
 test('budgetgoal(2): /api/goals CRUD with real sales/cash actuals, rate zero-division guard & ledger isolation', () => {
-  assert.match(srv, /'budgets', 'goals', 'exchanges'/);
+  assert.match(srv, /'budgets', 'goals',( 'bgAttachments',)? 'exchanges'/);
   assert.match(srv, /data\.goals = data\.goals\.filter\(inActiveLedger\);/);
   assert.match(srv, /route\('GET', '\/api\/goals'/);
   assert.match(srv, /route\('POST', '\/api\/goals'/);
