@@ -13798,5 +13798,12 @@
   "订阅即将到期": "Subscription Due Soon",
   "确认勾对": "Confirm Match",
   "解析并导入账单": "Parse & Import",
-  "已导入账单": "Imported Statements"
+  "已导入账单": "Imported Statements",
+  "业务": "Business",
+  "客户存货": "Customer Consignment",
+  "带图导出(.xls)": "Export w/ Images (.xls)",
+  "多色多码建档": "Multi-Variant Archive",
+  "保存资料": "Save Profile",
+  "电子邮箱": "Email",
+  "注册 / 办公地址": "Registered / Office Address"
 }
