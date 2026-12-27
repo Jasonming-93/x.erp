@@ -345,7 +345,7 @@ function attendancePayrollGuard(old,next) {
 function audit(ctx, action, detail = '') { S.audit.run(new Date().toISOString(), ctx.user ? ctx.user.name : '-', action, String(detail).slice(0, 300), ctx.ip || ''); }
 
 /* ================= 业务常量 ================= */
-const COLS = ['documentFiles','priceRules','kits','contractConfirmations','orderDrafts', 'quotations', 'bankStatements', 'ledgers', 'subscriptions', 'exchanges', 'productFields', 'returnReasons', 'gapRequests', 'purchaseRequests', 'purchaseRequestLinks', 'purchaseBatches', 'glBooks', 'glSubjects', 'glPeriods', 'glVouchers', 'glEvents', 'glMappings', 'products', 'customers', 'suppliers', 'employees', 'sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockLogs', 'stockDocs', 'checkDocs', 'finance', 'warehouses', 'warehouseBins', 'transferDocs', 'batches', 'serials', 'carriers', 'shipments', 'shipBills', 'shipLabels', 'accounts', 'acctTransfers', 'expenses', 'advances', 'partyPayments', 'projects', 'deliveries', 'invoices', 'grainDocs', 'grainVehicles', 'grainTransports', 'grainReturns', 'grainConfirmations', 'dryingSettlements', 'grainSettlements', 'contracts', 'contractTpls', 'attendance', 'leaves', 'payrolls', 'fixedAssets', 'engJobs', 'fieldPlots', 'farmLogs', 'repairOrders', 'productionOrders', 'productionRequests', 'outsourceOrders', 'schedules', 'todos', 'priceMonitors', 'adminSeals', 'adminSealLogs', 'adminVehicles', 'adminVehicleLogs'];
+const COLS = ['documentFiles','priceRules','kits','contractConfirmations','orderDrafts', 'quotations', 'bankStatements', 'ledgers', 'subscriptions', 'budgets', 'exchanges', 'productFields', 'returnReasons', 'gapRequests', 'purchaseRequests', 'purchaseRequestLinks', 'purchaseBatches', 'glBooks', 'glSubjects', 'glPeriods', 'glVouchers', 'glEvents', 'glMappings', 'products', 'customers', 'suppliers', 'employees', 'sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockLogs', 'stockDocs', 'checkDocs', 'finance', 'warehouses', 'warehouseBins', 'transferDocs', 'batches', 'serials', 'carriers', 'shipments', 'shipBills', 'shipLabels', 'accounts', 'acctTransfers', 'expenses', 'advances', 'partyPayments', 'projects', 'deliveries', 'invoices', 'grainDocs', 'grainVehicles', 'grainTransports', 'grainReturns', 'grainConfirmations', 'dryingSettlements', 'grainSettlements', 'contracts', 'contractTpls', 'attendance', 'leaves', 'payrolls', 'fixedAssets', 'engJobs', 'fieldPlots', 'farmLogs', 'repairOrders', 'productionOrders', 'productionRequests', 'outsourceOrders', 'schedules', 'todos', 'priceMonitors', 'adminSeals', 'adminSealLogs', 'adminVehicles', 'adminVehicleLogs'];
 const DATED = ['sales', 'purchases', 'salesReturns', 'purchaseReturns', 'stockLogs', 'stockDocs', 'checkDocs', 'finance', 'transferDocs', 'shipments', 'shipBills', 'acctTransfers', 'expenses', 'advances', 'partyPayments', 'deliveries', 'invoices', 'grainDocs', 'grainTransports', 'grainReturns', 'grainConfirmations', 'dryingSettlements', 'grainSettlements', 'contracts', 'attendance', 'payrolls', 'fixedAssets', 'engJobs', 'farmLogs', 'repairOrders', 'productionOrders', 'outsourceOrders'];
 const CATS = [];  // 新账套默认空分类，由用户自建；旧账套已有分类保留不删
 const LEVELS = ['VIP', 'A级', 'B级', 'C级'];
@@ -5929,10 +5929,11 @@ function visibleData(ctx) {
   const byDate = (a, b) => ((b.date || '') + (b.time || '')).localeCompare((a.date || '') + (a.time || ''));
   const data = {};
   COLS.forEach(c => { data[c] = want[c] ? list(c) : []; if (DATED.includes(c)) data[c].sort(byDate); });
-  // Order-level multi-ledger physical isolation for sales, purchases, finance
+  // Order-level multi-ledger physical isolation for sales, purchases, finance, budgets
   data.sales = data.sales.filter(inActiveLedger);
   data.purchases = data.purchases.filter(inActiveLedger);
   data.finance = data.finance.filter(inActiveLedger);
+  data.budgets = data.budgets.filter(inActiveLedger);
   data.schedules = data.schedules.filter(x => x.scope === 'team' || x.creatorId === ctx.user.id);
   data.todos = data.todos.filter(x => x.scope === 'team' || x.creatorId === ctx.user.id);
   if (!(ctx.user.role === 'admin' || P.has('hr') || P.has('purchase.approve'))) {
@@ -18608,6 +18609,128 @@ route('GET', '/api/reminders', () => {
   };
   return { counts, items: items.slice(0, 100) };
 });
+
+// === budget2: Ledger-isolated Budget CRUD (/api/budgets) ===
+const BUDGET_SCOPES = new Set(['org_expense', 'project_expense', 'project_purchase']);
+const BUDGET_EXCL_FIN_CATS = new Set(['采购付款', '供应商预付款', '账户转账']);
+function calcBudgetSpentForMonth(mk) {
+  const fin = list('finance').filter(f =>
+    f && inActiveLedger(f) && !f.nonCash && f.type === 'expense' &&
+    String(f.date || '').slice(0, 7) === mk && !BUDGET_EXCL_FIN_CATS.has(f.category)
+  );
+  return round2(sum(fin, f => fxMulti() ? finBaseCents(f) / 100 : (Number(f.amount) || 0)));
+}
+function decorateBudget(rec) {
+  const amt = round2(Number(rec.amount) || 0);
+  const spent = calcBudgetSpentForMonth(rec.month || today().slice(0, 7));
+  const usedPct = amt > 0 ? round2((spent / amt) * 100) : 0;
+  const warnPct = Math.max(1, Math.min(100, Number(rec.warnPct) || 80));
+  const overBudget = amt > 0 && spent > amt;
+  const warnState = overBudget ? 'over' : (amt > 0 && usedPct >= warnPct ? 'warn' : 'ok');
+  return { ...rec, amount: amt, warnPct, spent, remaining: round2(amt - spent), usedPct, overBudget, warnState };
+}
+route('GET', '/api/budgets', ctx => {
+  const qMonth = String(qGet(ctx, 'month') || '').trim();
+  const qScope = String(qGet(ctx, 'scope') || '').trim();
+  const qStatus = String(qGet(ctx, 'status') || '').trim();
+  let rows = list('budgets').filter(inActiveLedger);
+  if (qMonth && /^\d{4}-\d{2}$/.test(qMonth)) rows = rows.filter(r => r.month === qMonth);
+  if (qScope && BUDGET_SCOPES.has(qScope)) rows = rows.filter(r => r.scope === qScope);
+  if (qStatus && (qStatus === 'active' || qStatus === 'disabled')) rows = rows.filter(r => (r.status || 'active') === qStatus);
+  rows.sort((a, b) => String(b.month || '').localeCompare(String(a.month || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  const items = rows.map(decorateBudget);
+  const curMk = qMonth && /^\d{4}-\d{2}$/.test(qMonth) ? qMonth : today().slice(0, 7);
+  const activeCur = list('budgets').filter(r => inActiveLedger(r) && (r.status || 'active') === 'active' && r.month === curMk);
+  const curTotal = round2(sum(activeCur, r => Number(r.amount) || 0));
+  const curSpent = calcBudgetSpentForMonth(curMk);
+  const curPct = curTotal > 0 ? round2((curSpent / curTotal) * 100) : 0;
+  return {
+    activeLedgerId: activeLedgerId(),
+    baseCurrency: fxBase(),
+    month: curMk,
+    items,
+    summary: {
+      count: items.length,
+      totalAmount: round2(sum(items, r => Number(r.amount) || 0)),
+      activeMonthTotal: curTotal,
+      activeMonthSpent: curSpent,
+      activeMonthUsedPct: curPct,
+      activeMonthOver: curTotal > 0 && curSpent > curTotal,
+    },
+  };
+}, { perm: 'finance' });
+route('POST', '/api/budgets', ctx => tx(() => {
+  const b = ctx.body || {};
+  const name = str(b.name, 80).trim();
+  if (!name) fail('预算名称不能为空');
+  const month = str(b.month, 10).trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail('预算期间须为有效年月（YYYY-MM）');
+  const amount = round2(Number(b.amount));
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) fail('预算金额须大于 0');
+  const scope = BUDGET_SCOPES.has(b.scope) ? b.scope : 'org_expense';
+  const warnPctRaw = b.warnPct === '' || b.warnPct == null ? 80 : Number(b.warnPct);
+  if (!Number.isFinite(warnPctRaw) || warnPctRaw < 1 || warnPctRaw > 100) fail('预警阈值须在 1-100 之间');
+  const status = b.status === 'disabled' ? 'disabled' : 'active';
+  const note = str(b.note, 300).trim();
+  const lid = activeLedgerId();
+  const seq = list('budgets').filter(r => r.ledgerId === lid && r.month === month).length + 1;
+  const rec = {
+    id: uid(),
+    no: `BG-${month.replace('-', '')}-${String(seq).padStart(3, '0')}`,
+    ledgerId: lid,
+    name,
+    month,
+    amount,
+    scope,
+    warnPct: Math.round(warnPctRaw),
+    status,
+    note,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  put('budgets', rec);
+  audit(ctx, '新建预算', `${rec.no} ${rec.name} ${rec.month} ${rec.amount}`);
+  return decorateBudget(rec);
+}), { perm: 'finance' });
+route('PUT', '/api/budgets/:id', ctx => tx(() => {
+  const rec = get('budgets', ctx.params.id) || fail('预算不存在', 404);
+  assertLedgerAllowed(rec, '预算');
+  const b = ctx.body || {};
+  if (b.name !== undefined) {
+    const name = str(b.name, 80).trim();
+    if (!name) fail('预算名称不能为空');
+    rec.name = name;
+  }
+  if (b.month !== undefined) {
+    const month = str(b.month, 10).trim();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail('预算期间须为有效年月（YYYY-MM）');
+    rec.month = month;
+  }
+  if (b.amount !== undefined) {
+    const amount = round2(Number(b.amount));
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) fail('预算金额须大于 0');
+    rec.amount = amount;
+  }
+  if (b.scope !== undefined && BUDGET_SCOPES.has(b.scope)) rec.scope = b.scope;
+  if (b.warnPct !== undefined) {
+    const warnPctRaw = b.warnPct === '' || b.warnPct == null ? 80 : Number(b.warnPct);
+    if (!Number.isFinite(warnPctRaw) || warnPctRaw < 1 || warnPctRaw > 100) fail('预警阈值须在 1-100 之间');
+    rec.warnPct = Math.round(warnPctRaw);
+  }
+  if (b.status === 'active' || b.status === 'disabled') rec.status = b.status;
+  if (b.note !== undefined) rec.note = str(b.note, 300).trim();
+  rec.updatedAt = new Date().toISOString();
+  put('budgets', rec);
+  audit(ctx, '编辑预算', `${rec.no || rec.id} ${rec.name} ${rec.month} ${rec.amount}`);
+  return decorateBudget(rec);
+}), { perm: 'finance' });
+route('DELETE', '/api/budgets/:id', ctx => tx(() => {
+  const rec = get('budgets', ctx.params.id) || fail('预算不存在', 404);
+  assertLedgerAllowed(rec, '预算');
+  del('budgets', rec.id);
+  audit(ctx, '删除预算', `${rec.no || rec.id} ${rec.name}`);
+  return { ok: true, id: rec.id };
+}), { perm: 'finance' });
 
 // 默认仅监听 IPv4（0.0.0.0），不暴露公网 IPv6；仅在管理员显式开启 allowPublicIpv6 或指定 --host/ERP_HOST 时监听 ::
 const DUAL = !EXPLICIT_HOST && config.allowPublicIpv6 === true;
