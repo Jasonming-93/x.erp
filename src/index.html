@@ -16518,9 +16518,9 @@ function pageContracts() {
       if (!orderOpts.some(x => x[0] === curVal)) orderOpts.splice(1, 0, [curVal, `${c.orderNo || c.orderId}（原关联单据）`]);
     }
     openModal(`${modalHead(c ? '编辑合同 · ' + c.no : '新建合同')}<div class="m-body"><div class="form-grid">
-      <label class="field"><span>合同标题 <i>*</i></span><input id="ctTitle" value="${esc(c ? c.title : '')}" placeholder="如：2026 年度玉米购销合同"></label>
+      <label class="field"><span>合同标题 <i>*</i></span><input id="ctTitle" value="${esc(c ? c.title : '')}" placeholder="${mbhTxt('如：2026 年度 CCTV 工程合同','e.g. 2026 CCTV Engineering Contract')}"></label>
       <label class="field"><span>合同类型</span><select id="ctKind">${[...['销售合同', '采购合同', '通用合同'], ...(c && c.kind && !['销售合同','采购合同','通用合同'].includes(c.kind) ? [c.kind] : [])].map(k => `<option ${c && c.kind === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
-      <label class="field"><span>自定义分类（选填）</span><input id="ctCat" value="${esc(c ? (c.category || '') : '')}" placeholder="如：土地流转、农资采购、年度框架"></label>
+      <label class="field"><span>自定义分类（选填）</span><input id="ctCat" value="${esc(c ? (c.category || '') : '')}" placeholder="${mbhTxt('如：网络安装、系统维护、年度框架','e.g. Network Install, Maintenance, Annual')}"></label>
       <label class="field"><span>关联往来档案（预签合同可先选客户／供应商）</span><select id="ctPartyRef"><option value="">不关联档案／手填</option>${[['customer',db.customers],['supplier',db.suppliers]].flatMap(([type,rs])=>(rs||[]).map(p=>`<option value="${type}|${p.id}" ${c?.partyType===type&&c?.partyId===p.id?'selected':''}>${type==='customer'?'客户':'供应商'} · ${esc(p.name)}</option>`)).join('')}</select></label><label class="field"><span>对方单位 / 姓名 <i>*</i></span><input id="ctParty" value="${esc(c ? c.partyName : '')}"></label>
       <label class="field"><span>合同编号（留空自动生成）</span><input id="ctNo" value="${esc(c ? c.no : '')}" placeholder="自动生成"></label>
       <label class="field"><span>合同币种</span><select id="ctCur">${['KES','USD','CNY'].map(cc => `<option value="${cc}" ${(c?.currency || (isMultiCurrency() ? db.settings.baseCurrency : 'KES'))===cc?'selected':''}>${cc}</option>`).join('')}</select></label>
