@@ -1204,7 +1204,24 @@ nav{padding:2px 8px}
   .c6-tree-main{flex:1;min-width:0}
   body.l95-single #view .tabs,
   body.l95-single #view .ord-pills{display:none!important}
-  body.l95-single .c6-sum-foot{display:flex;align-items:center;justify-content:flex-end;gap:20px;background:#fff;border:1px solid #eee;border-top:0;border-radius:0 0 4px 4px;padding:8px 14px;font-size:12.5px;color:#555;font-variant-numeric:tabular-nums}
+  /* budget2(1): single-row Zhangwang-style bottom total above pagination */
+  .list-sum-bar{font-size:12px!important;padding:7px 12px!important;gap:6px 12px!important;white-space:nowrap!important;overflow-x:auto!important;scrollbar-width:none!important}
+  .list-sum-bar::-webkit-scrollbar{display:none!important}
+  .list-sum-bar .b2-sum-l{font-weight:700;color:#333;flex-shrink:0}
+  .list-sum-bar .b2-sum-r{margin-left:auto;display:inline-flex;align-items:center;gap:10px;flex-wrap:nowrap;color:#555}
+  .list-sum-bar .b2-sum-sep{color:#d1d5db}
+  .b2-mob-budget-row{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;min-height:48px;background:#fff;border-bottom:1px solid #f2f3f5;cursor:pointer}
+  .b2-budget-cards{display:none}
+  @media(max-width:768px){
+    .list-sum-bar{white-space:normal!important;flex-wrap:wrap!important;gap:4px 10px!important;font-size:12px!important;padding:8px 10px!important}
+    .list-sum-bar .b2-sum-r{margin-left:0!important;flex-wrap:wrap!important;gap:4px 10px!important}
+    .b2-budget-tbl-wrap{display:none!important}
+    .b2-budget-cards{display:flex!important;flex-direction:column;gap:8px}
+    .b2-bcard{background:#fff;border:1px solid #eee;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:6px}
+    .b2-bcard-actions{display:flex;gap:8px;margin-top:4px}
+    .b2-bcard-actions .btn{flex:1;min-height:44px!important}
+  }
+  body.l95-single .c6-sum-foot{display:none!important}
   /* Item 5: full-page 3-tab product form */
   .c6-prod-tabs{display:flex;gap:4px;border-bottom:1px solid #e5e7eb;background:#fff;padding:0 18px}
   .c6-prod-tab{padding:11px 16px;font-size:13.5px;color:#555;cursor:pointer;border-bottom:2px solid transparent;font-weight:500;background:none;border-top:0;border-left:0;border-right:0}
@@ -10851,7 +10868,7 @@ function pageOrders(base) {
   <div class="ord-pills" id="ordStatusPills">${(() => { const st0 = getState(kind); const curSt = st0.f.status || ''; const allSts = ['', ...C.statuses, ...(partialStatus ? [partialStatus] : [])]; return allSts.map(sv => { const cnt = sv ? list.filter(o => sv === partialStatus ? orderDisplayStatus(kind, o) === sv : o.status === sv).length : list.length; return `<button type="button" class="btn sm ${curSt === sv ? 'primary' : ''}" data-ord-st="${esc(sv)}">${esc(sv || '全部')} (${cnt})</button>`; }).join(''); })()}</div>
   <div class="card">${toolbar(kind, {placeholder:'搜索单号 / ' + C.partyLabel + (kind === 'purchase' ? ' / 批号' : ''), filters, buttons:`<button class="btn primary" data-act="orderNew" data-id="${kind}">${ic('plus')}新建${C.title}</button>${moreMenu(`<button class="btn" data-act="uxDraftList" data-id="${base}">草稿／挂单</button>${base==='sales'?'<button class="btn" data-act="uxQuotes">报价单</button>':''}${kind==='purchase'?`<button class="btn" data-act="purchaseBatchModal">合批 / 货柜管理</button><button class="btn" data-act="docImportOpen">导入采购单／入库单</button><button class="btn" data-act="exportPurchaseDetail">${ic('download')}导出明细</button>`:''}${ret?'<button class="btn" data-act="returnReasonReport">原因统计</button>'+(isAdmin()?'<button class="btn" data-act="returnReasonManage">原因设置</button>':''):''}${kind==='sales'?`<button class="btn" data-act="salesBatchImport">${ic('upload')}批量导入订单</button><button class="btn" data-act="exportSalesDetail">${ic('download')}导出明细</button><button class="btn" data-act="salesStatement">客户对账单</button>`:''}<button class="btn" data-act="export" data-id="${kind}">${ic('download')}导出</button>`) }`})}<div id="list-${kind}"></div></div>`;
   $('#ordStatusPills').onclick = e => { const b = e.target.closest('[data-ord-st]'); if (!b) return; const st0 = getState(kind); st0.f.status = b.dataset.ordSt; st0.page = 1; render(); };
-  mountList(kind, {rows:() => db[C.db], search:o => { const pb = poBatchOf(o); return o.no + (pb ? '-' + pb.code + ' ' + pb.name + ' ' + (pb.transportNo || '') : '') + (o.supplierBatch || '') + (o.customerOrderNo || '') + partyName(kind, o) + o.remark + (o.items||[]).map(i=>{const p=prodOf(i.productId);return [p.name,p.sku,p.barcode,p.spec,i.note,i.returnReason?.reasonName].join(' ');}).join(' '); }, filters, footer:(pageRows, allRows) => { const pTot = sum(pageRows, o => orderTotalBase(o, kind)); const aTot = sum(allRows, o => orderTotalBase(o, kind)); const aPaid = sum(allRows, o => docToReport(o, o[C.paidKey] || 0, kind)); const aUnp = sum(allRows, o => docToReport(o, unpaidOf(kind, o), kind)); return `<span><b>本页合计（${pageRows.length} 单）：</b>${money(pTot)}</span><span style="margin-left:auto"><b>筛选总计（${allRows.length} 单）：</b>${money(aTot)}</span><span>已${C.payWord}：<b class="pos">${money(aPaid)}</b></span><span>未结：<b class="${aUnp>0?'neg':''}">${money(aUnp)}</b></span>`; }, columns:[
+  mountList(kind, {rows:() => db[C.db], search:o => { const pb = poBatchOf(o); return o.no + (pb ? '-' + pb.code + ' ' + pb.name + ' ' + (pb.transportNo || '') : '') + (o.supplierBatch || '') + (o.customerOrderNo || '') + partyName(kind, o) + o.remark + (o.items||[]).map(i=>{const p=prodOf(i.productId);return [p.name,p.sku,p.barcode,p.spec,i.note,i.returnReason?.reasonName].join(' ');}).join(' '); }, filters, footer:(pageRows, allRows) => { const pTot = sum(pageRows, o => orderTotalBase(o, kind)); const aTot = sum(allRows, o => orderTotalBase(o, kind)); const aPaid = sum(allRows, o => docToReport(o, o[C.paidKey] || 0, kind)); const aUnp = sum(allRows, o => docToReport(o, unpaidOf(kind, o), kind)); const cur = typeof baseCurrency === 'function' ? baseCurrency() : ''; return `<span class="b2-sum-l">${mbhTxt('合计','Total')}${cur?`（${esc(cur)}）`:''}</span><span class="b2-sum-r" data-b2-sum="${esc(kind)}"><span>${mbhTxt('本页','Page')}（${pageRows.length}）：<b>${money(pTot)}</b></span><span class="b2-sum-sep">·</span><span>${mbhTxt('筛选总计','Filtered')}（${allRows.length}）：<b>${money(aTot)}</b></span><span class="b2-sum-sep">·</span><span>${mbhTxt('已'+C.payWord,C.payWord==='收款'?'Paid In':'Paid Out')}：<b class="pos">${money(aPaid)}</b></span><span class="b2-sum-sep">·</span><span>${mbhTxt('未结','Unpaid')}：<b class="${aUnp>0?'neg':''}">${money(aUnp)}</b></span><span class="b2-sum-sep" data-b2-vis-sep style="display:none">·</span><span data-b2-vis style="display:none"></span></span>`; }, columns:[
     {t:'单号', r:o => { const pb = poBatchOf(o); return `<a class="link" title="${esc(o.no + (pb ? '-' + pb.code : ''))}" data-act="orderView" data-id="${kind}|${o.id}">${o.no}${pb ? `-${esc(pb.code)}` : ''}</a>${pb ? `<div class="sub-t">${badge(pb.shipMode || '船运', 'blue plain')} ${esc(pb.name)}</div>` : ''}${o.supplierBatch ? `<div class="sub-t">供批 ${esc(o.supplierBatch)}</div>` : ''}${o.customerOrderNo ? `<div class="sub-t">客单 ${esc(o.customerOrderNo)}</div>` : ''}${o.contractNo ? `<div class="sub-t">合同 ${esc(o.contractNo)}</div>` : ''}`; }, s:o => o.no},
     {t:C.partyLabel, r:o => esc(partyName(kind, o))},
     {t:'日期', r:o => o.date, s:o => o.date},
@@ -25176,8 +25193,22 @@ function shbListBar(){
         if(nums.length){const v=parseFloat(String(nums[0].textContent||'').replace(/[^\d.-]/g,''));if(Number.isFinite(v))tot+=v;}
       }
     });
-    const sf=document.getElementById('c6SumFoot');
-    if(sf){sf.innerHTML=`<span>${mbhTxt('显示单据','Rows')}: <b>${vis}</b></span>${(p==='sales'||p==='purchase')?`<span>${mbhTxt('合计金额','Total')}: <b>${esc(baseCurrency())} ${tot.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</b></span>`:''}`;}
+    // budget2(1): merge live filtered row count + total into the single .list-sum-bar above pagination (no second #c6SumFoot row)
+    const visEl=document.querySelector('#view .list-sum-bar [data-b2-vis]');
+    const sepEl=document.querySelector('#view .list-sum-bar [data-b2-vis-sep]');
+    const isFiltered=!!(q||st||(grp&&grp!=='__all__')||df||dt);
+    if(visEl&&sepEl){
+      if(isFiltered&&(p==='sales'||p==='purchase')){
+        visEl.style.display='inline';
+        sepEl.style.display='inline';
+        visEl.innerHTML=`${mbhTxt('显示','Shown')} <b>${vis}</b> ${mbhTxt('单','rows')} · ${mbhTxt('当前合计','Sum')}: <b>${esc(baseCurrency())} ${tot.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</b>`;
+      } else {
+        visEl.style.display='none';
+        sepEl.style.display='none';
+      }
+    }
+    const oldSf=document.getElementById('c6SumFoot');
+    if(oldSf)oldSf.remove();
   };
   let curGrp='__all__';
   if((p==='sales'||p==='purchase')&&!document.getElementById('c6TreeWrap')){
@@ -25196,7 +25227,6 @@ function shbListBar(){
       const mainCol=document.createElement('div');mainCol.className='c6-tree-main';
       card.parentNode.insertBefore(wrap,card);
       wrap.appendChild(tree);wrap.appendChild(mainCol);mainCol.appendChild(card);
-      const sf=document.createElement('div');sf.id='c6SumFoot';sf.className='c6-sum-foot';mainCol.appendChild(sf);
       tree.querySelector('#c6TreeToggle')?.addEventListener('click',()=>{
         const col=tree.classList.toggle('collapsed');
         const btn=tree.querySelector('#c6TreeToggle');
