@@ -15,7 +15,7 @@ test('budget2(1): sales & purchase merge double bottom total rows into one .list
 });
 
 test('budget2(2-api): server defines budgets collection, ledger isolation, validation & CRUD routes', () => {
-  assert.match(srv, /'subscriptions', 'budgets', 'exchanges'/);
+  assert.match(srv, /'subscriptions', 'budgets',( 'goals',)? 'exchanges'/);
   assert.match(srv, /data\.budgets = data\.budgets\.filter\(inActiveLedger\);/);
   assert.match(srv, /route\('GET', '\/api\/budgets'/);
   assert.match(srv, /route\('POST', '\/api\/budgets'/);
