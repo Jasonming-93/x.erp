@@ -29,10 +29,10 @@ test('clone6(3): flatter dashboard brief, SVG collection gauge, real budget ring
   assert.match(html, /暂无预算/);
 });
 
-test('clone6(4): collapsible left group tree + bottom summary bar + single-layer tabs hidden', () => {
+test('clone6(4): collapsible left group tree + merged single-row bottom summary + single-layer tabs hidden', () => {
   assert.match(html, /c6TreeWrap/);
   assert.match(html, /className='c6-tree'/);
-  assert.match(html, /id='c6SumFoot'/);
+  assert.match(html, /data-b2-sum=/);
   assert.match(html, /body\.l95-single #view \.tabs,\s*\n\s*body\.l95-single #view \.ord-pills\{display:none!important\}/);
 });
 
