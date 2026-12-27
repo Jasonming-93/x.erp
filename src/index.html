@@ -16528,8 +16528,7 @@ function pageContracts() {
       <label class="field"><span>到期日期</span><input type="date" id="ctEndDate" value="${esc(c?.endDate || '')}"></label>
       <label class="field"><span>关联项目（选填）</span><input id="ctProj" value="${esc(c?.project || '')}" placeholder="项目名称"></label>
       <label class="field"><span>经办人</span><input id="ctHandler" value="${esc(c?.handler || ME?.name || '')}"></label>
-      <label class="field"><span>附件名称（选填）</span><input id="ctAttName" value="${esc(c?.attachmentName || '')}" placeholder="例如：contract-signed.pdf"></label>
-      <label class="field"><span>附件链接（选填）</span><input id="ctAttUrl" value="${esc(c?.attachmentUrl || '')}" placeholder="https://..."></label>
+      <div class="field span2" style="align-items:flex-start"><span style="padding-top:6px">合同附件</span><div id="ctAttBox" style="flex:1;min-width:0"></div></div>
       <label class="field"><span>关联单据（销售/采购）</span><select id="ctOrd">${orderOpts.map(([v, l]) => `<option value="${esc(v)}" ${c && c.orderId && (c.orderKind + '|' + c.orderId) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
       <label class="field"><span>签订方式</span><select id="ctTiming"><option value="before" ${c?.timing==='before'?'selected':''}>提前签订，后续关联实际业务</option><option value="after" ${c?.timing==='after'?'selected':''}>业务发生后补签</option><option value="external" ${c?.timing==='external'?'selected':''}>系统外往来合同</option></select></label><label class="field"><span>套用合同模板</span><select id="ctTpl"><option value="">-- 不套用 / 手写 --</option>${tpls.map(t => `<option value="${t.id}" ${c && c.tplId === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
       <label class="field"><span>签订日期</span><input type="date" id="ctDate" value="${c ? c.date : today()}"></label>
@@ -16558,12 +16557,28 @@ function pageContracts() {
     $('#ctAddNode').onclick = () => { nodes.push({ phase: '第' + (nodes.length + 1) + '期', planDate: '', ratio: 0, amount: 0 }); drawNodes(); };
     $('#ctNodesBox').addEventListener('input', e => { const k = e.target.dataset.cn, i = +e.target.dataset.i; if (k && nodes[i]) nodes[i][k] = e.target.value; });
     $('#ctNodesBox').addEventListener('click', e => { const b = e.target.closest('[data-cndel]'); if (b) { nodes.splice(+b.dataset.cndel, 1); drawNodes(); } });
+    const ctAttState = {
+      attachments: [
+        ...(Array.isArray(c?.attachments) ? c.attachments.map(a => a?.id ? { id: a.id, name: a.name, size: a.size, mime: a.mime, ext: a.ext } : { name: a?.name || '', url: a?.url || '' }) : []),
+        ...(c?.attachmentUrl ? [{ name: c.attachmentName || c.attachmentUrl.split('/').pop() || 'Legacy attachment', url: c.attachmentUrl, _legacy: true }] : [])
+      ]
+    };
+    const drawCtAtt = () => {
+      const box = $('#ctAttBox'); if (!box) return;
+      box.innerHTML = bgRenderAttBox(ctAttState, 'ct');
+      bgBindAttBox(box, ctAttState, 'ct', drawCtAtt);
+    };
+    drawCtAtt();
     $('#ctSave').onclick = () => {
       const [orderKind, orderId] = $('#ctOrd').value ? split($('#ctOrd').value) : ['', ''];
+      const keptLegacy = ctAttState.attachments.find(a => a._legacy && a.url);
+      const savedAtts = ctAttState.attachments.filter(a => !a._legacy);
       return mutate(c ? 'PUT' : 'POST', '/api/contracts' + (c ? '/' + c.id : ''), {
         no: $('#ctNo').value.trim(), currency: $('#ctCur').value, endDate: $('#ctEndDate').value,
         project: $('#ctProj').value.trim(), handler: $('#ctHandler').value.trim(),
-        attachmentName: $('#ctAttName').value.trim(), attachmentUrl: $('#ctAttUrl').value.trim(),
+        attachmentName: keptLegacy ? (c?.attachmentName || keptLegacy.name || '') : '',
+        attachmentUrl: keptLegacy ? keptLegacy.url : '',
+        attachments: savedAtts,
         paymentNodes: nodes,
         partyType:$('#ctPartyRef').value?split($('#ctPartyRef').value)[0]:'',partyId:$('#ctPartyRef').value?split($('#ctPartyRef').value)[1]:'',version:c?.version,title: $('#ctTitle').value.trim(), kind: $('#ctKind').value, category: $('#ctCat') ? $('#ctCat').value.trim() : '', partyName: $('#ctParty').value.trim(),
         timing:$('#ctTiming').value,amount: +$('#ctAmt').value || 0, orderKind, orderId, tplId: $('#ctTpl').value,
@@ -26270,7 +26285,7 @@ function openBgGoalForm(rec = null, onDone = null) {
     dimension: rec?.dimension || 'dept',
     metric: rec?.metric || 'sales',
     note: rec?.note || '',
-    lines: Array.isArray(rec?.lines) && rec.lines.length ? rec.lines.map(l => ({ target: l.target || '', amount: l.amount ?? '', note: l.note || '', actual: l.actual, rate: l.rate, matchStatus: l.matchStatus, duplicate: l.duplicate })) : [{ target: '', amount: rec?.amount ?? '', note: '' }],
+    lines: Array.isArray(rec?.lines) && rec.lines.length ? rec.lines.map(l => ({ target: l.target || '', amount: l.amount ?? '', note: l.note || '', actual: l.actual, rate: l.rate, matchStatus: l.matchStatus, matchedBy: l.matchedBy, duplicate: l.duplicate })) : [{ target: '', amount: rec?.amount ?? '', note: '' }],
     attachments: Array.isArray(rec?.attachments) ? rec.attachments.map(a => typeof a === 'string' ? { name: a.split('/').pop() || a, url: a } : (a?.id ? { id: a.id, name: a.name, size: a.size, mime: a.mime, ext: a.ext } : { name: a?.name || '', url: a?.url || '' })) : [],
   };
   const renderFp = () => {
@@ -26309,7 +26324,7 @@ function openBgGoalForm(rec = null, onDone = null) {
                 ? `${badge(mbhTxt('未匹配','Unmatched'),'orange')} <span class="sub-t">—</span>`
                 : l.matchStatus==='ambiguous'
                   ? `${badge(mbhTxt('重名歧义','Ambiguous'),'red')} <span class="sub-t">—</span>`
-                  : `<span style="color:#2f7de1">${money(l.actual||0)}</span> (${l.rate==null?'—':l.rate.toFixed(1)+'%'}) ${badge(mbhTxt('已匹配','Matched'),'green')}${l.duplicate?' '+badge(mbhTxt('重复','Dup'),'orange'):''}`}</td>`:''}
+                  : `<span style="color:#2f7de1">${money(l.actual||0)}</span> (${l.rate==null?'—':l.rate.toFixed(1)+'%'}) ${badge(l.matchedBy==='all_other_residual'?mbhTxt('差额','Residual'):mbhTxt('已匹配','Matched'),'green')}${l.duplicate?' '+badge(mbhTxt('重复','Dup'),'orange'):''}`}</td>`:''}
               <td><input data-ggl="note" data-i="${i}" value="${esc(l.note)}" placeholder="${mbhTxt('可选','Optional')}"></td>
               <td><button type="button" class="tbtn danger-text" data-ggldel="${i}">${mbhTxt('删','Del')}</button></td>
             </tr>`).join('')}
@@ -26412,7 +26427,7 @@ function bgBindAttBox(el, state, prefix, rerender) {
           name: f.name,
           mime: f.type || 'application/octet-stream',
           dataBase64,
-          entityType: prefix === 'bgg' ? 'goal' : 'budget',
+          entityType: prefix === 'bgg' ? 'goal' : (prefix === 'ct' ? 'contract' : 'budget'),
         });
         state.attachments.push(uploaded);
         toast(mbhTxt(`已上传：${f.name}`, `Uploaded: ${f.name}`), 'success');

@@ -14637,6 +14637,7 @@ function saveContract(ctx, id, noTx = false) {
       handler: 'handler' in b ? (str(b.handler, 60) || ctx.user.name) : (old?.handler || ctx.user.name),
       attachmentName: 'attachmentName' in b ? str(b.attachmentName, 120) : (old?.attachmentName || ''),
       attachmentUrl: 'attachmentUrl' in b ? str(b.attachmentUrl, 300) : (old?.attachmentUrl || ''),
+      attachments: 'attachments' in b ? cleanBgAttachments(b.attachments) : (Array.isArray(old?.attachments) ? old.attachments : []),
       paymentNodes,
       orderKind: orderRec ? orderKind : '', orderId: orderRec ? orderRec.id : '', orderNo: orderRec ? orderRec.no : '',
       amount, date: isDate(b.date) ? b.date : (old ? old.date : today()),
@@ -14645,7 +14646,9 @@ function saveContract(ctx, id, noTx = false) {
       tplId: str(b.tplId, 64), content, note: str(b.note, 300)
     };
     if(rec.sourceSnapshot)rec.contentHash=gap.hash(rec.content);
-    put('contracts', rec); audit(ctx, old ? '修改合同' : '新建合同', `${rec.no} ${rec.title}`); return gap?gap.maskContract(ctx,rec):rec;
+    put('contracts', rec);
+    if (Array.isArray(rec.attachments) && rec.attachments.length) bindBgAttachments(rec.attachments, 'contract', rec.id, activeLedgerId());
+    audit(ctx, old ? '修改合同' : '新建合同', `${rec.no} ${rec.title}`); return gap?gap.maskContract(ctx,rec):rec;
   };
   return noTx ? run() : tx(run);
 }
@@ -14733,6 +14736,7 @@ route('DELETE', '/api/contracts/:id', ctx => tx(() => {
   const o = get('contracts', ctx.params.id) || fail('合同不存在', 404);
   if (!canSeeContract(o, ctx)) fail('无权删除该合同', 403);
   if(list('contractConfirmations').some(x=>x.contractId===o.id))fail('已有实际业务确认单，请保留合同台账，结束履约可改为已完成或已终止',409);
+  deleteEntityBgAttachments('contract', o.id);
   del('contracts', o.id); audit(ctx, '删除合同', o.no); return { ok: true };
 }), { perm: contractPerm });
 
@@ -19120,23 +19124,42 @@ function decorateGoal(rec) {
   const emps = list('employees');
   const orgActual = calcGoalActualForMonth(mk, metric, lid, null, dim);
   const rate = amt > 0 ? round2((orgActual / amt) * 100) : null;
+  // First pass: resolve all concrete lines so "其他/Other" computes residual (orgActual - matchedSpecificTotal) with zero double-counting
   const seenTargets = new Set();
-  let matchedLinesTotal = 0;
+  let matchedSpecificTotal = 0;
   let hasDuplicate = false;
   let hasUnmatched = false;
-  const lines = (Array.isArray(rec.lines) ? rec.lines : []).map(l => {
+  const rawLines = Array.isArray(rec.lines) ? rec.lines : [];
+  const resolved = rawLines.map(l => {
     const tk = normKey(l.target);
     const duplicate = !!(tk && seenTargets.has(tk));
     if (duplicate) hasDuplicate = true;
     if (tk) seenTargets.add(tk);
+    const isOther = tk === '其他' || tk === 'other';
+    if (isOther) return { l, isOther: true, duplicate, matchStatus: 'matched', actual: 0, matchedBy: 'all_other_residual' };
     const m = resolveGoalLineMatch(mk, metric, lid, l.target, dim, emps);
     if (m.matchStatus === 'unmatched' || m.matchStatus === 'ambiguous') hasUnmatched = true;
-    if (m.matchStatus === 'matched' && !duplicate && m.actual != null) matchedLinesTotal += m.actual;
-    const lineAmt = Number(l.amount) || 0;
-    const lr = (m.actual != null && lineAmt > 0) ? round2((m.actual / lineAmt) * 100) : null;
-    return { ...l, actual: m.actual, rate: lr, matchStatus: m.matchStatus, matchedBy: m.matchedBy, duplicate };
+    if (m.matchStatus === 'matched' && !duplicate && m.actual != null) matchedSpecificTotal += m.actual;
+    return { l, isOther: false, duplicate, ...m };
   });
-  matchedLinesTotal = round2(matchedLinesTotal);
+  matchedSpecificTotal = round2(matchedSpecificTotal);
+  let matchedLinesTotal = matchedSpecificTotal;
+  const seenOther = new Set();
+  const lines = resolved.map(r => {
+    let actual = r.actual;
+    if (r.isOther) {
+      const residual = round2(Math.max(0, orgActual - matchedSpecificTotal));
+      actual = residual;
+      const ok = normKey(r.l.target) || 'other';
+      if (!r.duplicate && !seenOther.has(ok)) {
+        seenOther.add(ok);
+        matchedLinesTotal = round2(matchedLinesTotal + residual);
+      }
+    }
+    const lineAmt = Number(r.l.amount) || 0;
+    const lr = (actual != null && lineAmt > 0) ? round2((actual / lineAmt) * 100) : null;
+    return { ...r.l, actual, rate: lr, matchStatus: r.matchStatus, matchedBy: r.matchedBy, duplicate: r.duplicate };
+  });
   return {
     ...rec,
     year: rec.year || String(mk).slice(0, 4),

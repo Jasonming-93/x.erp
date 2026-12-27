@@ -45,3 +45,14 @@ test('legacy3(3): EN sidebar widens to 156px (no Human Resources truncation) & t
   assert.match(html, /document\.body\.classList\.toggle\('c6-en', _loc\.startsWith\('en'\)\)/);
   assert.match(html, /if \(m\) b\.textContent = mbhTxt\(m\.zh, m\.en, m\.sw\);/);
 });
+
+test('legacy3-nudge2: contract real upload (legacy link compat + delete cleanup) & goal Other residual (no double-count)', () => {
+  assert.match(html, /id="ctAttBox"/);
+  assert.doesNotMatch(html, /id="ctAttName"/);
+  assert.doesNotMatch(html, /id="ctAttUrl"/);
+  assert.match(html, /_legacy: true/);
+  assert.match(srv, /deleteEntityBgAttachments\('contract', o\.id\)/);
+  assert.match(srv, /bindBgAttachments\(rec\.attachments, 'contract', rec\.id/);
+  assert.match(srv, /all_other_residual/);
+  assert.match(srv, /Math\.max\(0, orgActual - matchedSpecificTotal\)/);
+});
